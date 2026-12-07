@@ -17,6 +17,8 @@
 #define VM_RESP_BATT_AND_STORAGE    12
 #define VM_RESP_STATS               24
 #define VM_PUSH_TRACE_DATA          0x89
+#define VM_RESP_CHANNEL_DATA        27      /* from SYNC_NEXT_MESSAGE, like a channel message */
+#define VM_DATA_TYPE_MCO            0x0120  /* MCO Advanced app data: MCOimg pictures */
 
 #define VM_STATS_CORE    0
 #define VM_STATS_RADIO   1
@@ -52,6 +54,21 @@ typedef struct {
 	UInt32  usedKb, totalKb;
 } VmBattery;
 Boolean VmParseBattery(const UInt8 *p, UInt16 len, VmBattery *out) VM_SECT5;
+
+/*
+ * CHANNEL_DATA_RECV, a binary datagram on a channel: code, snr, rsv, rsv,
+ * channel_idx, path_len (0xFF direct), data_type (LE), data_len, data. It
+ * carries no timestamp.
+ */
+typedef struct {
+	Int8         snrQuarterDb;
+	UInt8        channelIdx;
+	UInt8        pathLen;
+	UInt16       dataType;
+	const UInt8 *data;           /* points into the payload */
+	UInt16       dataLen;
+} VmChannelData;
+Boolean VmParseChannelData(const UInt8 *p, UInt16 len, VmChannelData *out) VM_SECT5;
 
 /* GET_STATS replies: each fills its own part and sets its flag. */
 typedef struct {

@@ -77,6 +77,7 @@ typedef struct {
 } Box;
 
 static UInt8   Base91Value(Char c) VM_SECT6;
+static Char    Base91Char(UInt16 v) VM_SECT6;
 static UInt16  Base91Decode(const Char *s, UInt16 n, UInt8 *out, UInt16 max, Boolean *ok) VM_SECT6;
 static UInt16  BodyStart(const Char *text, UInt16 len, UInt16 *end) VM_SECT6;
 static UInt8   BitLength(UInt32 v) VM_SECT6;
@@ -182,6 +183,84 @@ static UInt16 Base91Decode(const Char *s, UInt16 n, UInt8 *out, UInt16 max, Bool
 		out[o++] = (UInt8)((queue | ((UInt32)value << bits)) & 0xff);
 	}
 	*ok = true;
+	return o;
+}
+
+/* The Base91 alphabet's character for v (0..90): Base91Value backwards. */
+static Char Base91Char(UInt16 v)
+{
+	if (v < 26) return (Char)('A' + v);
+	if (v < 52) return (Char)('a' + v - 26);
+	if (v < 62) return (Char)('0' + v - 52);
+	switch (v) {
+	case 62: return '!';  case 63: return '#';  case 64: return '$';  case 65: return '%';
+	case 66: return '&';  case 67: return '(';  case 68: return ')';  case 69: return '*';
+	case 70: return '+';  case 71: return ',';  case 72: return '.';  case 73: return '/';
+	case 74: return ':';  case 75: return ';';  case 76: return '<';  case 77: return '=';
+	case 78: return '>';  case 79: return '?';  case 80: return '@';  case 81: return '[';
+	case 82: return ']';  case 83: return '^';  case 84: return '_';  case 85: return '`';
+	case 86: return '{';  case 87: return '|';  case 88: return '}';  case 89: return '~';
+	}
+	return '"';
+}
+
+UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
+{
+	UInt32 nameLen = 0, queue = 0;
+	UInt16 i = 0, o = 0, shift = 0, bits = 0, v;
+
+	/* senderNameLen: LEB128, at most five bytes */
+	do {
+		if (i >= len || i >= 5)
+			return 0;
+		nameLen |= (UInt32)(data[i] & 0x7f) << shift;
+		shift += 7;
+	} while (data[i++] & 0x80);
+	if (nameLen >= len - i || (data[i + nameLen] != 0x13 && data[i + nameLen] != 0x14))
+		return 0;
+	if (nameLen + 2 + 4 > max)
+		return 0;
+	if (nameLen) {                       /* "Name: ", as channel text has it */
+		for (; o < nameLen; o++)
+			out[o] = (Char)data[i + o];
+		out[o++] = ':';
+		out[o++] = ' ';
+	}
+	i += (UInt16)nameLen;
+	out[o++] = 'i';
+	out[o++] = 'm';
+	out[o++] = data[i] == 0x13 ? '3' : '4';
+	out[o++] = ':';
+	/* basE91, the encoder Base91Decode undoes */
+	for (; i < len; i++) {
+		queue |= (UInt32)data[i] << bits;
+		bits += 8;
+		if (bits > 13) {
+			v = (UInt16)(queue & 8191);
+			if (v > 88) {
+				queue >>= 13;
+				bits -= 13;
+			} else {
+				v = (UInt16)(queue & 16383);
+				queue >>= 14;
+				bits -= 14;
+			}
+			if (o + 2 > max)
+				return 0;
+			out[o++] = Base91Char(v % 91);
+			out[o++] = Base91Char(v / 91);
+		}
+	}
+	if (bits) {
+		if (o >= max)
+			return 0;
+		out[o++] = Base91Char((UInt16)(queue % 91));
+		if (bits > 7 || queue > 90) {
+			if (o >= max)
+				return 0;
+			out[o++] = Base91Char((UInt16)(queue / 91));
+		}
+	}
 	return o;
 }
 

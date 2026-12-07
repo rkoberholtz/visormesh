@@ -593,6 +593,95 @@ static void test_grey(void)
 }
 
 /* Messages arrive as UTF-8 and are stored in the Visor's charset: the alphabet must survive. */
+/* Builds a channel datagram: LEB128 name length, name, bytes. */
+static size_t Envelope(unsigned char *out, const char *name, size_t nameLen, const unsigned char *b, size_t n)
+{
+	size_t o = 0, v = nameLen;
+
+	do {
+		out[o] = v & 0x7f;
+		v >>= 7;
+		if (v)
+			out[o] |= 0x80;
+		o++;
+	} while (v);
+	memcpy(out + o, name, nameLen);
+	o += nameLen;
+	memcpy(out + o, b, n);
+	return o + n;
+}
+
+/* Pictures sent as channel data come out as the text the same picture is sent as. */
+static void test_data(void)
+{
+	unsigned char bytes[600], data[800], rnd[200];
+	char out[MCO_DATA_TEXT + 1], want[MCO_DATA_TEXT + 600], name[200];
+	size_t f, n, d, k;
+	UInt16 len;
+
+	for (f = 0; f < sizeof(kMcoFixtures) / sizeof(kMcoFixtures[0]); f++) {
+		const char *text = kMcoFixtures[f].text;
+
+		n = B91Decode(text + 4, bytes);
+		d = Envelope(data, "Ann", 3, bytes, n);
+		len = McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT);
+		snprintf(want, sizeof(want), "Ann: %s", text);
+		if (strlen(want) > MCO_DATA_TEXT) {
+			CHECK(len == 0);
+			continue;
+		}
+		CHECK(len == strlen(want) && memcmp(out, want, len) == 0);
+		CHECK(McoKind(out + 5, len - 5) == MCO_OK);
+	}
+	/* v4, no name, a two-byte name length */
+	bytes[0] = 0x14;
+	bytes[1] = 0x55;
+	d = Envelope(data, "", 0, bytes, 2);
+	len = McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT);
+	B91Encode(bytes, 2, want + 4);
+	memcpy(want, "im4:", 4);
+	CHECK(len == strlen(want) && memcmp(out, want, len) == 0);
+	CHECK(McoKind(out, len) == MCO_IM4);
+	memset(name, 'n', 130);
+	d = Envelope(data, name, 130, bytes, 2);
+	CHECK(data[0] == 0x82 && data[1] == 0x01);
+	len = McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT);
+	CHECK(len == 130 + 2 + strlen(want) && out[130] == ':' && memcmp(out + 132, want, len - 132) == 0);
+	/* not MCOimg, cut short, or too long for out: nothing */
+	bytes[0] = 0x21;
+	d = Envelope(data, "Ann", 3, bytes, 2);
+	CHECK(McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT) == 0);
+	bytes[0] = 0x13;
+	d = Envelope(data, "Ann", 3, bytes, 2);
+	for (k = 0; k < d - 1; k++)
+		CHECK(McoTextFromData(data, (UInt16)k, out, MCO_DATA_TEXT) == 0);
+	CHECK(McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT) > 0);
+	for (k = 0; k < 12; k++)                       /* "Ann: im3:" and 3 characters */
+		CHECK(McoTextFromData(data, (UInt16)d, out, (UInt16)k) == 0);
+	CHECK(McoTextFromData(data, (UInt16)d, out, 12) == 12);
+	CHECK(McoTextFromData((const unsigned char *)"\xff\xff\xff\xff\xff\x01", 6, out, MCO_DATA_TEXT) == 0);
+	/* any bytes: decoding the text gives them back, and any datagram fits MCO_DATA_TEXT */
+	srand(7);
+	for (k = 0; k < 5000; k++) {
+		size_t nameLen = (size_t)rand() % 40, m;
+
+		n = 1 + (size_t)rand() % (162 - nameLen);
+		for (m = 0; m < n; m++)
+			rnd[m] = (unsigned char)(rand() & 0xff);
+		rnd[0] = (k & 1) ? 0x13 : 0x14;
+		memset(name, 'a' + (int)(k % 26), nameLen);
+		d = Envelope(data, name, nameLen, rnd, n);
+		CHECK(d <= 163);
+		len = McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT);
+		CHECK(len > 0);
+		if (len == 0)
+			continue;
+		out[len] = 0;
+		m = nameLen ? nameLen + 2 : 0;
+		CHECK(B91Decode(out + m + 4, bytes) == n && memcmp(bytes, rnd, n) == 0);
+	}
+}
+
 static void test_charset(void)
 {
 	char out[128];
@@ -611,6 +700,7 @@ int main(void)
 	test_size();
 	test_grey();
 	test_charset();
+	test_data();
 	test_fuzz();
 	if (failures) {
 		printf("mcoimg: %d failures\n", failures);

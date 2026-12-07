@@ -154,8 +154,29 @@ static void test_neighbour(void)
 	CHECK(!VmParseNeighbour("a1b2c3d4:12:1z", 14, k, &secs, &snr));
 }
 
+/* CHANNEL_DATA_RECV: code, snr, rsv, rsv, channel, path_len, type LE, len, data */
+static void test_channel_data(void)
+{
+	static const unsigned char f[] = { 27, 0xF6, 0, 0, 3, 0x40, 0x20, 0x01, 4, 3, 'A', 'n', 'n' };
+	VmChannelData d;
+
+	CHECK(VmParseChannelData(f, sizeof(f), &d));
+	CHECK(d.snrQuarterDb == -10 && d.channelIdx == 3 && d.pathLen == 0x40);
+	CHECK(d.dataType == VM_DATA_TYPE_MCO && d.dataLen == 4 && d.data == f + 9);
+	CHECK(!VmParseChannelData(f, sizeof(f) - 1, &d));   /* shorter than its data_len */
+	CHECK(!VmParseChannelData(f, 8, &d));
+	{
+		unsigned char g[sizeof(f)];
+
+		memcpy(g, f, sizeof(f));
+		g[0] = 17;
+		CHECK(!VmParseChannelData(g, sizeof(g), &d));
+	}
+}
+
 int main(void)
 {
+	test_channel_data();
 	test_neighbour();
 	test_trace();
 	test_stats();

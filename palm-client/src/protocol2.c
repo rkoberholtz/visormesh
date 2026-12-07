@@ -132,6 +132,19 @@ Boolean VmParseBattery(const UInt8 *p, UInt16 len, VmBattery *out)
 	return 1;
 }
 
+Boolean VmParseChannelData(const UInt8 *p, UInt16 len, VmChannelData *out)
+{
+	if (len < 9 || p[0] != VM_RESP_CHANNEL_DATA || p[8] > len - 9)
+		return 0;
+	out->snrQuarterDb = (Int8)p[1];
+	out->channelIdx = p[4];
+	out->pathLen = p[5];
+	out->dataType = Get16(p + 6);
+	out->dataLen = p[8];
+	out->data = p + 9;
+	return 1;
+}
+
 Boolean VmParseStats(const UInt8 *p, UInt16 len, VmStats *out)
 {
 	if (len < 2 || p[0] != VM_RESP_STATS)

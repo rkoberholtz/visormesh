@@ -66,4 +66,14 @@ UInt8   McoDecode(const Char *text, UInt16 len, McoInfo *info, UInt16 *pixels,
 /* The Palm grey (0 white .. 15 black) of a colour reference in a profile. */
 UInt8   McoGrey(UInt8 profile, UInt16 ref) VM_SECT6;
 
+/*
+ * A picture sent as channel data (type 0x0120): senderNameLen (LEB128),
+ * senderName (UTF-8), then 0x13 (v3) or 0x14 (v4) and the body. Writes it as
+ * the text a text-fallback picture arrives as, "Name: im3:<Base91>", so the
+ * rest of the app treats both alike. Returns its length, or 0 if it isn't an
+ * MCOimg picture or doesn't fit in max.
+ */
+#define MCO_DATA_TEXT   240           /* enough for any channel datagram (163 bytes) */
+UInt16  McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max) VM_SECT6;
+
 #endif

@@ -24,6 +24,7 @@
 #include "protocol2.h"
 #include "packets_form.h"
 #include "blocks.h"
+#include "mcoimg.h"
 
 #define VM_APP_NAME        "VisorMesh"
 #define VM_REPLY_TIMEOUT   (2 * SysTicksPerSecond())
@@ -39,6 +40,7 @@
 
 static VmFrameDecoder gDecoder;
 static Boolean gConnected = false;
+static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture as text (DataMessage) */
 static Boolean gLost = false;         /* the radio stopped answering: see SessionTakeLost */
 static UInt32  gHeardAt = 0;          /* ticks when the radio last sent anything */
 static Boolean gMsgWaiting = false;
@@ -61,6 +63,7 @@ static UInt16 gRxPos, gRxLen;
 static Int32 gUtcOffsetSecs = 0;      /* local minus UTC */
 
 static void NoteSound(UInt8 kind, const VmMessage *m);
+static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m);
 static void SetConnected(void);
 
 /* How a connect gives way to the user (SessionConnect). */
@@ -660,9 +663,34 @@ const VmConv *SessionSoundConv(UInt8 kind)
 	return &gSoundConv[kind];
 }
 
+/*
+ * A channel datagram as a message: MCOimg pictures (type 0x0120) become the
+ * "Name: im3:..." text the same picture is sent as. Other data is dropped.
+ */
+static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m)
+{
+	VmChannelData d;
+
+	if (!VmParseChannelData(p, len, &d) || d.dataType != VM_DATA_TYPE_MCO)
+		return false;
+	MemSet(m, sizeof(*m), 0);
+	m->textLen = McoTextFromData(d.data, d.dataLen, gDataText, sizeof(gDataText));
+	if (!m->textLen)
+		return false;
+	m->text = (const UInt8 *)gDataText;
+	m->isChannel = true;
+	m->snrQuarterDb = d.snrQuarterDb;
+	m->channelIdx = d.channelIdx;
+	m->pathLen = d.pathLen;
+	m->timestamp = SessionNow();          /* the frame has no sender's clock */
+	return true;
+}
+
 Err SessionSyncMessages(void)
 {
-	static const UInt8 codes[] = { VM_RESP_CONTACT_MSG_V3, VM_RESP_CHANNEL_MSG_V3, VM_RESP_NO_MORE_MESSAGES };
+	/* every kind of frame the radio's queue holds, or one would time out and drop the link */
+	static const UInt8 codes[] = { VM_RESP_CONTACT_MSG_V3, VM_RESP_CHANNEL_MSG_V3, VM_RESP_CHANNEL_DATA,
+	                               VM_RESP_NO_MORE_MESSAGES };
 	UInt8 frame[VM_HEADER_LEN + 5];
 	UInt16 len = VmBuildSyncNextMessage(frame, sizeof(frame));
 	UInt16 n;
@@ -675,13 +703,17 @@ Err SessionSyncMessages(void)
 	gMsgWaiting = false;
 	for (n = 0; n < VM_SYNC_MAX; n++) {
 		/* one try: a repeated SYNC_NEXT_MESSAGE would skip a message */
-		err = RequestAny(frame, len, codes, 3, 1);
+		err = RequestAny(frame, len, codes, sizeof(codes), 1);
 		if (err != errNone)
 			return err;
 		if (gDecoder.payload[0] == VM_RESP_NO_MORE_MESSAGES)
 			return errNone;
-		if (!VmParseMessage(gDecoder.payload, gDecoder.len, &m))
+		if (gDecoder.payload[0] == VM_RESP_CHANNEL_DATA) {
+			if (!DataMessage(gDecoder.payload, gDecoder.len, &m))
+				continue;
+		} else if (!VmParseMessage(gDecoder.payload, gDecoder.len, &m)) {
 			continue;
+		}
 		if (!m.isChannel && m.txtType == VM_TXT_TYPE_CLI_DATA) {
 			/* a CLI reply: for the admin console, not the conversation */
 			RemoteOnCli(m.senderPrefix, m.text, m.textLen);

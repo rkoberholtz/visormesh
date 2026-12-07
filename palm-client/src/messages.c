@@ -15,7 +15,7 @@ static void TagChannel(VmConv *conv) VM_SECT2;
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshMessages";
 #define DB_TYPE     'msgs'
-#define TEXT_MAX    (VM_MAX_FRAME + 1)
+#define TEXT_MAX    256     /* a frame's text, or a channel-data picture as text (MCO_DATA_TEXT) */
 
 static DmOpenRef gDb = 0;
 /*
