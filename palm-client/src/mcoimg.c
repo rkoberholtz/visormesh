@@ -219,7 +219,7 @@ UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
 		nameLen |= (UInt32)(data[i] & 0x7f) << shift;
 		shift += 7;
 	} while (data[i++] & 0x80);
-	if (nameLen >= len - i || (data[i + nameLen] != 0x13 && data[i + nameLen] != 0x14))
+	if (nameLen >= (UInt32)(len - i) || (data[i + nameLen] != 0x13 && data[i + nameLen] != 0x14))
 		return 0;
 	if (nameLen + 2 + 4 > max)
 		return 0;
