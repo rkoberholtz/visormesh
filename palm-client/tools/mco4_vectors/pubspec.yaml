@@ -1,0 +1,8 @@
+name: meshcore_open
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+dependencies:
+  flutter:
+    path: shims/flutter
+  crypto:
+    path: shims/crypto

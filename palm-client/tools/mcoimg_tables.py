@@ -131,6 +131,17 @@ def main():
         for i in range(0, len(vals), 32):
             lines.append('\t' + ','.join(str(v) for v in vals[i:i + 32]) + ',')
     lines.append('};')
+    # White and black per profile: the first exact match, as MCOImagePalette picks them.
+    for name, rgb in (('kMcoWhite', (255, 255, 255)), ('kMcoBlack', (0, 0, 0))):
+        refs = []
+        for p in PROFILES:
+            if rgb not in tables[p]:
+                sys.exit(f'{p}: no {name}')
+            refs.append(tables[p].index(rgb))
+        lines.append('')
+        lines.append(f'static const UInt16 {name}[16] = {{')
+        lines.append('\t' + ', '.join(str(v) for v in refs))
+        lines.append('};')
     (HERE / 'src/mcoimg_tab.h').write_text('\n'.join(lines) + '\n')
 
     # tests/mcoimg_fixtures.h

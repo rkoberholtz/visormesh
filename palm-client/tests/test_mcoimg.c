@@ -638,7 +638,7 @@ static void test_data(void)
 	bytes[1] = 0x55;
 	d = Envelope(data, "", 0, bytes, 2);
 	len = McoTextFromData(data, (UInt16)d, out, MCO_DATA_TEXT);
-	B91Encode(bytes, 2, want + 4);
+	B91Encode(bytes + 1, 1, want + 4);     /* v4's text leaves out the 0x14 */
 	memcpy(want, "im4:", 4);
 	CHECK(len == strlen(want) && memcmp(out, want, len) == 0);
 	CHECK(McoKind(out, len) == MCO_IM4);
@@ -678,7 +678,10 @@ static void test_data(void)
 			continue;
 		out[len] = 0;
 		m = nameLen ? nameLen + 2 : 0;
-		CHECK(B91Decode(out + m + 4, bytes) == n && memcmp(bytes, rnd, n) == 0);
+		if (rnd[0] == 0x13)
+			CHECK(B91Decode(out + m + 4, bytes) == n && memcmp(bytes, rnd, n) == 0);
+		else                                    /* v4: the text has the body without 0x14 */
+			CHECK(B91Decode(out + m + 4, bytes) == n - 1 && memcmp(bytes, rnd + 1, n - 1) == 0);
 	}
 }
 

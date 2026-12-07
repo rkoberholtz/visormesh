@@ -3,6 +3,7 @@
  */
 #include <PalmOS.h>
 #include "mcoimg.h"
+#include "mco4.h"
 #include "ui/emoji.h"
 #include "mco_view.h"
 
@@ -12,6 +13,8 @@ static Int16   Cached(UInt16 known, const Char *text, UInt16 len) VM_SECT6;
 static UInt16  Scale(UInt16 w, UInt16 h, Coord maxW, Coord maxH) VM_SECT6;
 static void    DrawGreys(const UInt8 *grey, UInt16 w, UInt16 h, UInt16 s, Coord x, Coord y, Coord top, Coord bottom) VM_SECT6;
 static void    LabelOf(UInt16 known, Char *out) VM_SECT6;
+static UInt8  *Vector(const Char *text, UInt16 len, Coord maxW, Coord maxH, UInt16 *w, UInt16 *h, UInt8 *state) VM_SECT6;
+static void    Keep(UInt32 uid, UInt8 *grey, UInt16 w, UInt16 h) VM_SECT6;
 
 #define KNOWN_MAX   48       /* messages remembered (about a screenful of transcript, and then some) */
 #define CACHE_MAX   4        /* pictures whose greys are kept */
@@ -22,9 +25,11 @@ static void    LabelOf(UInt16 known, Char *out) VM_SECT6;
 
 #define ST_TEXT     0        /* not a picture: its text is drawn */
 #define ST_PICTURE  1
-#define ST_IM4      2        /* the rest can only be named */
+#define ST_IM4      2        /* the rest can only be named: a v4 picture this port can't draw */
 #define ST_BIG      3
 #define ST_MEMORY   4
+#define ST_VECTOR   5        /* a v4 picture: greys drawn at the size shown, scale 1 */
+#define ST_DAMAGED  6
 
 typedef struct {
 	UInt32 uid;
@@ -43,6 +48,88 @@ static Known   gKnown[KNOWN_MAX];
 static UInt16  gKnownCount, gKnownNext;
 static Picture gCache[CACHE_MAX];
 static UInt32  gTick;
+static Coord   gFitW = 150;      /* the transcript's width, for drawing v4 pictures to */
+
+/*
+ * A v4 picture drawn to fit maxW x maxH: whole cells at a whole scale when it
+ * fits, else scaled down. Returns its greys (the caller frees them), or NULL
+ * with *state saying why.
+ */
+static UInt8 *Vector(const Char *text, UInt16 len, Coord maxW, Coord maxH, UInt16 *w, UInt16 *h, UInt8 *state)
+{
+	Mco4Doc *doc = MemPtrNew(sizeof(Mco4Doc));
+	UInt8 *grey = NULL, kind;
+	UInt16 s;
+
+	*state = ST_MEMORY;
+	if (!doc)
+		return NULL;
+	doc->figures = MemPtrNew(MCO4_MAX_FIGURES * sizeof(Mco4Figure));
+	doc->points = MemPtrNew(MCO4_MAX_POINTS * sizeof(Mco4Point));
+	doc->work = MemPtrNew(sizeof(McoWork));
+	if (doc->figures && doc->points && doc->work) {
+		kind = Mco4Decode(text, len, doc);
+		if (kind == MCO_OK) {
+			if ((Coord)doc->width <= maxW && (Coord)doc->height <= maxH) {
+				s = Scale(doc->width, doc->height, maxW, maxH);
+				*w = doc->width * s;
+				*h = doc->height * s;
+			} else {
+				*w = (UInt16)maxW;
+				*h = (UInt16)((UInt32)doc->height * maxW / doc->width);
+				if ((Coord)*h > maxH) {
+					*h = (UInt16)maxH;
+					*w = (UInt16)((UInt32)doc->width * maxH / doc->height);
+				}
+				if (*w < 1)
+					*w = 1;
+				if (*h < 1)
+					*h = 1;
+			}
+			grey = MemPtrNew((UInt32)*w * *h);
+			if (grey && !Mco4Render(doc, grey, *w, *h)) {
+				MemPtrFree(grey);
+				grey = NULL;
+			}
+			if (grey)
+				*state = ST_VECTOR;
+		} else if (kind == MCO_TOO_BIG) {
+			*state = ST_BIG;
+			*w = doc->width;
+			*h = doc->height;
+		} else if (kind == MCO_IM4) {
+			*state = ST_IM4;
+		} else {
+			*state = ST_DAMAGED;
+		}
+		Mco4Free(doc);
+	}
+	if (doc->work)
+		MemPtrFree(doc->work);
+	if (doc->points)
+		MemPtrFree(doc->points);
+	if (doc->figures)
+		MemPtrFree(doc->figures);
+	MemPtrFree(doc);
+	return grey;
+}
+
+/* Keeps a picture's greys in the cache, dropping the least recently drawn. */
+static void Keep(UInt32 uid, UInt8 *grey, UInt16 w, UInt16 h)
+{
+	UInt16 i, oldest = 0;
+
+	for (i = 1; i < CACHE_MAX; i++)
+		if (gCache[i].used < gCache[oldest].used)
+			oldest = i;
+	if (gCache[oldest].grey)
+		MemPtrFree(gCache[oldest].grey);
+	gCache[oldest].uid = uid;
+	gCache[oldest].w = w;
+	gCache[oldest].h = h;
+	gCache[oldest].grey = grey;
+	gCache[oldest].used = ++gTick;
+}
 
 /* What message uid is: decodes it, keeps its greys if it's a picture. Returns its state. */
 static UInt8 Decode(UInt32 uid, const Char *text, UInt16 len, UInt16 *known)
@@ -50,7 +137,7 @@ static UInt8 Decode(UInt32 uid, const Char *text, UInt16 len, UInt16 *known)
 	Known *k;
 	McoWork *work = NULL;
 	McoInfo info;
-	UInt16 *px = NULL, *tmp = NULL, i, oldest = 0;
+	UInt16 *px = NULL, *tmp = NULL, i, w = 0, h = 0;
 	UInt8 *grey = NULL, kind;
 	UInt32 n;
 
@@ -65,7 +152,11 @@ static UInt8 Decode(UInt32 uid, const Char *text, UInt16 len, UInt16 *known)
 
 	kind = McoKind(text, len);
 	if (kind == MCO_IM4) {
-		k->state = ST_IM4;
+		grey = Vector(text, len, gFitW, INLINE_H, &w, &h, &k->state);
+		k->w = w;
+		k->h = h;
+		if (grey)
+			Keep(uid, grey, w, h);
 		return k->state;
 	}
 	if (kind != MCO_OK)
@@ -93,16 +184,7 @@ static UInt8 Decode(UInt32 uid, const Char *text, UInt16 len, UInt16 *known)
 			k->state = ST_PICTURE;
 			k->w = info.width;
 			k->h = info.height;
-			for (i = 1; i < CACHE_MAX; i++)
-				if (gCache[i].used < gCache[oldest].used)
-					oldest = i;
-			if (gCache[oldest].grey)
-				MemPtrFree(gCache[oldest].grey);
-			gCache[oldest].uid = uid;
-			gCache[oldest].w = info.width;
-			gCache[oldest].h = info.height;
-			gCache[oldest].grey = grey;
-			gCache[oldest].used = ++gTick;
+			Keep(uid, grey, info.width, info.height);
 			grey = NULL;
 		}
 	}
@@ -133,8 +215,9 @@ static Int16 Cached(UInt16 known, const Char *text, UInt16 len)
 {
 	UInt32 uid = gKnown[known].uid;
 	Int16 i;
+	UInt8 state;
 
-	if (gKnown[known].state != ST_PICTURE)
+	if (gKnown[known].state != ST_PICTURE && gKnown[known].state != ST_VECTOR)
 		return -1;
 	for (i = 0; i < CACHE_MAX; i++)
 		if (gCache[i].grey && gCache[i].uid == uid) {
@@ -142,7 +225,8 @@ static Int16 Cached(UInt16 known, const Char *text, UInt16 len)
 			return i;
 		}
 	gKnown[known].uid = 0;               /* the new entry replaces this one */
-	if (Decode(uid, text, len, &known) != ST_PICTURE)
+	state = Decode(uid, text, len, &known);
+	if (state != ST_PICTURE && state != ST_VECTOR)
 		return -1;
 	for (i = 0; i < CACHE_MAX; i++)
 		if (gCache[i].grey && gCache[i].uid == uid)
@@ -203,6 +287,9 @@ static void LabelOf(UInt16 known, Char *out)
 	case ST_IM4:
 		StrCopy(out, "[IM4 image]");
 		break;
+	case ST_DAMAGED:
+		StrCopy(out, "[image: damaged]");
+		break;
 	case ST_BIG:
 		StrPrintF(out, "[image %ux%u, too big]", gKnown[known].w, gKnown[known].h);
 		break;
@@ -218,27 +305,35 @@ UInt16 McoViewRows(UInt32 uid, const Char *text, UInt16 len, Coord maxW, Coord r
 
 	if (McoKind(text, len) == MCO_NOT_IMAGE)       /* most messages: no lookup */
 		return 0;
+	gFitW = maxW;
 	k = Lookup(uid, text, len);
 	if (gKnown[k].state == ST_TEXT)
 		return 0;
-	if (gKnown[k].state != ST_PICTURE)
+	if (gKnown[k].state != ST_PICTURE && gKnown[k].state != ST_VECTOR)
 		return 1;
-	s = Scale(gKnown[k].w, gKnown[k].h, maxW, INLINE_H);
+	s = gKnown[k].state == ST_VECTOR ? 1 : Scale(gKnown[k].w, gKnown[k].h, maxW, INLINE_H);
 	return (UInt16)((gKnown[k].h * s + rowH - 1) / rowH);
 }
 
 Boolean McoViewIsPicture(UInt32 uid, const Char *text, UInt16 len)
 {
-	return McoKind(text, len) == MCO_OK && gKnown[Lookup(uid, text, len)].state == ST_PICTURE;
+	UInt8 kind = McoKind(text, len), state;
+
+	if (kind != MCO_OK && kind != MCO_IM4)
+		return false;
+	state = gKnown[Lookup(uid, text, len)].state;
+	return state == ST_PICTURE || state == ST_VECTOR;
 }
 
 void McoViewDrawSlice(UInt32 uid, const Char *text, UInt16 len, UInt16 slice, Coord x, Coord y,
                       Coord maxW, Coord rowH)
 {
-	UInt16 k = Lookup(uid, text, len), s;
+	UInt16 k, s;
 	Int16 c;
 	Char label[32];
 
+	gFitW = maxW;
+	k = Lookup(uid, text, len);
 	if (gKnown[k].state == ST_TEXT)
 		return;
 	c = Cached(k, text, len);
@@ -249,7 +344,7 @@ void McoViewDrawSlice(UInt32 uid, const Char *text, UInt16 len, UInt16 slice, Co
 		}
 		return;
 	}
-	s = Scale(gCache[c].w, gCache[c].h, maxW, INLINE_H);
+	s = gKnown[k].state == ST_VECTOR ? 1 : Scale(gCache[c].w, gCache[c].h, maxW, INLINE_H);
 	DrawGreys(gCache[c].grey, gCache[c].w, gCache[c].h, s, x, y - (Coord)(slice * rowH),
 	          slice * rowH, (slice + 1) * rowH);
 }
@@ -262,12 +357,25 @@ Boolean McoViewShow(UInt32 uid, const Char *text, UInt16 len)
 	Boolean switched = false;
 	RectangleType box, save;
 	WinHandle under = NULL;
+	UInt8 *big = NULL, *grey, state;
 
 	if (c < 0)
 		return false;
+	grey = gCache[c].grey;
 	w = gCache[c].w;
 	h = gCache[c].h;
 	s = Scale(w, h, BIG_W, BIG_H);
+	if (gKnown[k].state == ST_VECTOR) {
+		/* drawn again at the bigger size; the inline one if there's no room for that */
+		big = Vector(text, len, BIG_W, BIG_H, &w, &h, &state);
+		if (big) {
+			grey = big;
+		} else {
+			w = gCache[c].w;
+			h = gCache[c].h;
+		}
+		s = 1;
+	}
 	/* 16 greys for this, if the screen isn't already at them (the map does the same) */
 	WinScreenMode(winScreenModeGet, NULL, NULL, &depth, NULL);
 	if (depth < 4 && WinScreenMode(winScreenModeGetSupportedDepths, NULL, NULL, &depths, NULL) == errNone &&
@@ -281,8 +389,10 @@ Boolean McoViewShow(UInt32 uid, const Char *text, UInt16 len)
 		under = WinSaveBits(&save, &err);
 	WinEraseRectangle(&box, 0);
 	WinDrawRectangleFrame(dialogFrame, &box);
-	DrawGreys(gCache[c].grey, w, h, s, box.topLeft.x + 3, box.topLeft.y + 3, 0, h * s);
+	DrawGreys(grey, w, h, s, box.topLeft.x + 3, box.topLeft.y + 3, 0, h * s);
 	WaitForTap();
+	if (big)
+		MemPtrFree(big);
 	if (switched)
 		WinScreenMode(winScreenModeSet, NULL, NULL, &depth, NULL);
 	if (under)
@@ -308,8 +418,9 @@ void McoViewFlush(void)
 const Char *McoViewLabel(const Char *text, UInt16 len)
 {
 	switch (McoKind(text, len)) {
-	case MCO_OK:  return "[image]";
-	case MCO_IM4: return "[IM4 image]";
+	case MCO_OK:
+	case MCO_IM4:
+		return "[image]";
 	}
 	return NULL;
 }

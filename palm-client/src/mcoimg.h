@@ -63,6 +63,22 @@ UInt8   McoProbe(const Char *text, UInt16 len, McoInfo *info, McoWork *work) VM_
 UInt8   McoDecode(const Char *text, UInt16 len, McoInfo *info, UInt16 *pixels,
                   UInt16 *tmp, UInt16 max, McoWork *work) VM_SECT6;
 
+/*
+ * The same from bytes, for a v3 body carried inside something else (an MCOimg
+ * v4 raster layer): 0x13, the nonce, the header and the rest, as the text
+ * form decodes to. At most sizeof(McoWork.bytes).
+ */
+UInt8   McoProbeData(const UInt8 *bytes, UInt16 n, McoInfo *info, McoWork *work) VM_SECT6;
+UInt8   McoDecodeData(const UInt8 *bytes, UInt16 n, McoInfo *info, UInt16 *pixels,
+                      UInt16 *tmp, UInt16 max, McoWork *work) VM_SECT6;
+
+/* Base91 (as MCOimg uses it) into out: the byte count, or 0 with *ok false. */
+UInt16  McoBase91(const Char *s, UInt16 n, UInt8 *out, UInt16 max, Boolean *ok) VM_SECT6;
+
+/* The profile's own white and black (references), as upstream picks them. */
+UInt16  McoWhite(UInt8 profile) VM_SECT6;
+UInt16  McoBlack(UInt8 profile) VM_SECT6;
+
 /* The Palm grey (0 white .. 15 black) of a colour reference in a profile. */
 UInt8   McoGrey(UInt8 profile, UInt16 ref) VM_SECT6;
 

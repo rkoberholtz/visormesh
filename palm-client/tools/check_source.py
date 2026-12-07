@@ -4,7 +4,7 @@ Source rules no compiler or host test catches (run by `make`, like
 check_sections.py and check_ui.py):
 
   tables    no static const inside a function that's in an extra code
-            segment (VM_SECT2-6): it reads as garbage on the Visor (sections.h)
+            segment (VM_SECT2-7): it reads as garbage on the Visor (sections.h)
   menus     every menu item has a case somewhere in the code; no shortcut
             letter twice on one menu bar; app items keep clear of the Edit
             menu's U X C P S K G
@@ -27,7 +27,7 @@ EDIT_KEYS = set('UXCPSKG')
 # session.c functions whose requests must only try once.
 ONCE = ('SendRecord', 'SessionSendReaction', 'SessionSyncMessages', 'SessionSendAdvert',
         'SessionRequestSent', 'SessionTrace', 'SessionLogin', 'SessionAskRegions')
-EXTRA = re.compile(r'\bVM_SECT[2-6]\b')
+EXTRA = re.compile(r'\bVM_SECT[2-7]\b')
 
 
 def strip_comments(text):
@@ -40,11 +40,11 @@ def strip_comments(text):
 
 
 def extra_segment_functions(sources):
-    """Names declared VM_SECT2-6 in any header or source."""
+    """Names declared VM_SECT2-7 in any header or source."""
     names = set()
     for path in sources:
         text = strip_comments(open(path, encoding='latin-1').read())
-        for m in re.finditer(r'(\w+)\s*\(([^;{}()]|\([^;{}()]*\))*\)\s*VM_SECT[2-6]\s*;', text):
+        for m in re.finditer(r'(\w+)\s*\(([^;{}()]|\([^;{}()]*\))*\)\s*VM_SECT[2-7]\s*;', text):
             names.add(m.group(1))
     return names
 

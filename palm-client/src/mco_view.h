@@ -17,7 +17,8 @@
 /*
  * Rows of rowH pixels the message's picture takes in a transcript maxW
  * wide: 0 if it isn't a picture (draw its text), 1 for a picture that can
- * only be named ("[IM4 image]", too big, out of memory).
+ * only be named (a v4 feature not drawn here, damaged, too big, out of
+ * memory). v3 pictures are scaled by whole pixels; v4 ones are drawn to fit.
  */
 UInt16  McoViewRows(UInt32 uid, const Char *text, UInt16 len, Coord maxW, Coord rowH) VM_SECT6;
 

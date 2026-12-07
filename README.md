@@ -59,4 +59,4 @@ Hardware revisions are tagged in git (`hw-v0.1`, `hw-v0.2`, ...), so the files t
 
 ## Credits
 
-The MCOimg picture decoder (`palm-client/src/mcoimg.c`) follows the MCOimg v3 reference and its JavaScript codec in [HDDen/meshcore-open](https://github.com/HDDen/meshcore-open). Its palette greys (`src/mcoimg_tab.h`) and test fixtures (`tests/mcoimg_fixtures.h`) are generated from that repository's files by `palm-client/tools/mcoimg_tables.py`. MIT License, Copyright (c) 2025 zjs81.
+The MCOimg picture decoder (`palm-client/src/mcoimg.c`) follows the MCOimg v3 reference and its JavaScript codec in [HDDen/meshcore-open](https://github.com/HDDen/meshcore-open). Its palette greys (`src/mcoimg_tab.h`) and test fixtures (`tests/mcoimg_fixtures.h`) are generated from that repository's files by `palm-client/tools/mcoimg_tables.py`. The MCOimg v4 decoder and drawing (`src/mco4.c`, `src/mco4_draw.c`) are ported from the same repository's Dart codec and painter, and their test vectors (`tests/mco4_vectors.tsv`) are made by that codec (`palm-client/tools/mco4_vectors/`). MIT License, Copyright (c) 2025 zjs81.

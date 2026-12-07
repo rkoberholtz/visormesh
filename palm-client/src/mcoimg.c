@@ -78,6 +78,9 @@ typedef struct {
 
 static UInt8   Base91Value(Char c) VM_SECT6;
 static Char    Base91Char(UInt16 v) VM_SECT6;
+static UInt16  Load(Dec *d, const Char *text, UInt16 len, UInt8 *kind) VM_SECT6;
+static UInt8   Body(Dec *d, UInt16 n, McoInfo *info, UInt16 *pixels, UInt16 *tmp, UInt16 max) VM_SECT6;
+static Boolean Take(Dec *d, const UInt8 *bytes, UInt16 n) VM_SECT6;
 static UInt16  Base91Decode(const Char *s, UInt16 n, UInt8 *out, UInt16 max, Boolean *ok) VM_SECT6;
 static UInt16  BodyStart(const Char *text, UInt16 len, UInt16 *end) VM_SECT6;
 static UInt8   BitLength(UInt32 v) VM_SECT6;
@@ -87,7 +90,7 @@ static UInt32  CompactUint(Rd *r) VM_SECT6;
 static UInt32  RangeUint(Rd *r, Int32 max) VM_SECT6;
 static UInt32  BoundedUint(Rd *r, Int32 max) VM_SECT6;
 static Boolean Finish(Rd *r) VM_SECT6;
-static UInt8   Preamble(Dec *d, const Char *text, UInt16 len, McoInfo *info, UInt8 *container, UInt8 *context, UInt8 *scan, Boolean *white) VM_SECT6;
+static UInt8   Preamble(Dec *d, UInt16 n, McoInfo *info, UInt8 *container, UInt8 *context, UInt8 *scan, Boolean *white) VM_SECT6;
 static UInt16  ColorRef(Dec *d) VM_SECT6;
 static UInt16  Background(Dec *d, Boolean white) VM_SECT6;
 static Boolean Seen(Dec *d, UInt16 ref) VM_SECT6;
@@ -231,6 +234,8 @@ UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
 	out[o++] = 'm';
 	out[o++] = data[i] == 0x13 ? '3' : '4';
 	out[o++] = ':';
+	if (data[i] == 0x14)
+		i++;                         /* v4 text is the body alone; v3 keeps its subtype byte */
 	/* basE91, the encoder Base91Decode undoes */
 	for (; i < len; i++) {
 		queue |= (UInt32)data[i] << bits;
@@ -1548,27 +1553,33 @@ static void SolidRects(Dec *d, UInt16 *px, UInt16 W, UInt16 H, UInt8 context, Bo
 
 /* ---- the image ---- */
 
-/* Base91 and the header, up to the container body. MCO_OK, or why not. */
-static UInt8 Preamble(Dec *d, const Char *text, UInt16 len, McoInfo *info, UInt8 *container,
+/* The text's bytes into work: their count, or 0 with *kind saying why not. */
+static UInt16 Load(Dec *d, const Char *text, UInt16 len, UInt8 *kind)
+{
+	UInt16 s, e, n;
+	Boolean ok;
+
+	*kind = McoKind(text, len);
+	if (*kind != MCO_OK)
+		return 0;
+	s = BodyStart(text, len, &e);
+	n = Base91Decode(text + s + 4, e - s - 4, d->w->bytes, sizeof(d->w->bytes), &ok);
+	if (!ok || n == 0) {
+		*kind = MCO_INVALID;
+		return 0;
+	}
+	return n;
+}
+
+/* The header in work's n bytes, up to the container body. MCO_OK, or why not. */
+static UInt8 Preamble(Dec *d, UInt16 n, McoInfo *info, UInt8 *container,
                       UInt8 *context, UInt8 *scan, Boolean *white)
 {
 	Rd *r = &d->r;
-	UInt16 s, e, n;
 	UInt8 header, mode, alg, byte;
-	Boolean ok;
 
-	switch (McoKind(text, len)) {
-	case MCO_OK:
-		break;
-	case MCO_IM4:
-		return MCO_IM4;
-	default:
-		return MCO_NOT_IMAGE;
-	}
-	s = BodyStart(text, len, &e);
-	n = Base91Decode(text + s + 4, e - s - 4, d->w->bytes, sizeof(d->w->bytes), &ok);
 	/* 0x13 (MCOimg, version 3), the nonce, the header, at least a byte of dimensions and the container */
-	if (!ok || n < 5 || d->w->bytes[0] != 0x13)
+	if (n < 5 || d->w->bytes[0] != 0x13)
 		return MCO_INVALID;
 	header = d->w->bytes[2];
 	d->profile = header & 0x0f;
@@ -1649,23 +1660,35 @@ static UInt8 Preamble(Dec *d, const Char *text, UInt16 len, McoInfo *info, UInt8
 UInt8 McoProbe(const Char *text, UInt16 len, McoInfo *info, McoWork *work)
 {
 	Dec d;
-	UInt8 container, context, scan;
+	UInt8 container, context, scan, kind;
 	Boolean white;
+	UInt16 n;
 
 	d.w = work;
-	return Preamble(&d, text, len, info, &container, &context, &scan, &white);
+	n = Load(&d, text, len, &kind);
+	return n ? Preamble(&d, n, info, &container, &context, &scan, &white) : kind;
 }
 
 UInt8 McoDecode(const Char *text, UInt16 len, McoInfo *info, UInt16 *pixels, UInt16 *tmp, UInt16 max, McoWork *work)
 {
 	Dec d;
-	Rd *r = &d.r;
+	UInt8 kind;
+	UInt16 n;
+
+	d.w = work;
+	n = Load(&d, text, len, &kind);
+	return n ? Body(&d, n, info, pixels, tmp, max) : kind;
+}
+
+/* Bytes already in work: the header, then the container. */
+static UInt8 Body(Dec *d, UInt16 n, McoInfo *info, UInt16 *pixels, UInt16 *tmp, UInt16 max)
+{
+	Rd *r = &d->r;
 	UInt8 container, context, scan, kind, lowBits;
 	Boolean white;
 	UInt16 W, H, color;
 
-	d.w = work;
-	kind = Preamble(&d, text, len, info, &container, &context, &scan, &white);
+	kind = Preamble(d, n, info, &container, &context, &scan, &white);
 	if (kind != MCO_OK)
 		return kind;
 	W = info->width;
@@ -1678,17 +1701,17 @@ UInt8 McoDecode(const Char *text, UInt16 len, McoInfo *info, UInt16 *pixels, UIn
 	case C_COMPACT_BLOCK:
 		if (container == C_COMPACT_BLOCK)
 			scan = SCAN_H;
-		Block(&d, tmp, W, H, context, scan, white, false, 0, NULL, 0);
+		Block(d, tmp, W, H, context, scan, white, false, 0, NULL, 0);
 		if (!r->err)
 			Scatter(tmp, W, H, scan, pixels, W, 0, 0);
 		break;
 	case C_BOUNDS:
 	case C_COMPACT_BOUNDS:
-		BoundsBlock(&d, pixels, tmp, W, H, context, scan, container == C_COMPACT_BOUNDS, white);
+		BoundsBlock(d, pixels, tmp, W, H, context, scan, container == C_COMPACT_BOUNDS, white);
 		break;
 	case C_REGIONS:
 	case C_COMPACT_REGIONS:
-		Regions(&d, pixels, tmp, W, H, context, container == C_COMPACT_REGIONS, white);
+		Regions(d, pixels, tmp, W, H, context, container == C_COMPACT_REGIONS, white);
 		break;
 	case C_SOLID:
 		if (white) {
@@ -1697,20 +1720,55 @@ UInt8 McoDecode(const Char *text, UInt16 len, McoInfo *info, UInt16 *pixels, UIn
 			color = 0;
 		} else {
 			/* The colour's low 5 bits are the context, the rest follow. */
-			lowBits = d.gbits < 5 ? d.gbits : 5;
+			lowBits = d->gbits < 5 ? d->gbits : 5;
 			if (context >> lowBits)
 				FAIL(r);
-			color = context | (d.gbits > 5 ? (UInt16)Bits(r, d.gbits - 5) << 5 : 0);
-			if (color >= d.psize)
+			color = context | (d->gbits > 5 ? (UInt16)Bits(r, d->gbits - 5) << 5 : 0);
+			if (color >= d->psize)
 				FAIL(r);
 		}
 		Fill(pixels, (UInt32)W * H, color);
 		break;
 	default:
-		SolidRects(&d, pixels, W, H, context, white);
+		SolidRects(d, pixels, W, H, context, white);
 		break;
 	}
 	return Finish(r) ? MCO_OK : MCO_INVALID;
+}
+
+/* Copies bytes into work for the decoder; false if they don't fit. */
+static Boolean Take(Dec *d, const UInt8 *bytes, UInt16 n)
+{
+	UInt16 i;
+
+	if (n > sizeof(d->w->bytes))
+		return false;
+	for (i = 0; i < n; i++)
+		d->w->bytes[i] = bytes[i];
+	return true;
+}
+
+UInt8 McoProbeData(const UInt8 *bytes, UInt16 n, McoInfo *info, McoWork *work)
+{
+	Dec d;
+	UInt8 container, context, scan;
+	Boolean white;
+
+	d.w = work;
+	if (!Take(&d, bytes, n))
+		return MCO_INVALID;
+	return Preamble(&d, n, info, &container, &context, &scan, &white);
+}
+
+UInt8 McoDecodeData(const UInt8 *bytes, UInt16 n, McoInfo *info, UInt16 *pixels, UInt16 *tmp, UInt16 max,
+                    McoWork *work)
+{
+	Dec d;
+
+	d.w = work;
+	if (!Take(&d, bytes, n))
+		return MCO_INVALID;
+	return Body(&d, n, info, pixels, tmp, max);
 }
 
 UInt8 McoGrey(UInt8 profile, UInt16 ref)
@@ -1719,4 +1777,19 @@ UInt8 McoGrey(UInt8 profile, UInt16 ref)
 	UInt16 end = (profile & 15) == 15 ? sizeof(kMcoGrey) : kMcoGreyStart[(profile & 15) + 1];
 
 	return start + ref < end ? kMcoGrey[start + ref] : 15;
+}
+
+UInt16 McoWhite(UInt8 profile)
+{
+	return kMcoWhite[profile & 15];
+}
+
+UInt16 McoBlack(UInt8 profile)
+{
+	return kMcoBlack[profile & 15];
+}
+
+UInt16 McoBase91(const Char *s, UInt16 n, UInt8 *out, UInt16 max, Boolean *ok)
+{
+	return Base91Decode(s, n, out, max, ok);
 }
