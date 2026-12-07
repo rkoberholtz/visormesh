@@ -230,7 +230,7 @@ static void Segment(Pen *p, Int16 x0, Int16 y0, Int16 x1, Int16 y1, Int32 hw, UI
 		Thin(p, x0, y0, x1, y1, g);
 		return;
 	}
-	len = (Int32)Isqrt((UInt32)(dx * dx + dy * dy));
+	len = (Int32)Isqrt((UInt32)(dx * dx) + (UInt32)(dy * dy));
 	if (len == 0)
 		return;
 	ex = dx * hw / len;
@@ -402,7 +402,7 @@ static UInt16 Draw(Pen *p, UInt16 i)
 			cross = -cross;
 		if (dx == 0 && dy == 0)
 			break;
-		if (cross * cross < dx * dx + dy * dy) {
+		if (cross < 1024 && cross * cross < dx * dx + dy * dy) {   /* (a chord is under 400 cells) */
 			p->px[4] = X(p, q[0].x);
 			p->py[4] = Y(p, q[0].y);
 			p->px[5] = X(p, q[1].x);
@@ -416,7 +416,7 @@ static UInt16 Draw(Pen *p, UInt16 i)
 		by = Y(p, q[1].y);
 		dx = bx - ax;
 		dy = by - ay;
-		len = (Int32)Isqrt((UInt32)(dx * dx + dy * dy));
+		len = (Int32)Isqrt((UInt32)(dx * dx) + (UInt32)(dy * dy));
 		if (len == 0)
 			break;
 		cx = (ax + bx) / 2;
@@ -448,7 +448,7 @@ static UInt16 Draw(Pen *p, UInt16 i)
 		by = Y(p, q[1].y);
 		dx = bx - ax;
 		dy = by - ay;
-		len = (Int32)Isqrt((UInt32)(dx * dx + dy * dy));
+		len = (Int32)Isqrt((UInt32)(dx * dx) + (UInt32)(dy * dy));
 		if (len == 0)
 			break;
 		depth = 2 * Len(p, f->a < 0 ? -f->a : f->a);
