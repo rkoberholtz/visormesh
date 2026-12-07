@@ -10,6 +10,7 @@
 #include "ui/emoji.h"
 #include "info_fmt.h"
 #include "blocks.h"
+#include "mco_view.h"
 #include "msg_menu.h"
 
 static Int16   Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **items, UInt16 n) VM_SECT3;
@@ -26,7 +27,8 @@ static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Bo
 #define ACT_PATH    3
 #define ACT_RETRY   4
 #define ACT_BLOCK   5
-#define ACT_MAX     6
+#define ACT_VIEW    6
+#define ACT_MAX     7
 #define LIST_X      28
 #define LIST_H(n)   ((n) * 11 + 2)   /* stdFont rows and the frame */
 #define QUOTE_CHARS 10
@@ -75,7 +77,7 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	UInt8 acts[ACT_MAX];
 	UInt16 n = 0;
 	Int16 pick;
-	Boolean mine, channel, room, failed;
+	Boolean mine, channel, room, failed, picture;
 	Char name[VM_NAME_SIZE];
 	UInt8 key[6];
 	VmContact c;
@@ -86,10 +88,15 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	channel = h->conv.type == VM_CONV_CHANNEL;
 	room = !channel && !mine && h->sender[0];   /* a room post: rooms have no reactions */
 	failed = mine && h->status == VM_ST_FAILED;
+	picture = McoViewIsPicture(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
 	NameOf(h, name);
 	MemMove(key, h->conv.key, sizeof(key));
 	MessagesRelease(msg);
 
+	if (picture) {
+		items[n] = "View Image";
+		acts[n++] = ACT_VIEW;
+	}
 	if (!mine && !room) {
 		items[n] = "React...";
 		acts[n++] = ACT_REACT;
@@ -120,6 +127,13 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	case ACT_REPLY: return Reply(msg, fieldId);
 	case ACT_DM:    SendDm(name); break;
 	case ACT_PATH:  PathDetails(msg); break;
+	case ACT_VIEW:
+		h = MessagesLock(msg);
+		if (h) {
+			McoViewShow(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
+			MessagesRelease(msg);
+		}
+		break;
 	case ACT_RETRY:
 		SessionRetry(msg);
 		return MSG_MENU_REFRESH;
@@ -192,8 +206,8 @@ static UInt16 Reply(UInt16 msg, UInt16 fieldId)
 	FormType *form = FrmGetActiveForm();
 	FieldType *field = FrmGetObjectPtr(form, FrmGetObjectIndex(form, fieldId));
 	const VmMsgHeader *h = MessagesLock(msg);
-	const Char *t;
-	Char buf[VM_NAME_SIZE + QUOTE_CHARS + 12];
+	const Char *t, *label;
+	Char buf[VM_NAME_SIZE + QUOTE_CHARS + 24];
 	UInt16 n = 0, i;
 
 	if (!h)
@@ -204,9 +218,15 @@ static UInt16 Reply(UInt16 msg, UInt16 fieldId)
 		n = StrLen(buf);
 	}
 	buf[n++] = '"';
-	for (i = 0; i < h->textLen && i < QUOTE_CHARS; i++)
-		buf[n++] = (t[i] == '\n' || t[i] == '\t') ? ' ' : t[i];
-	if (h->textLen > QUOTE_CHARS) {
+	label = McoViewLabel(t, h->textLen);        /* a picture: its name, not its Base91 */
+	if (label) {
+		StrCopy(buf + n, label);
+		n += StrLen(label);
+	} else {
+		for (i = 0; i < h->textLen && i < QUOTE_CHARS; i++)
+			buf[n++] = (t[i] == '\n' || t[i] == '\t') ? ' ' : t[i];
+	}
+	if (!label && h->textLen > QUOTE_CHARS) {
 		buf[n++] = '.';
 		buf[n++] = '.';
 	}

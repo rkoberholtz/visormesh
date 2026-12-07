@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 - Builds on GitHub: every push to `main` and every pull request builds and tests the app, and the `.prc` can be downloaded from the run.
 - Releases on GitHub as well as Gitea, with the `.prc` and its SHA256SUMS.
+- MCOimg pictures: `im3:` messages from MeshCore Open and MeshMonitor are drawn in the conversation in 16 greys, and a tap (or Message Actions > View Image) shows one enlarged. `im4:` pictures show as "[IM4 image]". The home screen and replies say "[image]" instead of the encoded text.
 
 ## [0.1] - 2026-11-11
 

@@ -5,6 +5,7 @@
 #include "channels.h"
 #include "contacts.h"
 #include "messages.h"
+#include "mco_view.h"
 #include "convos.h"
 #include "mutes.h"
 #include "pins.h"
@@ -110,7 +111,7 @@ static VmConvRow *FindRow(VmConvRow *rows, UInt16 n, const VmConv *conv)
 
 static void SetPreview(VmConvRow *r, const VmMsgHeader *h)
 {
-	const Char *text = (const Char *)(h + 1);
+	const Char *text = (const Char *)(h + 1), *label;
 	UInt16 len = 0;
 
 	if (h->dir == VM_DIR_OUT) {
@@ -123,7 +124,8 @@ static void SetPreview(VmConvRow *r, const VmMsgHeader *h)
 		r->preview[len++] = ':';
 		r->preview[len++] = ' ';
 	}
-	StrNCopy(r->preview + len, text, VM_PREVIEW_LEN - 1 - len);
+	label = McoViewLabel(text, h->textLen);       /* a picture: its name, not its Base91 */
+	StrNCopy(r->preview + len, label ? label : text, VM_PREVIEW_LEN - 1 - len);
 	r->preview[VM_PREVIEW_LEN - 1] = 0;
 	for (len = 0; r->preview[len]; len++)        /* one line: breaks become spaces */
 		if (r->preview[len] == '\n' || r->preview[len] == '\r')

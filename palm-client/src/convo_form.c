@@ -19,6 +19,7 @@
 #include "msg_menu.h"
 #include "convo_extra.h"
 #include "protocol2.h"
+#include "mco_view.h"
 #include "convo_form.h"
 
 /* In the second code segment: see sections.h for the rules. */
@@ -44,6 +45,7 @@ static void ShowEarlier(void) VM_SECT2;
 static Boolean TappedEmoji(UInt16 row, Coord penX) VM_SECT2;
 static void MessageMenu(UInt16 msg, const RectangleType *b) VM_SECT2;
 static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
+static void ShowImage(UInt16 msg) VM_SECT2;
 
 #define MAX_MSGS    40        /* newest messages shown; "Earlier messages" adds as many again */
 #define LINES_PER   5         /* lines allowed per message shown, on average */
@@ -57,6 +59,7 @@ static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 #define L_NEW   3      /* "── new ──" before the first message unread when the screen opened */
 #define L_MORE  4      /* at the top when older messages aren't shown: tap for more */
 #define L_REACT 5      /* under a message: its reactions (off, len: in msg_menu's summaries) */
+#define L_IMAGE 6      /* a row of an MCOimg picture (off: which row; mco_view.h) */
 #define NO_NEW  0
 
 typedef struct {
@@ -177,7 +180,7 @@ static void Build(void)
 	if (more && nIdx)
 		AddLine(L_MORE, idx[nIdx - 1], 0, 0, false, false, 0);
 	while (nIdx > 0) {
-		UInt16 m = idx[--nIdx], off = 0, len, used;
+		UInt16 m = idx[--nIdx], off = 0, len, used, rows;
 		Boolean firstText = true;
 		const VmMsgHeader *h = MessagesLock(m);
 		const Char *text;
@@ -200,15 +203,24 @@ static void Build(void)
 			AddLine(L_CHIP, m, 0, 0, false, false, 0);
 			StrCopy(lastSender, sender);
 		}
-		do {
-			len = TxtWrap(text + off, h->textLen - off, width, TxtSmallWidth, &used);
-			AddLine(L_TEXT, m, off, len, firstText, false, 0);
-			firstText = false;
-			off += used;
-		} while (off < h->textLen && used > 0);
-		/* the SNR / mark goes after the last line if it fits, else in its time column, else on a line of its own */
 		SuffixOf(h, suffix);
-		if (suffix[0] && gCount > 0) {
+		rows = McoViewRows(MessagesUniqueId(m), text, h->textLen, (Coord)width, LINE_H);
+		if (rows) {
+			/* a picture: its rows, then the SNR / mark on a line of its own */
+			for (i = 0; i < rows; i++)
+				AddLine(L_IMAGE, m, i, 0, i == 0, false, 0);
+			if (suffix[0])
+				AddLine(L_TEXT, m, h->textLen, 0, false, false, 0);
+		} else {
+			do {
+				len = TxtWrap(text + off, h->textLen - off, width, TxtSmallWidth, &used);
+				AddLine(L_TEXT, m, off, len, firstText, false, 0);
+				firstText = false;
+				off += used;
+			} while (off < h->textLen && used > 0);
+		}
+		/* the SNR / mark goes after the last line if it fits, else in its time column, else on a line of its own */
+		if (!rows && suffix[0] && gCount > 0) {
 			Line *l = &gLines[gCount - 1];
 			Int16 lineW = TxtWidth(text + l->off, l->len, TxtSmallWidth);
 
@@ -318,8 +330,12 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 			StrPrintF(buf, "%02u:%02u", dt.hour, dt.minute);
 			WinDrawChars(buf, StrLen(buf), x + TIME_X, y);
 		}
-		TextWithMentions(text, l->len, x + TEXT_X, y, -1);
-		if (l->last) {
+		if (l->kind == L_IMAGE)
+			McoViewDrawSlice(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off,
+			                 x + TEXT_X, b->topLeft.y, (Coord)TextWidth(), LINE_H);
+		else
+			TextWithMentions(text, l->len, x + TEXT_X, y, -1);
+		if (l->last && l->kind == L_TEXT) {
 			SuffixOf(h, buf);
 			if (buf[0])
 				WinDrawChars(buf, StrLen(buf), l->suffixLeft ? x + TIME_X :
@@ -543,6 +559,10 @@ static void Tapped(UInt16 row, Coord penX)
 		MsgReactWho(gLines[row].msg);
 		return;
 	}
+	if (gLines[row].kind == L_IMAGE) {
+		ShowImage(gLines[row].msg);
+		return;
+	}
 	if (TappedEmoji(row, penX))
 		return;
 	h = MessagesLock(gLines[row].msg);
@@ -574,11 +594,22 @@ static void MessageMenu(UInt16 msg, const RectangleType *b)
 	}
 }
 
+/* A picture message enlarged, until a tap. */
+static void ShowImage(UInt16 msg)
+{
+	const VmMsgHeader *h = MessagesLock(msg);
+
+	if (h) {
+		McoViewShow(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
+		MessagesRelease(msg);
+	}
+}
+
 static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx)
 {
 	UInt8 kind = gLines[row].kind;
 
-	if (kind != L_TEXT && kind != L_CHIP && kind != L_REACT)
+	if (kind != L_TEXT && kind != L_CHIP && kind != L_REACT && kind != L_IMAGE)
 		return false;
 	MessageMenu(gLines[row].msg, b);
 	return true;
@@ -618,6 +649,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 			gLines = NULL;
 		}
 		MsgReactFree();
+		McoViewFlush();
 		return false;
 
 	case frmUpdateEvent:

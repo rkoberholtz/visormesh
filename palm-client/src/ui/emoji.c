@@ -4,7 +4,6 @@
 #include "glyphs.h"
 #include "emoji.h"
 
-static void WaitForTap(void) VM_SECT3;
 static void DrawArt(const UInt8 *bits, Coord x0, Coord y0, Coord scale) VM_SECT3;
 static void InvertCell(Coord x0, Coord y0, Int16 i) VM_SECT3;
 
@@ -17,7 +16,7 @@ static void InvertCell(Coord x0, Coord y0, Int16 i) VM_SECT3;
 #define PICK_CELL  22        /* a 16x16 picture and its margin */
 
 /* Until a tap (down and up) or a key; the tap that opened the box is still queued. */
-static void WaitForTap(void)
+void WaitForTap(void)
 {
 	EventType e;
 	Boolean down = false;
