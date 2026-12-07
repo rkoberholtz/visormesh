@@ -1,0 +1,31 @@
+# Builds and tests the Palm app on GitHub (the mirror of the Gitea repo) for
+# every push to main and every pull request. The .prc is kept as a workflow
+# artifact. Gitea ignores .github/workflows because .gitea/workflows exists.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  palm-client:
+    runs-on: ubuntu-latest
+    # Bookworm, for the toolchain .debs (amd64 only).
+    container: debian:bookworm-slim
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain
+        run: sh palm-client/tools/install_toolchain.sh
+
+      - name: Build and test
+        working-directory: palm-client
+        run: make && make test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visormesh-${{ github.sha }}
+          path: palm-client/build/visormesh.prc
+          if-no-files-found: error

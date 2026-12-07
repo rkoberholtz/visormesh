@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the Palm OS 68k toolchain on Debian bookworm (amd64): prc-tools-remix,
-# PilRC and the Palm OS SDKs. Shared by the Dockerfile and the release workflow
-# (.gitea/workflows/release.yml), so both build with the same pinned versions.
+# PilRC and the Palm OS SDKs. Shared by the Dockerfile and the CI workflows
+# (.gitea/workflows, .github/workflows), so all build with the same pinned versions.
 set -eu
 
 PRC_TOOLS_VER=2.3.6
