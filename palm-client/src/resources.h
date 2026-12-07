@@ -46,6 +46,7 @@
 #define MainMenuBasemap    1033
 #define MainMenuNeighLines 1034
 #define MainMenuSbTest     1035   /* Options: SB-LoRa Test (sb_test.c) */
+#define MainMenuSetClock   1036   /* Node's Options: set the radio's clock to the Visor's */
 #define MainStatsButton    1040
 #define AboutAlert         1020
 #define ConvoChanMenuBar   1014   /* Go, Edit, Channel (Add, Leave, Mute, Scope), Options */
@@ -230,6 +231,7 @@
 #define InboxChannelAlert     2905
 #define HashtagAlert          2906
 #define NoteAlert             2907   /* a plain message with an OK button (^1) */
+#define SetClockAlert         2908   /* Set Radio Clock: confirm, with the Visor's time (^1) */
 
 #define SmallFontRes          1000
 #define LargeFontRes          1001

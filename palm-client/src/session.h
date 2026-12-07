@@ -112,6 +112,14 @@ void    SessionSetUtcOffset(Int16 minutes);
 Int16   SessionUtcOffset(void);
 /* Sets the radio's clock to ours (UTC) if it's behind; it can only move forward. */
 void    SessionSyncClock(void);
+/*
+ * Sets the radio's clock to ours (UTC), however far apart they are (Set Radio
+ * Clock). The radio refuses a time before its own: VM_CLOCK_AHEAD, untouched.
+ */
+#define VM_CLOCK_SET     0
+#define VM_CLOCK_AHEAD   1
+#define VM_CLOCK_FAILED  2
+UInt8   SessionSetClock(void);
 /* True if the radio's and the Visor's clocks differ by more than a week (one is wrong; not synced). */
 Boolean SessionClockMismatch(void);
 /* The radio's clock (UTC) as last read, advanced by the time since; 0 if never read. */

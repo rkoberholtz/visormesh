@@ -36,6 +36,7 @@ BEGIN
   PULLDOWN "Options"
   BEGIN
     MENUITEM "Connect" ID MainMenuConnect
+    MENUITEM "Set Radio Clock..." ID MainMenuSetClock
     MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
@@ -849,4 +850,13 @@ BEGIN
   TITLE "VisorMesh"
   MESSAGE "^1"
   BUTTONS "OK"
+END
+
+ALERT ID SetClockAlert
+CONFIRMATION
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Set Radio Clock"
+  MESSAGE "Set the radio's clock to the Visor's?\n\n^1\n\nThe radio's clock can only move forward: if this is wrong, only restarting the radio puts it back."
+  BUTTONS "Set" "Cancel"
 END

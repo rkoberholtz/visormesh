@@ -343,6 +343,28 @@ void SessionSyncClock(void)
 	}
 }
 
+UInt8 SessionSetClock(void)
+{
+	UInt8 frame[VM_HEADER_LEN + 5];
+	UInt32 radio, now = SessionNow();
+	UInt16 len = VmBuildGetTime(frame, sizeof(frame));
+
+	if (Request(frame, len, VM_RESP_CURR_TIME, 2) != errNone ||
+	    !VmParseCurrTime(gDecoder.payload, gDecoder.len, &radio))
+		return VM_CLOCK_FAILED;
+	gRadioTime = radio;
+	gRadioTimeAt = TimGetSeconds();
+	if (radio > now)
+		return VM_CLOCK_AHEAD;
+	len = VmBuildSetTime(frame, sizeof(frame), now);
+	if (Request(frame, len, VM_RESP_OK, 2) != errNone)
+		return VM_CLOCK_FAILED;
+	gRadioTime = now;
+	gRadioTimeAt = TimGetSeconds();
+	gClockMismatch = false;
+	return VM_CLOCK_SET;
+}
+
 Boolean SessionClockMismatch(void)
 {
 	return gClockMismatch;

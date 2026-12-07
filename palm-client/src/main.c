@@ -28,6 +28,7 @@
 #include "shots.h"
 #include "stats_form.h"
 #include "sb_test.h"
+#include "screen_fmt.h"
 #include "packets_form.h"
 #include "trace_form.h"
 #include "beam.h"
@@ -82,6 +83,7 @@ static void SaveEntropy(void)
 }
 
 static void Connect(void);
+static void SetRadioClock(void);
 
 /* Go, Channel and Options commands, whichever screen's menu they're on; Edit is the form's. */
 static Boolean HandleMenu(UInt16 itemID)
@@ -119,6 +121,7 @@ static Boolean HandleMenu(UInt16 itemID)
 	case MainMenuShotLater:   ShotLater(5);                 return true;
 	case MainMenuAbout:       AppAbout();                   return true;
 	case MainMenuConnect:     Connect();                    return true;
+	case MainMenuSetClock:    SetRadioClock();              return true;
 	}
 	return false;
 }
@@ -232,6 +235,39 @@ static void StepReconnect(void)
 }
 
 /* Options > Connect, or a tap on "offline": in one go, with progress in the title on Home and conversations. */
+/* Options > Set Radio Clock: the Visor's time to the radio, after saying what it is. */
+static void SetRadioClock(void)
+{
+	DateTimeType dt;
+	ScrTime t;
+	Char line[SCR_LINE];
+
+	if (!SessionIsConnected()) {
+		FrmCustomAlert(NoteAlert, "Connect to the radio first.", "", "");
+		return;
+	}
+	TimSecondsToDateTime(TimGetSeconds(), &dt);
+	t.month = (UInt8)dt.month;
+	t.day = (UInt8)dt.day;
+	t.hour = (UInt8)dt.hour;
+	t.minute = (UInt8)dt.minute;
+	ScrVisorClock(line, &t, SessionUtcOffset());
+	if (FrmCustomAlert(SetClockAlert, line, "", "") != 0)
+		return;
+	switch (SessionSetClock()) {
+	case VM_CLOCK_SET:
+		FrmCustomAlert(NoteAlert, "The radio's clock is set.", "", "");
+		break;
+	case VM_CLOCK_AHEAD:
+		FrmCustomAlert(NoteAlert, "The radio's clock is ahead of the Visor's and can't be set back. Restart the radio, then set it.", "", "");
+		break;
+	default:
+		FrmCustomAlert(NoteAlert, "The radio didn't answer. Try again.", "", "");
+		break;
+	}
+	FrmUpdateForm(FrmGetActiveFormID(), frmRedrawUpdateCode);
+}
+
 static void Connect(void)
 {
 	UInt16 formId = FrmGetActiveFormID();
