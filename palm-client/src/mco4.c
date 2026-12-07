@@ -274,6 +274,7 @@ static Int16 NewFigure(D4 *s, UInt8 kind, const Mco4Style *st, UInt16 points)
 	f->first = d->nPoints;
 	f->count = points;
 	f->a = f->b = 0;
+	f->text = f->textBits = 0;
 	d->nPoints += points;
 	return (Int16)d->nFigures++;
 }
@@ -312,6 +313,8 @@ static Int16 Copy(D4 *s, UInt16 src, Int32 dx, Int32 dy, const Mco4Style *st)
 		d->figures[k].flag = d->figures[src + i].flag;
 		d->figures[k].a = d->figures[src + i].a;
 		d->figures[k].b = d->figures[src + i].b;
+		d->figures[k].text = d->figures[src + i].text;
+		d->figures[k].textBits = d->figures[src + i].textBits;
 		for (j = 0; j < d->figures[k].count; j++) {
 			Mco4Point p = d->points[d->figures[src + i].first + j];
 

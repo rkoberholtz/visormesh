@@ -312,6 +312,96 @@ static int Extent(UInt16 w, UInt16 h, UInt8 g, int *x0, int *x1, int *y0, int *y
 	return any;
 }
 
+/* ---- streams built by hand, for what upstream's encoder never writes ---- */
+
+static UInt8 gBuilt[512];
+static UInt32 gBuiltBits;
+
+/* value's low n bits, LSB first, as v4 packs them */
+static void W(UInt32 value, UInt16 n)
+{
+	while (n--) {
+		if (value & 1)
+			gBuilt[gBuiltBits >> 3] |= (UInt8)(1 << (gBuiltBits & 7));
+		value >>= 1;
+		gBuiltBits++;
+	}
+}
+
+/* "im4:" and the Base91 of the gBuilt bytes */
+static const char *BuiltText(void)
+{
+	static const char a[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;<=>?@[]^_`{|}~\"";
+	static char out[1024];
+	UInt32 b = 0, n = 0, v, i, len = (gBuiltBits + 7) / 8;
+	size_t o = 4;
+
+	memcpy(out, "im4:", 4);
+	for (i = 0; i < len; i++) {
+		b |= (UInt32)gBuilt[i] << n;
+		n += 8;
+		if (n > 13) {
+			v = b & 8191;
+			if (v > 88) {
+				b >>= 13;
+				n -= 13;
+			} else {
+				v = b & 16383;
+				b >>= 14;
+				n -= 14;
+			}
+			out[o++] = a[v % 91];
+			out[o++] = a[v / 91];
+		}
+	}
+	if (n) {
+		out[o++] = a[b % 91];
+		if (n > 7 || b > 90)
+			out[o++] = a[b / 91];
+	}
+	out[o] = 0;
+	return out;
+}
+
+/* A repeated text figure is the same text, moved (upstream's encoder writes text afresh,
+   but its decoder takes REPEAT of any figure). */
+static void test_repeat_text(void)
+{
+	static UInt32 runes[8];
+	const char *t;
+	UInt16 n;
+	int j;
+
+	memset(gBuilt, 0, sizeof(gBuilt));
+	memset(gFigures, 0xAA, sizeof(gFigures));        /* nothing left over from before */
+	gBuiltBits = 0;
+	W(0x42, 8);                                       /* nonce */
+	W(0, 2); W(0, 4); W(0, 2); W(19, 6); W(0, 1);     /* vector, mono, 20 x 20, white */
+	W(15, 4); W(15, 4); W(0, 4);                      /* EXTENDED ESCAPE TEXT */
+	W(2 + 3, 5); W(4 + 3, 5); W(0, 3);                /* at (2, 4), nothing changed */
+	W(3, 3); W(12, 8);                                /* compact 32: 110, 32 - 20 */
+	/* MCOtxt RAW_UTF8 "Hi", MSB first: 001 000 111 001 0000, 'H', 'i' */
+	{
+		const UInt8 m[4] = { 0x23, 0x90, 'H', 'i' };
+
+		for (n = 0; n < 4; n++)
+			for (j = 7; j >= 0; j--)
+				W((m[n] >> j) & 1, 1);
+	}
+	W(14, 4); W(0, 2); W(4, 3); W(1, 3);              /* REPEAT_SHORT, 3 bits: dx 2, dy -1 */
+	W(0, 4);                                          /* END */
+	t = BuiltText();
+	gDoc.figures = gFigures;
+	gDoc.points = gPoints;
+	gDoc.work = &gWork;
+	CHECK(Mco4Decode(t, (UInt16)strlen(t), &gDoc) == MCO_OK);
+	CHECK(gDoc.nFigures == 2 && gFigures[1].kind == MCO4_TEXT);
+	CHECK(gPoints[gFigures[1].first].x == 4 && gPoints[gFigures[1].first].y == 3);
+	CHECK(McoTxtDecode(gDoc.bytes + 1, gFigures[1].text, gFigures[1].textBits, runes, 8, &n) == MCO_OK);
+	CHECK(n == 2 && runes[0] == 'H' && runes[1] == 'i');
+	Mco4Free(&gDoc);
+}
+
 static void test_text(void)
 {
 	UInt16 n;
@@ -591,6 +681,7 @@ int main(int argc, char **argv)
 	gFonts[1] = LoadFont("resources/largefont.nfnt");
 	test_render();
 	test_text();
+	test_repeat_text();
 	RunFile(argc > 1 ? argv[1] : "tests/mco4_vectors.tsv", 1);
 	printf("mco4: %ld renders\n", gRendered);
 #ifdef MCO4_COVER
