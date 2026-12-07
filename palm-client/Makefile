@@ -112,8 +112,9 @@ build:
 	mkdir -p build
 
 # The MCOimg decoder reads untrusted radio input: test it under AddressSanitizer
-# and UBSan when the compiler has them.
-SANITIZE := $(shell echo 'int main(void){return 0;}' | gcc -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined)
+# and UBSan when the compiler has them. UBSan's findings fail the test (by default
+# they're only printed).
+SANITIZE := $(shell echo 'int main(void){return 0;}' | gcc -fsanitize=address,undefined -fno-sanitize-recover=undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=undefined)
 
 endif
 
