@@ -174,9 +174,29 @@ static void test_channel_data(void)
 	}
 }
 
+/* SEND_CHANNEL_DATA: code, channel, path_len 0xFF, type LE, data */
+static void test_send_channel_data(void)
+{
+	static UInt8 data[VM_MAX_CHANNEL_DATA + 1];
+	UInt8 f[3 + 5 + VM_MAX_CHANNEL_DATA + 1];
+	UInt16 n, i;
+
+	for (i = 0; i < sizeof(data); i++)
+		data[i] = (UInt8)(i * 7);
+	n = VmBuildChannelData(f, sizeof(f), 2, VM_DATA_TYPE_MCO, data, 3);
+	CHECK(n == 3 + 5 + 3);
+	CHECK(f[0] == '<' && f[1] == 8 && f[2] == 0 && f[3] == VM_CMD_SEND_CHANNEL_DATA && f[4] == 2);
+	CHECK(f[5] == 0xFF && f[6] == 0x20 && f[7] == 0x01 && f[8] == 0 && f[9] == 7 && f[10] == 14);
+	n = VmBuildChannelData(f, sizeof(f), 0, VM_DATA_TYPE_MCO, data, VM_MAX_CHANNEL_DATA);
+	CHECK(n == 3 + 5 + VM_MAX_CHANNEL_DATA && f[n - 1] == (UInt8)((VM_MAX_CHANNEL_DATA - 1) * 7));
+	CHECK(VmBuildChannelData(f, sizeof(f), 0, VM_DATA_TYPE_MCO, data, VM_MAX_CHANNEL_DATA + 1) == 0);
+	CHECK(VmBuildChannelData(f, 3 + 5 + 2, 0, VM_DATA_TYPE_MCO, data, 3) == 0);   /* no room */
+}
+
 int main(void)
 {
 	test_channel_data();
+	test_send_channel_data();
 	test_neighbour();
 	test_trace();
 	test_stats();

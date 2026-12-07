@@ -145,6 +145,24 @@ Boolean VmParseChannelData(const UInt8 *p, UInt16 len, VmChannelData *out)
 	return 1;
 }
 
+UInt16 VmBuildChannelData(UInt8 *out, UInt16 outSize, UInt8 channelIdx, UInt16 dataType,
+                          const UInt8 *data, UInt16 len)
+{
+	UInt8 p[5 + VM_MAX_CHANNEL_DATA];
+	UInt16 i;
+
+	if (len > VM_MAX_CHANNEL_DATA)
+		return 0;
+	p[0] = VM_CMD_SEND_CHANNEL_DATA;
+	p[1] = channelIdx;
+	p[2] = 0xFF;                    /* flood */
+	p[3] = (UInt8)(dataType & 0xFF);
+	p[4] = (UInt8)(dataType >> 8);
+	for (i = 0; i < len; i++)
+		p[5 + i] = data[i];
+	return VmEncodeFrame(out, outSize, p, 5 + len);
+}
+
 Boolean VmParseStats(const UInt8 *p, UInt16 len, VmStats *out)
 {
 	if (len < 2 || p[0] != VM_RESP_STATS)

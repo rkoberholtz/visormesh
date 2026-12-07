@@ -14,6 +14,7 @@
 #define VM_CMD_GET_CONTACT_BY_KEY   30
 #define VM_CMD_SEND_TRACE_PATH      36
 #define VM_CMD_GET_STATS            56
+#define VM_CMD_SEND_CHANNEL_DATA    62
 #define VM_RESP_BATT_AND_STORAGE    12
 #define VM_RESP_STATS               24
 #define VM_PUSH_TRACE_DATA          0x89
@@ -69,6 +70,15 @@ typedef struct {
 	UInt16       dataLen;
 } VmChannelData;
 Boolean VmParseChannelData(const UInt8 *p, UInt16 len, VmChannelData *out) VM_SECT5;
+
+/*
+ * SEND_CHANNEL_DATA: a datagram on a channel, flooded: code, channel_idx,
+ * path_len 0xFF, data_type (LE), data. The radio answers OK, or ERR (no such
+ * channel, data too long, or its queue full). Nothing acknowledges it.
+ */
+#define VM_MAX_CHANNEL_DATA 163    /* the firmware's MAX_FRAME_SIZE - 9 */
+UInt16 VmBuildChannelData(UInt8 *out, UInt16 outSize, UInt8 channelIdx, UInt16 dataType,
+                          const UInt8 *data, UInt16 len) VM_SECT5;
 
 /* GET_STATS replies: each fills its own part and sets its flag. */
 typedef struct {

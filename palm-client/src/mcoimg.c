@@ -209,8 +209,8 @@ static Char Base91Char(UInt16 v)
 
 UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
 {
-	UInt32 nameLen = 0, queue = 0;
-	UInt16 i = 0, o = 0, shift = 0, bits = 0, v;
+	UInt32 nameLen = 0;
+	UInt16 i = 0, o = 0, shift = 0, n;
 
 	/* senderNameLen: LEB128, at most five bytes */
 	do {
@@ -236,8 +236,19 @@ UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
 	out[o++] = ':';
 	if (data[i] == 0x14)
 		i++;                         /* v4 text is the body alone; v3 keeps its subtype byte */
-	/* basE91, the encoder Base91Decode undoes */
-	for (; i < len; i++) {
+	if (i == len)
+		return o;
+	n = McoBase91Encode(data + i, len - i, out + o, max - o);
+	return n ? o + n : 0;
+}
+
+/* basE91, the encoder McoBase91 undoes */
+UInt16 McoBase91Encode(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
+{
+	UInt32 queue = 0;
+	UInt16 i, o = 0, bits = 0, v;
+
+	for (i = 0; i < len; i++) {
 		queue |= (UInt32)data[i] << bits;
 		bits += 8;
 		if (bits > 13) {
@@ -266,6 +277,30 @@ UInt16 McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max)
 			out[o++] = Base91Char((UInt16)(queue / 91));
 		}
 	}
+	return o;
+}
+
+UInt16 McoDataFromBody(const Char *name, UInt16 nameLen, UInt8 version, const UInt8 *body, UInt16 len,
+                       UInt8 *out, UInt16 max)
+{
+	UInt16 o = 0, n = nameLen;
+	UInt32 need = (UInt32)nameLen + 1 + len;
+
+	do                                   /* the name length's own bytes */
+		need++;
+	while (n >>= 7);
+	if (need > max)
+		return 0;
+	n = nameLen;
+	do {                                 /* senderNameLen, LEB128 */
+		out[o++] = (UInt8)((n & 0x7f) | (n > 0x7f ? 0x80 : 0));
+		n >>= 7;
+	} while (n);
+	for (n = 0; n < nameLen; n++)
+		out[o++] = (UInt8)name[n];
+	out[o++] = (UInt8)(0x10 | version);
+	for (n = 0; n < len; n++)
+		out[o++] = body[n];
 	return o;
 }
 

@@ -92,4 +92,15 @@ UInt8   McoGrey(UInt8 profile, UInt16 ref) VM_SECT6;
 #define MCO_DATA_TEXT   240           /* enough for any channel datagram (163 bytes) */
 UInt16  McoTextFromData(const UInt8 *data, UInt16 len, Char *out, UInt16 max) VM_SECT6;
 
+/*
+ * The other way: a v4 (version 4) or v3 (3) body in the channel-data
+ * envelope, sent under name (UTF-8, nameLen bytes). Returns its length, or
+ * 0 if it doesn't fit max. For v3 the body starts after its 0x13.
+ */
+UInt16  McoDataFromBody(const Char *name, UInt16 nameLen, UInt8 version, const UInt8 *body, UInt16 len,
+                        UInt8 *out, UInt16 max) VM_SECT6;
+
+/* basE91 of len bytes (len > 0) into out: the character count, or 0 if it doesn't fit max. */
+UInt16  McoBase91Encode(const UInt8 *data, UInt16 len, Char *out, UInt16 max) VM_SECT6;
+
 #endif

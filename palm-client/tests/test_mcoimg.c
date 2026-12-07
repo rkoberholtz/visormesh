@@ -685,6 +685,38 @@ static void test_data(void)
 	}
 }
 
+/* What the Visor sends: a body in the envelope, which reads back as the same text. */
+static void test_send_data(void)
+{
+	unsigned char body[200], data[300];
+	char out[MCO_DATA_TEXT + 1], name[200];
+	UInt16 d, len, k;
+
+	for (k = 0; k < sizeof(body); k++)
+		body[k] = (unsigned char)(k * 13 + 1);
+	d = McoDataFromBody("Ann", 3, 4, body, 5, data, sizeof(data));
+	CHECK(d == 1 + 3 + 1 + 5 && data[0] == 3 && data[1] == 'A' && data[4] == 0x14 && data[5] == 1 && data[9] == body[4]);
+	len = McoTextFromData(data, d, out, MCO_DATA_TEXT);
+	CHECK(len == 5 + 4 + McoBase91Encode(body, 5, out + 200, 40) && memcmp(out, "Ann: im4:", 9) == 0);
+	CHECK(memcmp(out + 9, out + 200, len - 9) == 0);
+	/* a name of 128 bytes or more takes two length bytes */
+	memset(name, 'n', 130);
+	d = McoDataFromBody(name, 130, 4, body, 5, data, sizeof(data));
+	CHECK(d == 2 + 130 + 1 + 5 && data[0] == 0x82 && data[1] == 0x01 && data[132] == 0x14);
+	CHECK(McoTextFromData(data, d, out, MCO_DATA_TEXT) == 130 + 2 + 4 + (len - 9));
+	CHECK(McoDataFromBody(name, 130, 4, body, 5, data, 138) == 138);
+	CHECK(McoDataFromBody(name, 130, 4, body, 5, data, 137) == 0);
+	CHECK(McoDataFromBody(name, 127, 4, body, 5, data, 134) == 134);   /* 127 still takes one */
+	/* v3, no name; and a max one byte short */
+	d = McoDataFromBody("", 0, 3, body, 7, data, sizeof(data));
+	CHECK(d == 1 + 1 + 7 && data[0] == 0 && data[1] == 0x13);
+	CHECK(McoDataFromBody("Ann", 3, 4, body, 5, data, 9) == 0);
+	CHECK(McoDataFromBody("Ann", 3, 4, body, 5, data, 10) == 10);
+	/* the encoder on its own: fits exactly, or not at all */
+	len = McoBase91Encode(body, 120, out, MCO_DATA_TEXT);
+	CHECK(len > 0 && McoBase91Encode(body, 120, out, len) == len && McoBase91Encode(body, 120, out, len - 1) == 0);
+}
+
 static void test_charset(void)
 {
 	char out[128];
@@ -703,6 +735,7 @@ int main(void)
 	test_size();
 	test_grey();
 	test_charset();
+	test_send_data();
 	test_data();
 	test_fuzz();
 	if (failures) {
