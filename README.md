@@ -33,6 +33,12 @@ Taken on a Visor Neo (160 x 160, shown at 2x) on PhillyMesh.
 |---|---|---|---|
 | ![Home: pinned, channels and direct conversations](docs/images/screen-home.png) | ![The Public channel](docs/images/screen-public.png) | ![Contacts list](docs/images/screen-contacts.png) | ![A repeater's page: advert, key and what was heard directly](docs/images/screen-repeater.png) |
 
+MCOimg pictures from MeshCore Open and MCO Advanced are drawn in the conversation, and a tap shows one enlarged:
+
+| Picture in a channel | Enlarged |
+|---|---|
+| ![An MCOimg v4 picture of a bird, drawn in a channel conversation](docs/images/screen-mcoimg.png) | ![The same picture enlarged, in greys](docs/images/screen-mcoimg-view.png) |
+
 ## SB-LoRa rev 2
 
 | Top | Bottom | Case (draft) |
