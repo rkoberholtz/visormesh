@@ -76,6 +76,7 @@
 #define SettingsCancelButton  1214
 #define SettingsHashGroup     2
 #define SettingsUtcField      1215
+#define SettingsShareButton   1216
 
 #define SettingsErrorAlert    2001
 #define ContactInfoAlert      2002
@@ -228,6 +229,26 @@
 #define SketchWidthTrigger    3111
 #define SketchWidthList       3112
 #define SketchSendAlert       3113
+
+/* Telemetry sharing (share_form.c): each kind's control is followed by its list or note */
+#define ShareForm             3200
+#define ShareBaseTrigger      3201
+#define ShareBaseList         3202
+#define ShareLocTrigger       3203
+#define ShareLocList          3204
+#define ShareEnvTrigger       3205
+#define ShareEnvList          3206
+#define ShareOKButton         3207
+#define ShareCancelButton     3208
+#define ContactShareForm      3210
+#define ContactShareBaseCheck 3211
+#define ContactShareBaseNote  3212
+#define ContactShareLocCheck  3213
+#define ContactShareLocNote   3214
+#define ContactShareEnvCheck  3215
+#define ContactShareEnvNote   3216
+#define ContactShareOKButton  3217
+#define ContactShareCancelButton 3218
 #define SketchToolGroup       7
 
 #define TraceForm             2800

@@ -7,7 +7,7 @@
  * repeater) with SNR and RSSI. Message opens the DM; for a room it logs in
  * first if needed. Login asks for the password and opens a room's posts or
  * a repeater's admin console. More has what suits the type: Admin Console,
- * Trace / Route, Ping, Reset Path, Block, Beam and Remove.
+ * Trace / Route, Ping, Reset Path, Block, Share Telemetry, Beam and Remove.
  */
 #include <PalmOS.h>
 #include "resources.h"
@@ -26,6 +26,7 @@
 #include "trace_form.h"
 #include "blocks.h"
 #include "beam.h"
+#include "share_form.h"
 
 /* In an extra code segment (VM_SECT3): see sections.h for the rules. */
 static void *GetObject(FormType *form, UInt16 id) VM_SECT3;
@@ -45,7 +46,7 @@ static void More(FormType *form) VM_SECT3;
 static void ShowButtons(FormType *form) VM_SECT3;
 static Boolean Add(FormType *form) VM_SECT3;
 
-#define INFO_ROWS 5      /* type/route, heard, key x2, the Signal header */
+#define INFO_ROWS 6      /* type/route, heard, telemetry sharing, key x2, the Signal header */
 #define MAX_HIST  (VM_HEARD_MAX)
 
 static VmContact gContact;
@@ -135,13 +136,17 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		DrawCut(line, x, y, right - x);
 		break;
 	case 2:
+		ScrContactShare(line, gContact.flags);
+		DrawCut(line, x, y, right - x);
+		break;
+	case 3:
 		WinDrawChars("Key", 3, x, y);
 		DrawHex(gContact.pubKey, 16, x + 18, y);
 		break;
-	case 3:
+	case 4:
 		DrawHex(gContact.pubKey + 16, 16, x + 18, y);
 		break;
-	case 4:
+	case 5:
 		DrawSection(gHistCount ? "heard directly" : "not heard directly yet", b->topLeft.x, y, b->extent.x);
 		break;
 	default: {
@@ -286,6 +291,7 @@ Boolean ContactRemove(const VmContact *c)
 #define MORE_BLOCK   4
 #define MORE_BEAM    5
 #define MORE_REMOVE  6
+#define MORE_SHARE   7
 
 static void More(FormType *form)
 {
@@ -312,6 +318,8 @@ static void More(FormType *form)
 		items[n] = BlocksIsContact(&gContact) ? "Unblock" : "Block";
 		acts[n++] = MORE_BLOCK;
 	}
+	items[n] = "Share Telemetry";
+	acts[n++] = MORE_SHARE;
 	items[n] = "Beam";
 	acts[n++] = MORE_BEAM;
 	items[n] = "Remove";
@@ -340,6 +348,10 @@ static void More(FormType *form)
 		break;
 	case MORE_BLOCK:
 		BlocksToggleContact(&gContact);
+		break;
+	case MORE_SHARE:
+		if (ShareContactDialog(&gContact))
+			RowListDraw(&gList);
 		break;
 	case MORE_BEAM:
 		BeamContact(&gContact);

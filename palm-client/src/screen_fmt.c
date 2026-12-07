@@ -216,6 +216,31 @@ void ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago)
 	Put(out, &i, " ago)");
 }
 
+void ScrContactShare(Char *out, UInt8 flags)
+{
+	UInt16 i = 0;
+	Char sep = ':';
+
+	out[0] = 0;
+	Put(out, &i, "Telemetry");
+	if (!(flags & VM_SHARE_MASK)) {
+		Put(out, &i, ": not shared");
+		return;
+	}
+	if (flags & VM_SHARE_BASE) {
+		out[i++] = sep; out[i] = 0; sep = ',';
+		Put(out, &i, " base");
+	}
+	if (flags & VM_SHARE_LOC) {
+		out[i++] = sep; out[i] = 0; sep = ',';
+		Put(out, &i, " location");
+	}
+	if (flags & VM_SHARE_ENV) {
+		out[i++] = sep; out[i] = 0;
+		Put(out, &i, " env");
+	}
+}
+
 void ScrTraceBack(Char *out, UInt32 ms, UInt16 hops)
 {
 	UInt16 i = 0;

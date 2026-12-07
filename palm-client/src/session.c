@@ -541,6 +541,18 @@ Err SessionConnectLight(void)
 	return err;
 }
 
+Err SessionSetTelemetryModes(UInt8 modes)
+{
+	UInt8 frame[VM_HEADER_LEN + 5];
+	UInt16 len = VmBuildSetOtherParams(frame, sizeof(frame), gSelf.manualAdd, modes,
+	                                   gSelf.advertLocPolicy, gSelf.multiAcks);
+	Err err = SessionCommand(frame, len);
+
+	if (err == errNone)
+		gSelf.telemetryModes = modes;
+	return err;
+}
+
 Err SessionRefresh(void)
 {
 	if (!gConnected)

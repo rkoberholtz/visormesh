@@ -63,8 +63,10 @@ typedef char     Char;
 #define VM_CMD_SEND_LOGIN         26
 #define VM_CMD_LOGOUT             29
 #define VM_CMD_DEVICE_QUERY       22
+#define VM_CMD_GET_CONTACT_BY_KEY 30
 #define VM_CMD_GET_CHANNEL        31
 #define VM_CMD_SET_CHANNEL        32
+#define VM_CMD_SET_OTHER_PARAMS   38
 #define VM_CMD_SET_PATH_HASH_MODE 61
 
 /* Replies (radio -> app) */
@@ -169,8 +171,26 @@ typedef struct {
 	UInt32 bwHz;
 	UInt8  sf;
 	UInt8  cr;
+	UInt8  multiAcks;        /* these four go back unchanged in SET_OTHER_PARAMS */
+	UInt8  advertLocPolicy;
+	UInt8  telemetryModes;   /* env << 4 | location << 2 | base; each VM_TELEM_* */
+	UInt8  manualAdd;
 	Char   name[VM_NAME_SIZE];
 } VmSelfInfo;
+
+/* Telemetry sharing (NodePrefs.h): who the radio answers a telemetry request from, per kind. */
+#define VM_TELEM_DENY      0
+#define VM_TELEM_CONTACTS  1   /* contacts whose flags allow it */
+#define VM_TELEM_ALL       2
+#define VM_TELEM_BASE_SHIFT 0  /* battery and MCU temperature */
+#define VM_TELEM_LOC_SHIFT  2
+#define VM_TELEM_ENV_SHIFT  4
+/* A contact's flags: bit 0 favourite, then one permission bit per kind (VM_SHARE_*). */
+#define VM_CONTACT_FAVOURITE 0x01
+#define VM_SHARE_BASE        0x02
+#define VM_SHARE_LOC         0x04
+#define VM_SHARE_ENV         0x08
+#define VM_SHARE_MASK        0x0E
 
 typedef struct {
 	UInt8  pubKey[VM_PUB_KEY_SIZE];
@@ -245,6 +265,13 @@ UInt16 VmBuildKeyCommand(UInt8 *out, UInt16 outSize, UInt8 code, const UInt8 *pu
 /* CMD_ADD_UPDATE_CONTACT for a node we only know by key: unknown path, no advert time yet. */
 UInt16 VmBuildAddContact(UInt8 *out, UInt16 outSize, const UInt8 *pubKey, UInt8 type,
                          const UInt8 *name, UInt16 nameLen) VM_SECT2;
+/* CMD_SET_OTHER_PARAMS: all four prefs at once, so pass the others back as SELF_INFO gave them. */
+UInt16 VmBuildSetOtherParams(UInt8 *out, UInt16 outSize, UInt8 manualAdd, UInt8 telemetryModes,
+                             UInt8 advertLocPolicy, UInt8 multiAcks) VM_SECT2;
+/* CMD_ADD_UPDATE_CONTACT from the radio's own CONTACT reply (payload, code first) with new flags.
+ * Everything else (path, raw name, position) goes back as the radio sent it; lastmod is left
+ * out so the radio stamps the change. 0 if the reply is too short. */
+UInt16 VmBuildContactFlags(UInt8 *out, UInt16 outSize, const UInt8 *contact, UInt16 len, UInt8 flags) VM_SECT2;
 /* CMD_REBOOT: the radio restarts without replying. */
 UInt16 VmBuildReboot(UInt8 *out, UInt16 outSize) VM_SECT2;
 

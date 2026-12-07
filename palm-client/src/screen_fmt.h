@@ -29,6 +29,8 @@ void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
 void   ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sysMinutesWest) VM_SECT5;
 
 /* Contact: "<glyph> Room server, 3 hops, logged in" */
+/* The telemetry a contact may ask for (its flags' VM_SHARE_* bits). */
+void   ScrContactShare(Char *out, UInt8 flags) VM_SECT5;
 void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn) VM_SECT5;
 /* Contact: "Advert 11-08 14:02 (3h ago)" */
 void   ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago) VM_SECT5;

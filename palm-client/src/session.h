@@ -91,6 +91,12 @@ Err     SessionCommand(const UInt8 *frame, UInt16 len);
  * changes, which the receiver only picks up after a restart.
  */
 Err     SessionRebootAndReconnect(void);
+/*
+ * Sets who may ask the radio for telemetry (VM_TELEM_* per kind, packed as in
+ * SELF_INFO). SET_OTHER_PARAMS also carries three other prefs; they go back
+ * as SELF_INFO reported them.
+ */
+Err     SessionSetTelemetryModes(UInt8 modes);
 /* Re-reads DEVICE_INFO and SELF_INFO, e.g. after changing settings. */
 Err     SessionRefresh(void);
 

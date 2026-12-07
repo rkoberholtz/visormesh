@@ -439,6 +439,33 @@ UInt16 VmBuildAddContact(UInt8 *out, UInt16 outSize, const UInt8 *pubKey, UInt8 
 	return VmEncodeFrame(out, outSize, p, sizeof(p));
 }
 
+/* CMD_SET_OTHER_PARAMS: code, manual_add_contacts, telemetry modes, advert_loc_policy, multi_acks. */
+UInt16 VmBuildSetOtherParams(UInt8 *out, UInt16 outSize, UInt8 manualAdd, UInt8 telemetryModes,
+                             UInt8 advertLocPolicy, UInt8 multiAcks)
+{
+	UInt8 p[5];
+
+	p[0] = VM_CMD_SET_OTHER_PARAMS;
+	p[1] = manualAdd;
+	p[2] = telemetryModes;
+	p[3] = advertLocPolicy;
+	p[4] = multiAcks;
+	return VmEncodeFrame(out, outSize, p, sizeof(p));
+}
+
+/* CONTACT and ADD_UPDATE_CONTACT share a layout up to lat/lon (MyMesh::updateContactFromFrame). */
+UInt16 VmBuildContactFlags(UInt8 *out, UInt16 outSize, const UInt8 *contact, UInt16 len, UInt8 flags)
+{
+	UInt8 p[CONTACT_LEN - 4];
+
+	if (len < sizeof(p) || contact[0] != VM_RESP_CONTACT)
+		return 0;
+	CopyBytes(p, contact, sizeof(p));
+	p[0] = VM_CMD_ADD_UPDATE_CONTACT;
+	p[1 + VM_PUB_KEY_SIZE + 1] = flags;
+	return VmEncodeFrame(out, outSize, p, sizeof(p));
+}
+
 /* CMD_REBOOT: code + "reboot" (the firmware checks the word, so a stray byte can't reboot it). */
 UInt16 VmBuildReboot(UInt8 *out, UInt16 outSize)
 {
@@ -483,7 +510,10 @@ Boolean VmParseSelfInfo(const UInt8 *p, UInt16 len, VmSelfInfo *out)
 	CopyBytes(out->pubKey, p + 4, VM_PUB_KEY_SIZE);
 	out->latE6 = (Int32)GetLE32(p + 36);
 	out->lonE6 = (Int32)GetLE32(p + 40);
-	/* p[44..47]: multi_acks, advert_loc_policy, telemetry modes, manual_add_contacts */
+	out->multiAcks = p[44];
+	out->advertLocPolicy = p[45];
+	out->telemetryModes = p[46];
+	out->manualAdd = p[47];
 	out->freqKHz = GetLE32(p + 48);
 	out->bwHz = GetLE32(p + 52);
 	out->sf = p[56];

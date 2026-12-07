@@ -5,6 +5,7 @@
  */
 #include <PalmOS.h>
 #include "resources.h"
+#include "share_form.h"
 #include "protocol.h"
 #include "presets.h"
 #include "session.h"
@@ -335,6 +336,9 @@ Boolean SettingsFormHandleEvent(EventType *event)
 			return true;
 		case SettingsCancelButton:
 			FrmGotoForm(MainForm);
+			return true;
+		case SettingsShareButton:
+			ShareRadioDialog();    /* modal: the fields here keep their edits */
 			return true;
 		}
 		break;

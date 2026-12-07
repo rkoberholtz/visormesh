@@ -507,6 +507,7 @@ BEGIN
 
   BUTTON "Save" ID SettingsSaveButton AT (5 140 AUTO AUTO)
   BUTTON "Cancel" ID SettingsCancelButton AT (PREVRIGHT+6 PREVTOP AUTO AUTO)
+  BUTTON "Sharing..." ID SettingsShareButton AT (PREVRIGHT+6 PREVTOP AUTO AUTO)
   GRAFFITISTATEINDICATOR AT (145 145)
 END
 
@@ -791,6 +792,53 @@ BEGIN
   TITLE "Send Picture"
   MESSAGE "Send this picture to ^1? It goes out on the mesh as soon as you tap Send."
   BUTTONS "Send" "Cancel"
+END
+
+/* Telemetry sharing (share_form.c): who the radio answers a telemetry request from */
+FORM ID ShareForm AT (2 22 156 136)
+MODAL
+DEFAULTBTNID ShareCancelButton
+BEGIN
+  TITLE "Telemetry Sharing"
+  LABEL "Who may ask this radio for:" AUTOID AT (5 15)
+  LABEL "Base" AUTOID AT (10 29) FONT 1
+  POPUPTRIGGER "Nobody" ID ShareBaseTrigger AT (75 28 AUTO AUTO) LEFTANCHOR
+  LIST "Nobody" "Contacts I allow" "Everyone" ID ShareBaseList AT (75 28 76 AUTO) NONUSABLE VISIBLEITEMS 3
+  POPUPLIST ID ShareBaseTrigger ShareBaseList
+  LABEL "Location" AUTOID AT (10 42) FONT 1
+  POPUPTRIGGER "Nobody" ID ShareLocTrigger AT (75 41 AUTO AUTO) LEFTANCHOR
+  LIST "Nobody" "Contacts I allow" "Everyone" ID ShareLocList AT (75 41 76 AUTO) NONUSABLE VISIBLEITEMS 3
+  POPUPLIST ID ShareLocTrigger ShareLocList
+  LABEL "Environment" AUTOID AT (10 55) FONT 1
+  POPUPTRIGGER "Nobody" ID ShareEnvTrigger AT (75 54 AUTO AUTO) LEFTANCHOR
+  LIST "Nobody" "Contacts I allow" "Everyone" ID ShareEnvList AT (75 54 76 AUTO) NONUSABLE VISIBLEITEMS 3
+  POPUPLIST ID ShareEnvTrigger ShareEnvList
+  LABEL "Base is battery and temperature;" AUTOID AT (5 72)
+  LABEL "location needs a GPS. Pick the" AUTOID AT (5 83)
+  LABEL "contacts allowed with More >" AUTOID AT (5 94)
+  LABEL "Share Telemetry on each contact." AUTOID AT (5 105)
+  BUTTON "OK" ID ShareOKButton AT (5 120 36 12)
+  BUTTON "Cancel" ID ShareCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
+END
+
+FORM ID ContactShareForm AT (2 29 156 129)
+MODAL
+DEFAULTBTNID ContactShareCancelButton
+BEGIN
+  TITLE "                               "
+  LABEL "May ask this radio for:" AUTOID AT (5 15)
+  CHECKBOX "Base" ID ContactShareBaseCheck AT (10 28 AUTO AUTO)
+  LABEL "                       " ID ContactShareBaseNote AT (88 29)
+  CHECKBOX "Location" ID ContactShareLocCheck AT (10 41 AUTO AUTO)
+  LABEL "                       " ID ContactShareLocNote AT (88 42)
+  CHECKBOX "Environment" ID ContactShareEnvCheck AT (10 54 AUTO AUTO)
+  LABEL "                       " ID ContactShareEnvNote AT (88 55)
+  LABEL "Base is battery and temperature." AUTOID AT (5 71)
+  LABEL "A kind marked (everyone) or" AUTOID AT (5 82)
+  LABEL "(nobody) is set for the whole" AUTOID AT (5 93)
+  LABEL "radio, under Settings > Sharing." AUTOID AT (5 104)
+  BUTTON "OK" ID ContactShareOKButton AT (5 116 36 12)
+  BUTTON "Cancel" ID ContactShareCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
 END
 
 FORM ID TraceForm AT (0 0 160 160)

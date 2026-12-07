@@ -470,6 +470,51 @@ static void test_parse_self_info(void)
 	CHECK(!VmParseContact(d.payload, d.len, (VmContact *)0));
 }
 
+/* The prefs SET_OTHER_PARAMS rewrites, and editing a contact's flags from the radio's own record. */
+static void test_telemetry_sharing(void)
+{
+	VmFrameDecoder d;
+	VmSelfInfo s;
+	UInt8 self[sizeof(kSelfInfo)], frame[sizeof(kContact)], out[200];
+	UInt16 i, n;
+
+	memcpy(self, kSelfInfo, sizeof(self));
+	self[3 + 44] = 1;       /* multi_acks */
+	self[3 + 45] = 2;       /* advert_loc_policy */
+	self[3 + 46] = 0x21;    /* env everyone, location deny, base contacts */
+	self[3 + 47] = 1;       /* manual_add_contacts */
+	decode_one(&d, self, sizeof(self));
+	CHECK(VmParseSelfInfo(d.payload, d.len, &s));
+	CHECK(s.multiAcks == 1 && s.advertLocPolicy == 2 && s.telemetryModes == 0x21 && s.manualAdd == 1);
+	CHECK(((s.telemetryModes >> VM_TELEM_BASE_SHIFT) & 3) == VM_TELEM_CONTACTS);
+	CHECK(((s.telemetryModes >> VM_TELEM_LOC_SHIFT) & 3) == VM_TELEM_DENY);
+	CHECK(((s.telemetryModes >> VM_TELEM_ENV_SHIFT) & 3) == VM_TELEM_ALL);
+	CHECK(strcmp(s.name, "TestNode") == 0);
+
+	/* MyMesh: manual_add_contacts, then telemetry modes, advert_loc_policy, multi_acks */
+	CHECK(VmBuildSetOtherParams(out, sizeof(out), s.manualAdd, 0x06, s.advertLocPolicy, s.multiAcks) == 3 + 5);
+	CHECK(out[0] == 0x3c && out[1] == 5 && out[2] == 0);
+	CHECK(out[3] == 38 && out[4] == 1 && out[5] == 0x06 && out[6] == 2 && out[7] == 1);
+
+	/* a contact with the favourite bit and a path: only the flags byte changes, lastmod is dropped */
+	memcpy(frame, kContact, sizeof(frame));
+	frame[3 + 34] = VM_CONTACT_FAVOURITE | 0x40;
+	decode_one(&d, frame, sizeof(frame));
+	n = VmBuildContactFlags(out, sizeof(out), d.payload, d.len, VM_CONTACT_FAVOURITE | 0x40 | VM_SHARE_BASE | VM_SHARE_ENV);
+	CHECK(n == 3 + 1 + 32 + 3 + 64 + 32 + 4 + 8);
+	CHECK(out[0] == 0x3c && out[1] == (UInt8)(n - 3) && out[2] == 0);
+	CHECK(out[3] == VM_CMD_ADD_UPDATE_CONTACT);
+	CHECK(out[3 + 34] == (VM_CONTACT_FAVOURITE | 0x40 | VM_SHARE_BASE | VM_SHARE_ENV));
+	for (i = 1; i < n - 3; i++)
+		if (i != 34 && out[3 + i] != d.payload[i])
+			break;
+	CHECK(i == n - 3);
+	CHECK(out[3 + 35] == 2 && out[3 + 36] == 0x5a && memcmp(out + 3 + 100, "Hilltop Repeater", 16) == 0);
+	CHECK(VmBuildContactFlags(out, sizeof(out), d.payload, (UInt16)(d.len - 5), 0) == 0);   /* no lat/lon */
+	CHECK(VmBuildContactFlags(out, sizeof(out), self + 3, d.len, 0) == 0);                  /* not a CONTACT */
+	CHECK(VmBuildContactFlags(out, 100, d.payload, d.len, 0) == 0);                         /* no room */
+}
+
 static void test_parse_contacts(void)
 {
 	VmFrameDecoder d;
@@ -564,6 +609,7 @@ int main(void)
 	test_messaging();
 	test_parse_self_info();
 	test_parse_contacts();
+	test_telemetry_sharing();
 	test_parse_messages();
 	if (failures) {
 		printf("%d failure(s)\n", failures);

@@ -151,6 +151,13 @@ static void test_contact(void)
 	ScrContactAdvert(s, &t, "364d");
 	CHECK(strcmp(s, "Advert 12-31 23:59 (364d ago)") == 0);
 	fits("Contact advert", s, W_CONTACT);
+	ScrContactShare(s, 0xFF);
+	CHECK(strcmp(s, "Telemetry: base, location, env") == 0);
+	fits("Contact telemetry", s, W_CONTACT);
+	ScrContactShare(s, VM_CONTACT_FAVOURITE);
+	CHECK(strcmp(s, "Telemetry: not shared") == 0);
+	ScrContactShare(s, VM_SHARE_LOC | VM_SHARE_ENV);
+	CHECK(strcmp(s, "Telemetry: location, env") == 0);
 }
 
 static void test_trace(void)
