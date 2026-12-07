@@ -1,0 +1,26 @@
+# Changelog
+
+Releases of the VisorMesh Palm app (`v*` tags). SB-LoRa hardware revisions are tagged `hw-v*` and logged in [docs/progress.md](docs/progress.md).
+
+The format follows [Keep a Changelog](https://keepachangelog.com). A release tag fails unless this file has an entry for its version, and that entry becomes the release notes.
+
+## [Unreleased]
+
+### Added
+
+- Builds on GitHub: every push to `main` and every pull request builds and tests the app, and the `.prc` can be downloaded from the run.
+- Releases on GitHub as well as Gitea, with the `.prc` and its SHA256SUMS.
+
+## [0.1] - 2026-11-11
+
+First release: the Palm client, talking to a MeshCore companion radio over the Visor's USB cradle and a bridge on a Mac.
+
+### Added
+
+- Home screen with conversations (pinned, channels, direct), conversation screen with direct and channel messages, send with ack tracking, and reactions.
+- Contacts (block senders, remove stale contacts), channels (add, mute, per-channel flood scope) and node settings (name, radio preset and parameters, TX power, path hash).
+- Beaming contacts and channels to another Palm over IR.
+- Flood scopes: manage the list, set the default, and discover them from neighbouring repeaters.
+- Repeater login and status, trace, packet and stats screens.
+- Map of contacts on a basemap database.
+- Notification sounds per kind of event, a background check for new messages, and a larger text option.

@@ -1,8 +1,8 @@
 # GitHub version of .gitea/workflows/release.yml: a v* tag (hardware tags are
 # hw-v*, so they don't match) builds and tests the Palm app and publishes
 # visormesh-<tag>.prc with SHA256SUMS as a GitHub release. The tag must match
-# the VERSION resource in palm-client/resources/visormesh.rcp, and an annotated
-# tag's message becomes the release notes.
+# the VERSION resource in palm-client/resources/visormesh.rcp, and CHANGELOG.md
+# must have an entry for it, which becomes the release notes.
 name: release
 
 on:
@@ -29,6 +29,7 @@ jobs:
           if [ "$want" != "$have" ]; then
             echo "Tag $GITHUB_REF_NAME doesn't match VERSION \"$have\" in visormesh.rcp"; exit 1
           fi
+          sh palm-client/tools/changelog_entry.sh "$want" > notes.txt
 
       - name: Build and test
         working-directory: palm-client
@@ -36,27 +37,27 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist
+          mkdir -p dist notes
           cp palm-client/build/visormesh.prc "dist/visormesh-$GITHUB_REF_NAME.prc"
           (cd dist && sha256sum *.prc > SHA256SUMS)
+          mv notes.txt notes/
 
       - uses: actions/upload-artifact@v4
         with:
           name: dist
-          path: dist/
+          path: |
+            dist/
+            notes/
           if-no-files-found: error
 
-  # A separate job on the runner itself, for git and the gh CLI.
+  # A separate job on the runner itself, for the gh CLI.
   release:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
       - uses: actions/download-artifact@v4
         with:
           name: dist
-          path: dist
 
       - name: Release
         env:
@@ -64,11 +65,5 @@ jobs:
         run: |
           set -eu
           tag="$GITHUB_REF_NAME"
-          # checkout leaves the tag lightweight; fetch it again for its message.
-          git fetch --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
-          if [ "$(git cat-file -t "$tag")" = tag ]; then
-            git for-each-ref "refs/tags/$tag" --format='%(contents:subject)%0a%0a%(contents:body)' > notes.txt
-          else
-            : > notes.txt
-          fi
-          gh release create "$tag" dist/* --verify-tag --title "VisorMesh $tag" --notes-file notes.txt
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "VisorMesh $tag" --notes-file notes/notes.txt

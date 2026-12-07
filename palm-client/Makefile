@@ -1,7 +1,7 @@
 # VisorMesh Palm client.
 #
 #   make           build build/visormesh.prc (in Docker if the toolchain isn't installed)
-#   make test      run the host-side protocol tests
+#   make test      run the host-side tests
 #   make install   install the .prc over the USB cradle (press HotSync when asked)
 #   make replay    run the bridge's frame capture through the parsers (CAPTURE=file)
 #   make shots     fetch screenshots taken on the Visor into build/shots/ (HotSync)
@@ -102,6 +102,7 @@ test: | build
 	build/test_reactions
 	gcc -std=c99 -Wall -Wextra -o build/test_protocol2 tests/test_protocol2.c src/protocol2.c src/protocol.c
 	build/test_protocol2
+	sh tests/test_changelog.sh
 
 build:
 	mkdir -p build
