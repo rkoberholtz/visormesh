@@ -30,5 +30,20 @@ give the file to the test: `build/test_mco4 big.tsv`. Lines are
 holds them, and the text as code points); status is `OK`, `INVALID` or
 `UNSUPPORTED`.
 
+`tests/mco4_encoded.tsv` holds the other direction: 600 random sketches
+written by the Visor's encoder (`src/mco4_enc.c`), with what upstream's
+decoder made of each. The test checks that every one still encodes to the
+same text and that upstream read it as the Visor does. After a deliberate
+change to the encoder, make it again from `palm-client`:
+
+```sh
+cc -std=c99 -Isrc -o /tmp/test_mco4 tests/test_mco4.c src/mco4.c src/mco4_draw.c \
+   src/mco4_enc.c src/mcoimg.c src/mcotxt.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+/tmp/test_mco4 --encoded | (cd tools/mco4_vectors && dart run bin/gen.dart check 2>/dev/null) \
+   > tests/mco4_encoded.tsv
+```
+
+Every line's status must be `OK`.
+
 `tools/mcotxt_tables.py` makes `src/mcotxt_tab.h`, the MCOtxt language
 models, from the same `lib/`.

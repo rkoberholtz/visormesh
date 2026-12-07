@@ -328,17 +328,24 @@ static void W(UInt32 value, UInt16 n)
 	}
 }
 
+static const char *Base91Text(const UInt8 *bytes, UInt32 len);
+
 /* "im4:" and the Base91 of the gBuilt bytes */
 static const char *BuiltText(void)
 {
+	return Base91Text(gBuilt, (gBuiltBits + 7) / 8);
+}
+
+static const char *Base91Text(const UInt8 *bytes, UInt32 len)
+{
 	static const char a[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;<=>?@[]^_`{|}~\"";
-	static char out[1024];
-	UInt32 b = 0, n = 0, v, i, len = (gBuiltBits + 7) / 8;
+	static char out[20000];
+	UInt32 b = 0, n = 0, v, i;
 	size_t o = 4;
 
 	memcpy(out, "im4:", 4);
 	for (i = 0; i < len; i++) {
-		b |= (UInt32)gBuilt[i] << n;
+		b |= (UInt32)bytes[i] << n;
 		n += 8;
 		if (n > 13) {
 			v = b & 8191;
@@ -673,8 +680,235 @@ static void RunFile(const char *path, int verbose)
 extern unsigned long gMco4Cover[32];
 #endif
 
+/* ---- the encoder ---- */
+
+static UInt32 gSeed = 1;
+
+static UInt32 Rnd(UInt32 n)
+{
+	gSeed = gSeed * 1664525UL + 1013904223UL;
+	return (UInt32)(((gSeed >> 8) & 0xFFFFFF) % n);
+}
+
+static Mco4Figure gEncFig[64];
+static Mco4Point gEncPts[1024];
+
+static Int16 Coord(Int16 size, Int16 m)
+{
+	switch (Rnd(6)) {
+	case 0:  return (Int16)-m;                       /* the edges of the range */
+	case 1:  return (Int16)(size + m - 1);
+	default: return (Int16)Rnd((UInt32)size);
+	}
+}
+
+/* A document of the kinds the sketch makes, at random. */
+static void SketchDoc(Mco4Doc *d)
+{
+	static const UInt16 kSize[16] = { 2, 4, 8, 16, 32, 64, 16, 32, 8, 8, 16, 32, 64, 128, 256, 512 };
+	UInt16 i, k, n, W, H, big, psize;
+	Int16 mx, my;
+	Mco4Figure *f;
+	Mco4Point *p;
+
+	memset(d, 0, sizeof(*d));
+	d->figures = gEncFig;
+	d->points = gEncPts;
+	switch (Rnd(4)) {
+	case 0:  W = 75; H = 55; break;
+	case 1:  W = H = (UInt16)(1 + Rnd(64)); break;
+	case 2:  W = (UInt16)(1 + Rnd(32)); H = (UInt16)(1 + Rnd(32)); break;
+	default: W = (UInt16)(1 + Rnd(256)); H = (UInt16)(1 + Rnd(256)); break;
+	}
+	d->width = W;
+	d->height = H;
+	big = W > H ? W : H;
+	mx = (Int16)((W + 7) / 8 < 1 ? 1 : ((W + 7) / 8 > 16 ? 16 : (W + 7) / 8));
+	my = (Int16)((H + 7) / 8 < 1 ? 1 : ((H + 7) / 8 > 16 ? 16 : (H + 7) / 8));
+	d->profile = (UInt8)Rnd(16);
+	psize = kSize[d->profile];
+	switch (Rnd(3)) {
+	case 0:  d->background = (Int16)McoWhite(d->profile); break;
+	case 1:  d->background = MCO4_NONE; break;
+	default: d->background = (Int16)Rnd(psize); break;
+	}
+	n = (UInt16)Rnd(Rnd(4) ? 8 : 40);
+	for (i = 0; i < n; i++) {
+		f = &d->figures[d->nFigures];
+		memset(f, 0, sizeof(*f));
+		f->first = d->nPoints;
+		p = &d->points[d->nPoints];
+		f->style.fill = Rnd(2) ? MCO4_NONE : (Int16)Rnd(psize);
+		f->style.stroke = Rnd(4) == 0 ? MCO4_NONE : (Int16)Rnd(psize);
+		f->style.width = (UInt16)(Rnd(3) ? 1 + Rnd(3) : 1 + Rnd(big));
+		if (f->style.width > big)
+			f->style.width = big;
+		switch (Rnd(5)) {
+		case 0:
+			f->kind = MCO4_DOT;
+			f->count = 1;
+			if (f->style.stroke == MCO4_NONE)
+				f->style.stroke = 0;
+			p[0].x = Coord((Int16)W, mx);
+			p[0].y = Coord((Int16)H, my);
+			break;
+		case 1:
+			f->kind = MCO4_LINE;
+			f->count = 2;
+			for (k = 0; k < 2; k++) {
+				p[k].x = Coord((Int16)W, mx);
+				p[k].y = Coord((Int16)H, my);
+			}
+			break;
+		case 2:
+		case 3:
+			f->kind = Rnd(2) ? MCO4_RECT : MCO4_ELLIPSE;
+			f->count = 3;
+			for (k = 0; k < 2; k++) {
+				p[k].x = Coord((Int16)W, mx);
+				p[k].y = Coord((Int16)H, my);
+			}
+			switch (Rnd(3)) {
+			case 0:  p[2].x = p[0].x; p[2].y = p[1].y; break;     /* the axis forms */
+			case 1:  p[2].x = p[1].x; p[2].y = p[0].y; break;
+			default: p[2].x = Coord((Int16)W, mx); p[2].y = Coord((Int16)H, my); break;
+			}
+			if ((p[0].x == p[1].x && p[0].y == p[1].y) || (p[0].x == p[2].x && p[0].y == p[2].y) ||
+			    (p[1].x == p[2].x && p[1].y == p[2].y))
+				continue;
+			break;
+		default:
+			f->kind = MCO4_PATH;
+			f->flag = (UInt8)Rnd(2);
+			f->count = (UInt16)((f->flag ? 3 : 2) + Rnd(Rnd(3) ? 10 : 300));
+			if (d->nPoints + f->count > 1024)
+				continue;
+			p[0].x = Coord((Int16)W, mx);
+			p[0].y = Coord((Int16)H, my);
+			for (k = 1; k < f->count; k++) {
+				Int32 x, y, r = (Int32)(Rnd(3) ? 2 + Rnd(40) : 2);
+
+				if (Rnd(8) == 0) {
+					x = Coord((Int16)W, mx);         /* a jump: an escape */
+					y = Coord((Int16)H, my);
+				} else {
+					x = p[k - 1].x + (Int32)Rnd((UInt32)(2 * r + 1)) - r;
+					y = p[k - 1].y + (Int32)Rnd((UInt32)(2 * r + 1)) - r;
+				}
+				if (x < -mx) x = -mx;
+				if (x >= W + mx) x = W + mx - 1;
+				if (y < -my) y = -my;
+				if (y >= H + my) y = H + my - 1;
+				p[k].x = (Int16)x;
+				p[k].y = (Int16)y;
+			}
+			break;
+		}
+		d->nPoints += f->count;
+		d->nFigures++;
+	}
+}
+
+/*
+ * Random sketches, encoded and read back: the same document, and the encoder's
+ * measure is its length. With list, prints "enc<TAB>text" lines for
+ * tools/mco4_vectors (gen.dart check) instead. tests/mco4_encoded.tsv pins the
+ * texts and what upstream's decoder made of them.
+ */
+static void test_encode(int list)
+{
+	static UInt8 body[8192];
+	static char line[1 << 16];
+	Mco4Doc d;
+	FILE *pinned = list ? NULL : fopen("tests/mco4_encoded.tsv", "r");
+	UInt16 len, i, k;
+	long n, matched = 0;
+	const char *t;
+
+	gSeed = 4;
+	if (!list && !pinned) {
+		printf("FAIL: can't open tests/mco4_encoded.tsv\n");
+		failures++;
+	}
+	for (n = 0; n < 600; n++) {
+		SketchDoc(&d);
+		len = Mco4Encode(&d, (UInt8)n, body, sizeof(body));
+		CHECK(len > 1 && len == Mco4Encode(&d, 0, NULL, sizeof(body)));
+		CHECK(Mco4Encode(&d, 0, body + 4096, (UInt16)(len - 1)) == 0);   /* a byte short: no */
+		CHECK(body[0] == (UInt8)n);
+		t = Base91Text(body, len);
+		if (list) {
+			printf("enc\t%s\n", t);
+			continue;
+		}
+		/* the pinned line: the same text, and what upstream's decoder made of it */
+		{
+			char *kind = NULL, *msg = NULL, *status = NULL, *want = NULL;
+
+			if (pinned && fgets(line, sizeof(line), pinned)) {
+				kind = strtok(line, "\t\n");
+				msg = strtok(NULL, "\t\n");
+				status = strtok(NULL, "\t\n");
+				want = strtok(NULL, "\t\n");
+			}
+			if (!kind || !msg || strcmp(msg, t) != 0) {
+				printf("FAIL encode %ld: the text isn't the pinned one (regenerate tests/mco4_encoded.tsv"
+				       " if the encoder changed on purpose)\n", n);
+				failures++;
+				continue;
+			}
+			if (!status || strcmp(status, "OK") != 0) {
+				printf("FAIL encode %ld: upstream says %s\n", n, status ? status : "?");
+				failures++;
+				continue;
+			}
+			if (strlen(t) > MCO_MAX_TEXT)
+				continue;                    /* longer than a message: upstream's word is all there is */
+			gDoc.figures = gFigures;
+			gDoc.points = gPoints;
+			gDoc.work = &gWork;
+			if (Mco4Decode(t, (UInt16)strlen(t), &gDoc) != MCO_OK) {
+				printf("FAIL encode %ld: doesn't decode\n  %s\n", n, t);
+				failures++;
+				continue;
+			}
+			CHECK(gDoc.mode == 0 && gDoc.width == d.width && gDoc.height == d.height &&
+			      gDoc.profile == d.profile && gDoc.background == d.background && gDoc.nFigures == d.nFigures);
+			for (i = 0; i < d.nFigures && i < gDoc.nFigures; i++) {
+				const Mco4Figure *a = &d.figures[i], *b = &gDoc.figures[i];
+
+				CHECK(a->kind == b->kind && a->count == b->count && a->style.fill == b->style.fill &&
+				      a->style.stroke == b->style.stroke && a->style.width == b->style.width &&
+				      (a->kind != MCO4_PATH || a->flag == b->flag));
+				for (k = 0; k < a->count && k < b->count; k++)
+					CHECK(d.points[a->first + k].x == gDoc.points[b->first + k].x &&
+					      d.points[a->first + k].y == gDoc.points[b->first + k].y);
+			}
+			if (!want || strcmp(Dump(&gDoc), want) != 0) {
+				printf("FAIL encode %ld: read differently upstream\n  want %.300s\n  got  %.300s\n", n,
+				       want ? want : "-", Dump(&gDoc));
+				failures++;
+			} else {
+				matched++;
+			}
+			Mco4Free(&gDoc);
+		}
+	}
+	if (pinned) {
+		fclose(pinned);
+		printf("mco4: %ld encoded sketches upstream reads, %ld of them short enough to read here too, and the same\n",
+		       n, matched);
+	}
+}
+
 int main(int argc, char **argv)
 {
+	if (argc > 1 && strcmp(argv[1], "--encoded") == 0) {
+		gCap = 4096;
+		gOut = malloc(gCap);
+		test_encode(1);
+		return failures != 0;
+	}
 	gCap = 4096;
 	gOut = malloc(gCap);
 	gFonts[0] = LoadFont("resources/smallfont.nfnt");
@@ -682,6 +916,7 @@ int main(int argc, char **argv)
 	test_render();
 	test_text();
 	test_repeat_text();
+	test_encode(0);
 	RunFile(argc > 1 ? argv[1] : "tests/mco4_vectors.tsv", 1);
 	printf("mco4: %ld renders\n", gRendered);
 #ifdef MCO4_COVER

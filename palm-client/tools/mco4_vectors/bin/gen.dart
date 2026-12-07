@@ -1,5 +1,6 @@
 // Differential vectors for the Visor's MCOimg v4 decoder, from upstream's own codec.
 // Usage: dart run bin/gen.dart <seed> <documents> [<texts>]
+//    or: dart run bin/gen.dart check < lines  (each kind<TAB>text, decoded upstream)
 // Prints TSV lines: kind text status [dump]
 //   kind: doc (an encoded document) or mut (a damaged one)
 //   status: OK, INVALID, UNSUPPORTED
@@ -540,6 +541,16 @@ String line(String kind, String text) {
 }
 
 void main(List<String> args) {
+  if (args.isNotEmpty && args[0] == 'check') {
+    // lines "kind<TAB>text" on stdin (the Visor's encoder: build/test_mco4 --encoded),
+    // each with what upstream's decoder makes of it
+    String? l;
+    while ((l = stdin.readLineSync()) != null) {
+      final f = l!.split('\t');
+      if (f.length >= 2) print(line(f[0], f[1]));
+    }
+    return;
+  }
   _seed = int.parse(args[0]);
   final count = int.parse(args[1]);
   final out = StringBuffer();

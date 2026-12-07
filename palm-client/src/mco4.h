@@ -100,4 +100,13 @@ void    Mco4Free(Mco4Doc *doc) VM_SECT7;
 #define MCO_CLEAR 0xFF
 Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h, const UInt8 *const *fonts) VM_SECT7;
 
+/*
+ * Encodes a vector document of dots, lines, rectangles, ellipses and paths
+ * (what the sketch screen makes; mco4_enc.c) as a v4 body: nonce, then the
+ * document, no tail. Writes at most max bytes to out, or with out NULL only
+ * measures. Returns the body's length, or 0 if it doesn't fit max or holds
+ * something this doesn't write or upstream wouldn't take.
+ */
+UInt16  Mco4Encode(const Mco4Doc *doc, UInt8 nonce, UInt8 *out, UInt16 max) VM_SECT7;
+
 #endif
