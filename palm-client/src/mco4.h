@@ -10,8 +10,8 @@
  * but MemPtrNew/MemPtrFree for raster layers, so it's tested on the host.
  * Mco4Render draws a document into a buffer of greys at any size.
  *
- * Text figures are drawn as a placeholder (their MCOtxt stream is skipped,
- * not decoded): a picture whose text upstream couldn't read still shows here.
+ * Text figures are decoded (mcotxt.h) and drawn in the app's own bitmap
+ * fonts, magnified to suit the line, or as a grey bar where no font fits.
  */
 #ifndef VM_MCO4_H
 #define VM_MCO4_H
@@ -63,6 +63,7 @@ typedef struct {
 	Int16     a;             /* wave: depth; text: area width, 0 for the default; layer: which;
 	                            group: records in it */
 	Int16     b;             /* text: font size in cells; group: children */
+	UInt16    text, textBits; /* text: its MCOtxt stream, at bit text after the nonce in bytes */
 } Mco4Figure;
 
 typedef struct {
@@ -92,9 +93,11 @@ void    Mco4Free(Mco4Doc *doc) VM_SECT7;
 /*
  * Draws the document scaled to w x h pixels (the caller keeps the aspect)
  * into grey, one byte a pixel, 0 white .. 15 black, MCO_CLEAR where nothing
- * is drawn (no background). Returns false if it ran out of memory.
+ * is drawn (no background). fonts is two NFNT fonts (the app's small and
+ * large) for text, either may be NULL, or fonts NULL for none. Returns false
+ * if it ran out of memory.
  */
 #define MCO_CLEAR 0xFF
-Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h) VM_SECT7;
+Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h, const UInt8 *const *fonts) VM_SECT7;
 
 #endif

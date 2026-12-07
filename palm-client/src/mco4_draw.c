@@ -27,6 +27,8 @@
 #endif
 #endif
 #include "mco4.h"
+#include "mcotxt.h"
+#include "ui/text.h"
 
 #define SUB   16              /* subpixels a pixel */
 #define LIMIT (1024 * SUB)
@@ -42,6 +44,7 @@ typedef struct {
 	Int16  *cx;               /* crossings: x */
 	Int8   *cd;               /* crossings: direction */
 	UInt16  max;              /* points either holds */
+	const UInt8 *const *fonts; /* Mco4Render's */
 } Pen;
 
 static Int32   Clamp(Int32 v) VM_SECT7;
@@ -60,6 +63,12 @@ static void    Circle(Pen *p, Int16 x, Int16 y, Int32 r, UInt8 g) VM_SECT7;
 static UInt16  Draw(Pen *p, UInt16 i) VM_SECT7;
 static void    DrawLayer(Pen *p, const Mco4Figure *f) VM_SECT7;
 static void    DrawText(Pen *p, const Mco4Figure *f) VM_SECT7;
+static Int16   FontWord(const UInt8 *f, UInt32 at) VM_SECT7;
+static void    Glyph(const UInt8 *f, UInt8 c, UInt16 *x0, UInt16 *x1, Int16 *offset, UInt16 *advance) VM_SECT7;
+static Int16   CharsWidth(const UInt8 *f, const Char *s, UInt16 n) VM_SECT7;
+static void    DrawChars(Pen *p, const UInt8 *f, UInt16 k, const Char *s, UInt16 n, Int16 x, Int16 y, UInt8 g) VM_SECT7;
+static Char    PalmChar(UInt32 cp) VM_SECT7;
+static UInt16  TextLine(const UInt8 *f, UInt16 k, const Char *s, UInt16 n, Int32 maxW, UInt16 *next) VM_SECT7;
 
 /* sin over a quarter turn in 16 steps, x 16384 */
 static const Int16 kSin[17] = {
@@ -324,41 +333,242 @@ static void DrawLayer(Pen *p, const Mco4Figure *f)
 	}
 }
 
+/* An NFNT font's big-endian Int16 field or table entry. */
+static Int16 FontWord(const UInt8 *f, UInt32 at)
+{
+	return (Int16)(((UInt16)f[at] << 8) | f[at + 1]);
+}
+
+/* Font f's glyph for c: its strike columns and its advance. */
+static void Glyph(const UInt8 *f, UInt8 c, UInt16 *x0, UInt16 *x1, Int16 *offset, UInt16 *advance)
+{
+	Int16 first = FontWord(f, 2), last = FontWord(f, 4), height = FontWord(f, 14), rowWords = FontWord(f, 24);
+	UInt32 locs = 26 + (UInt32)rowWords * 2 * height, ow = 16 + (UInt32)FontWord(f, 16) * 2;
+	UInt16 i = (UInt16)(last - first + 1), e;                     /* the missing glyph */
+
+	if (c >= first && c <= last && (UInt16)FontWord(f, ow + 2 * (c - first)) != 0xFFFF)
+		i = (UInt16)(c - first);
+	*x0 = (UInt16)FontWord(f, locs + 2 * i);
+	*x1 = (UInt16)FontWord(f, locs + 2 * i + 2);
+	e = (UInt16)FontWord(f, ow + 2 * i);
+	*offset = (Int8)(e >> 8);
+	*advance = e & 0xFF;
+}
+
+static Int16 CharsWidth(const UInt8 *f, const Char *s, UInt16 n)
+{
+	UInt16 x0, x1, adv;
+	Int16 off, w = 0;
+
+	while (n--) {
+		Glyph(f, (UInt8)*s++, &x0, &x1, &off, &adv);
+		w += (Int16)adv;
+	}
+	return w;
+}
+
+/* Font f's characters magnified k times, top left at (x, y) pixels. */
+static void DrawChars(Pen *p, const UInt8 *f, UInt16 k, const Char *s, UInt16 n, Int16 x, Int16 y, UInt8 g)
+{
+	Int16 height = FontWord(f, 14), rowWords = FontWord(f, 24), off, row, gx, dx, dy;
+	UInt16 x0, x1, adv, col;
+	const UInt8 *bits = f + 26;
+
+	while (n--) {
+		Glyph(f, (UInt8)*s++, &x0, &x1, &off, &adv);
+		for (row = 0; row < height; row++)
+			for (col = x0; col < x1; col++) {
+				if (!(bits[(UInt32)row * rowWords * 2 + (col >> 3)] & (0x80 >> (col & 7))))
+					continue;
+				gx = (Int16)(x + (off + (Int16)(col - x0)) * (Int16)k);
+				for (dy = 0; dy < (Int16)k; dy++)
+					for (dx = 0; dx < (Int16)k; dx++)
+						Plot(p, gx + dx, (Int16)(y + row * (Int16)k + dy), g);
+			}
+		x += (Int16)(adv * k);
+	}
+}
+
+/* A code point as the app's fonts have it, or 0 to leave it out. */
+static Char PalmChar(UInt32 cp)
+{
+	UInt8 u[4];
+	Char c[2];
+	UInt16 n;
+
+	if (cp == '\t')
+		return ' ';
+	if (cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0))
+		return 0;                                          /* controls ('\n' breaks lines first) */
+	if (cp < 0x80 || cp <= 0xFF)
+		return (Char)cp;
+	/* the rest as messages have them (ui/text.c): quotes, dashes, the font's symbols, '?' */
+	if (cp < 0x800) {
+		u[0] = (UInt8)(0xC0 | (cp >> 6));
+		u[1] = (UInt8)(0x80 | (cp & 0x3F));
+		n = 2;
+	} else if (cp < 0x10000) {
+		u[0] = (UInt8)(0xE0 | (cp >> 12));
+		u[1] = (UInt8)(0x80 | ((cp >> 6) & 0x3F));
+		u[2] = (UInt8)(0x80 | (cp & 0x3F));
+		n = 3;
+	} else {
+		u[0] = (UInt8)(0xF0 | (cp >> 18));
+		u[1] = (UInt8)(0x80 | ((cp >> 12) & 0x3F));
+		u[2] = (UInt8)(0x80 | ((cp >> 6) & 0x3F));
+		u[3] = (UInt8)(0x80 | (cp & 0x3F));
+		n = 4;
+	}
+	return TxtUtf8ToPalm(u, n, c, sizeof(c)) ? c[0] : 0;
+}
+
 /*
- * Text this port doesn't read: its box (fill) and, in the stroke colour, a
- * bar where the line would be, placed by the alignment.
+ * The length of the next line of s (n characters) in maxW pixels: up to a
+ * line feed, else the most whole words that fit, else the most characters
+ * (at least one). *next is where the line after it starts.
+ */
+static UInt16 TextLine(const UInt8 *f, UInt16 k, const Char *s, UInt16 n, Int32 maxW, UInt16 *next)
+{
+	UInt16 i, fit = 0, word = 0, x0, x1, adv;
+	Int32 w = 0;
+	Int16 off;
+
+	for (i = 0; i < n && s[i] != '\n'; i++) {
+		Glyph(f, (UInt8)s[i], &x0, &x1, &off, &adv);
+		w += (Int32)adv * k;
+		if (w > maxW && s[i] != ' ')
+			break;
+		if (s[i] == ' ')
+			word = i + 1;                                  /* a break after the space */
+		fit = i + 1;
+	}
+	if (i == n || s[i] == '\n') {
+		*next = i < n ? i + 1 : n;
+		return i;
+	}
+	if (word) {
+		*next = word;
+		for (i = word; i > 0 && s[i - 1] == ' '; i--)
+			;
+		return i;
+	}
+	if (fit == 0)
+		fit = 1;
+	*next = fit;
+	return fit;
+}
+
+/*
+ * MCOImageV4TextRendering in the app's bitmap fonts: lines a whole number of
+ * line boxes (ceil(1.209 x the font size) cells) tall from the origin's cell
+ * centre, wrapped at whole words in the area's width and aligned in it, on
+ * the area's fill. Of the fonts magnified a whole number of times, the
+ * tallest that fits a line box; where none does, a bar in the stroke colour
+ * stands for each line.
  */
 static void DrawText(Pen *p, const Mco4Figure *f)
 {
-	const Mco4Point *o = &p->d->points[f->first];
-	Int32 W = p->d->width, area = f->a ? f->a : W - o->x, box, x0, y0, x1, bar, lineH;
+	const Mco4Doc *d = p->d;
+	const Mco4Point *o = &d->points[f->first];
+	const UInt8 *font = NULL;
+	Int32 W = d->width, area = f->a ? f->a : W - o->x, lineBox, lineH, boxW, x0, y0, y, x;
+	UInt16 n, i, k = 0, len, next, lines, best = 0, j, fh, pass;
+	UInt32 *runes = NULL;
+	Char *s = NULL;
+	UInt8 stroke;
 
+	if (f->style.fill == MCO4_NONE && f->style.stroke == MCO4_NONE)
+		return;
 	if (area > W)
 		area = W;
 	if (area < 1)
 		area = 1;
-	lineH = (f->b * 1209L + 999) / 1000;                 /* MCOImageV4TextRendering.lineBoxFor */
-	x0 = X(p, o->x) - Len(p, 1) / 2;
-	y0 = Y(p, o->y) - Len(p, 1) / 2;
-	box = Len(p, area);
+	lineBox = (f->b * 1209L + 999) / 1000;
+	x0 = X(p, o->x);
+	y0 = Y(p, o->y);
+	boxW = Len(p, area);
+	lineH = (Int32)lineBox * p->sy / (256 / SUB);
+	/* the text, in the app's character set */
+	McoTxtDecode(d->bytes + 1, f->text, f->textBits, NULL, 0, &n);
+	if (n) {
+		runes = MemPtrNew((UInt32)n * sizeof(UInt32));
+		s = MemPtrNew(n);
+	}
+	len = 0;
+	if (runes && s) {
+		McoTxtDecode(d->bytes + 1, f->text, f->textBits, runes, n, &n);
+		for (i = 0; i < n; i++)
+			if (runes[i] == '\n')
+				s[len++] = '\n';
+			else if ((s[len] = PalmChar(runes[i])) != 0)
+				len++;
+	}
+	/*
+	 * The font: the largest whole magnification of either whose capitals are
+	 * no taller than Inter's (0.727 em in a 1.209 em line, 3/5 of it), so
+	 * lines hold about as much as upstream's; failing that, the largest
+	 * whose glyphs fit the line at all.
+	 */
+	for (pass = 0; pass < 2 && !font; pass++)
+		for (j = 0; j < 2; j++) {
+			if (!p->fonts || !p->fonts[j])
+				continue;
+			fh = (UInt16)FontWord(p->fonts[j], pass ? 14 : 18);     /* fRectHeight, ascent */
+			for (i = 1; i <= 8 && (Int32)fh * i * SUB * (pass ? 1 : 5) <= lineH * (pass ? 1 : 3); i++)
+				if (fh * i >= best) {
+					best = fh * i;
+					font = p->fonts[j];
+					k = i;
+				}
+		}
+	if (font)
+		best = (UInt16)FontWord(font, 14) * k;              /* the glyphs' height, for centring */
+	/* how many lines, for the fill: an empty text and a final line feed have one too */
+	lines = 1;
+	if (font)
+		for (i = 0; i < len; lines++) {
+			TextLine(font, k, s + i, len - i, boxW / SUB, &next);
+			i += next;
+			if (i == len && s[len - 1] != '\n')
+				break;
+		}
 	if (f->style.fill != MCO4_NONE) {
 		p->px[0] = (Int16)x0;
 		p->py[0] = (Int16)y0;
-		p->px[1] = (Int16)Clamp(x0 + box);
+		p->px[1] = (Int16)Clamp(x0 + boxW);
 		p->py[1] = (Int16)y0;
-		p->px[2] = (Int16)Clamp(x0 + box);
-		p->py[2] = (Int16)Clamp(y0 + Len(p, lineH));
+		p->px[2] = (Int16)Clamp(x0 + boxW);
+		p->py[2] = (Int16)Clamp(y0 + lineH * lines);
 		p->px[3] = (Int16)x0;
-		p->py[3] = (Int16)Clamp(y0 + Len(p, lineH));
-		Fill(p, 4, McoGrey(p->d->profile, (UInt16)f->style.fill));
+		p->py[3] = (Int16)Clamp(y0 + lineH * lines);
+		Fill(p, 4, McoGrey(d->profile, (UInt16)f->style.fill));
 	}
-	if (f->style.stroke == MCO4_NONE)
-		return;
-	bar = box * 3 / 4;
-	x1 = f->flag == 1 ? x0 + (box - bar) / 2 : (f->flag == 2 ? x0 + box - bar : x0);
-	y0 += Len(p, lineH) / 2;
-	Segment(p, (Int16)Clamp(x1), (Int16)y0, (Int16)Clamp(x1 + bar), (Int16)y0, Len(p, f->b) / 6,
-	        McoGrey(p->d->profile, (UInt16)f->style.stroke));
+	if (f->style.stroke != MCO4_NONE && len) {
+		stroke = McoGrey(d->profile, (UInt16)f->style.stroke);
+		if (!font) {
+			/* too small to read: a bar across most of the area, as the alignment puts it */
+			Int32 bar = boxW * 3 / 4;
+
+			x = f->flag == 1 ? x0 + (boxW - bar) / 2 : (f->flag == 2 ? x0 + boxW - bar : x0);
+			y = y0 + lineH / 2;
+			Segment(p, (Int16)Clamp(x), (Int16)y, (Int16)Clamp(x + bar), (Int16)y, lineH / 4, stroke);
+		} else {
+			for (i = 0, j = 0; i < len; j++) {
+				UInt16 m = TextLine(font, k, s + i, len - i, boxW / SUB, &next);
+				Int32 w = (Int32)CharsWidth(font, s + i, m) * k * SUB;
+
+				x = f->flag == 1 ? x0 + (boxW - w) / 2 : (f->flag == 2 ? x0 + boxW - w : x0);
+				y = y0 + lineH * j + (lineH - (Int32)best * SUB) / 2;
+				DrawChars(p, font, k, s + i, m, (Int16)((x + LIMIT) / SUB - LIMIT / SUB),
+				          (Int16)((y + LIMIT) / SUB - LIMIT / SUB), stroke);
+				i += next;
+			}
+		}
+	}
+	if (s)
+		MemPtrFree(s);
+	if (runes)
+		MemPtrFree(runes);
 }
 
 /* A figure; returns the record after it (and a group's children). */
@@ -481,7 +691,7 @@ static UInt16 Draw(Pen *p, UInt16 i)
 	return i + 1;
 }
 
-Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h)
+Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h, const UInt8 *const *fonts)
 {
 	Pen p;
 	UInt32 n = (UInt32)w * h, i;
@@ -489,6 +699,7 @@ Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h)
 	UInt8 bg = doc->background == MCO4_NONE ? MCO_CLEAR : McoGrey(doc->profile, (UInt16)doc->background);
 
 	p.d = doc;
+	p.fonts = fonts;
 	p.grey = grey;
 	p.w = (Int16)w;
 	p.h = (Int16)h;

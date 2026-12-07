@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #endif
 #include "mco4.h"
+#include "mcotxt.h"
 
 #ifndef __palmos__
 #define MemPtrNew(n) malloc(n)
@@ -934,14 +935,16 @@ static Int16 Group(D4 *s, const Mco4Style *st, UInt8 align, UInt16 font)
 	return g;
 }
 
-/* EXT ESCAPE TEXT: the area and the sticky alignment and size; the MCOtxt stream is skipped. */
+/* EXT ESCAPE TEXT: the area, the sticky alignment and size, and the MCOtxt stream (checked, kept where it lies). */
 static Int16 Text(D4 *s, const Mco4Style *st, UInt8 *align, UInt16 *font)
 {
 	Mco4Doc *d = s->d;
 	Mco4Point o = ReadPoint(s);
 	UInt8 mask = (UInt8)Bits(s, 3);
 	Int16 width = 0, i;
-	UInt32 bits;
+	UInt32 bits, at;
+	UInt16 chars;
+	UInt8 why;
 
 	if (mask & 1)
 		width = (Int16)(Bits(s, s->xBits) + 1);
@@ -961,6 +964,12 @@ static Int16 Text(D4 *s, const Mco4Style *st, UInt8 *align, UInt16 *font)
 		Fail(s, MCO_INVALID);
 		return -1;
 	}
+	at = s->r.pos;
+	why = McoTxtDecode(s->r.b, at, bits, NULL, 0, &chars);
+	if (why != MCO_OK) {
+		Fail(s, why);
+		return -1;
+	}
 	s->r.pos += bits;
 	i = NewFigure(s, MCO4_TEXT, st, 1);
 	if (i >= 0) {
@@ -968,6 +977,8 @@ static Int16 Text(D4 *s, const Mco4Style *st, UInt8 *align, UInt16 *font)
 		d->figures[i].flag = *align;
 		d->figures[i].a = width;
 		d->figures[i].b = (Int16)*font;
+		d->figures[i].text = (UInt16)at;
+		d->figures[i].textBits = (UInt16)bits;
 	}
 	return i;
 }

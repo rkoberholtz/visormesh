@@ -1,11 +1,14 @@
 // Differential vectors for the Visor's MCOimg v4 decoder, from upstream's own codec.
-// Usage: dart run bin/gen.dart <seed> <documents>
+// Usage: dart run bin/gen.dart <seed> <documents> [<texts>]
 // Prints TSV lines: kind text status [dump]
 //   kind: doc (an encoded document) or mut (a damaged one)
-//   status: OK, INVALID, UNSUPPORTED, TEXT (the failure came from a text figure's MCOtxt stream)
+//   status: OK, INVALID, UNSUPPORTED
+// then, with <texts>, MCOtxt streams on their own (kind txt, encoded by upstream, some damaged):
+//   txt <bitLength>:<hex bytes, bits in v4's order> status <runes>
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:meshcore_open/MCOtxt/mcotxt.dart';
 import 'package:meshcore_open/helpers/mcoimg_dynamic_palettes.dart';
 import 'package:meshcore_open/helpers/mcoimg_palette.dart';
 import 'package:meshcore_open/helpers/mcoimg_types.dart';
@@ -168,6 +171,156 @@ MCOImageV4Figure? path(MCOImageV4Style s) {
 
 const _texts = ['Hi', 'hello world', 'Привет, мир', 'Grüße\naus Berlin', 'ok 👍', 'A', 'Bonjour à tous', '123 test'];
 
+// Pieces texts are made of: every language's letters, capitals, digits, the
+// punctuation page, and characters no model has (UTF8_RUN, RAW_UTF8).
+const _pieces = [
+  'the', 'quick', 'brown', 'fox', 'mesh', 'radio', 'hello', 'world', 'test', '42', '919.5',
+  'Привет', 'мир', 'сеть', 'їжак', 'ґанок', 'ўсё', 'Беларусь', 'Grüße', 'Straße', 'ÄÖÜ',
+  'élève', 'Ça', 'garçon', 'œuvre', 'città', 'perché', 'ciao', 'OK', 'HELLO WORLD', 'MiXeD',
+  ' ', ' ', ' ', '\n', '.', ',', '!', '?', ':', ';', '-', '—', '_', "'", '"', '«', '»', '“', '”',
+  '„', '‘', '’', '(', ')', '[', ']', '/', '\\', '@', '#', '%', '&', '+', '=',
+  '👍', '你好', '☃', 'é', 'ß', 'ÿ', 'Ω', '€', '~', '{', '}', '\t', 'q', 'Q', 'x', 'X',
+  '\uFEFF', '\u0000', '\u{10FFFF}', '\u00A0',
+];
+
+String randomText() {
+  if (chance(4)) return _texts[rnd(_texts.length)];
+  final n = 1 + rnd(chance(3) ? 30 : 8);
+  final b = StringBuffer();
+  for (var i = 0; i < n; i++) {
+    b.write(_pieces[rnd(_pieces.length)]);
+  }
+  return b.toString();
+}
+
+String runes(String t) => t.isEmpty ? '-' : t.runes.map((r) => r.toRadixString(16)).join('.');
+
+String status(Object e) {
+  if (e is MCOtxtCodecException) {
+    return (e.code == MCOtxtCodecError.unknownVersion ||
+            e.code == MCOtxtCodecError.unsupportedModelGeneration ||
+            e.code == MCOtxtCodecError.modelUnavailable)
+        ? 'UNSUPPORTED'
+        : 'INVALID';
+  }
+  throw e;
+}
+
+// One MCOtxt stream, its bits laid out as a v4 body carries them.
+String txtLine(Uint8List data, int bitLength) {
+  final v4 = Uint8List((bitLength + 7) >> 3);
+  for (var i = 0; i < bitLength; i++) {
+    if ((data[i >> 3] >> (7 - (i & 7))) & 1 != 0) v4[i >> 3] |= 1 << (i & 7);
+  }
+  final hex = v4.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  try {
+    final text = MCOtxtCodec.decode(data, bitLength: bitLength).text;
+    return 'txt\t$bitLength:$hex\tOK\t${runes(text)}';
+  } catch (e) {
+    return 'txt\t$bitLength:$hex\t${status(e)}';
+  }
+}
+
+// A stream from (value, bits) fields, most significant bit first.
+(Uint8List, int) bits(List<(int, int)> fields) {
+  final out = <int>[];
+  var n = 0;
+  for (final (v, w) in fields) {
+    for (var i = w - 1; i >= 0; i--) {
+      if (n % 8 == 0) out.add(0);
+      if ((v >> i) & 1 != 0) out[n >> 3] |= 1 << (7 - (n & 7));
+      n++;
+    }
+  }
+  return (Uint8List.fromList(out), n);
+}
+
+// Streams upstream's encoder never writes, built by hand for its decoder to rule on:
+// the extended language header, RAW_UTF8 and UTF8_RUN bytes, controls, header fields.
+List<(Uint8List, int)> crafted() {
+  const head = [(1, 3), (0, 3)];                       // version 1, generation 0
+  pair8(int a, int b, List<(int, int)> t) => bits([...head, (7, 3), (0, 3), (a, 8), (b, 8), ...t]);
+  raw(List<int> bytes) => bits([...head, (7, 3), (1, 3), (0, 4), for (final x in bytes) (x, 8)]);
+  inline(int a, int b, List<(int, int)> t) => bits([...head, (a, 3), (b, 3), ...t]);
+  run(List<int> bytes) => [(63, 6), (2, 3), (bytes.length - 1, 5), for (final x in bytes) (x, 8)];
+  const p3 = [(2, 2), (3, 5)], toggle = [(62, 6)], shift = [(30, 5)];
+  final utf8s = [
+    [0x41], [0xC3, 0xA9], [0xC0, 0x80], [0xC1, 0xBF], [0xE0, 0x80, 0x80], [0xE0, 0xA0, 0x80],
+    [0xED, 0x9F, 0xBF], [0xED, 0xA0, 0x80], [0xED, 0xBF, 0xBF], [0xEE, 0x80, 0x80],
+    [0xF0, 0x80, 0x80, 0x80], [0xF0, 0x90, 0x80, 0x80], [0xF4, 0x8F, 0xBF, 0xBF], [0xF4, 0x90, 0x80, 0x80],
+    [0xF5, 0x80, 0x80, 0x80], [0xEF, 0xBB, 0xBF, 0x41], [0x80], [0xC3], [0xE2, 0x82], [0xFE], [0xFF], [0x00],
+    [0x41, 0xC3, 0x41], [0xF0, 0x9F, 0x91, 0x8D], [0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF, 0x41], [0x41, 0xEF, 0xBB, 0xBF],
+  ];
+  return [
+    pair8(0, 255, p3), pair8(0, 255, [...p3, ...toggle]), pair8(0, 1, [...p3, ...toggle, ...p3]),
+    pair8(255, 0, p3), pair8(7, 255, p3), pair8(0, 7, p3), pair8(6, 5, [...toggle, ...p3, ...toggle]),
+    for (final u in utf8s) raw(u),
+    for (final u in utf8s) inline(0, 7, [...p3, ...run(u), ...p3]),
+    inline(0, 7, [(14, 4), (4, 5)]), inline(0, 7, [(14, 4), (5, 5)]), inline(1, 7, [(14, 4), (11, 5)]),
+    inline(1, 7, [(14, 4), (12, 5)]),
+    inline(0, 7, [(63, 6), (0, 3), (2, 8), ...p3]), inline(0, 7, [(63, 6), (0, 3), (7, 8)]),
+    inline(0, 7, [(63, 6), (0, 3), (255, 8)]), inline(0, 7, [(63, 6), (4, 3)]), inline(0, 7, [(63, 6), (7, 3)]),
+    inline(0, 7, [...shift, ...p3]), inline(0, 7, [...p3, ...shift]), inline(0, 7, [...shift, ...shift, ...p3]),
+    inline(0, 7, [...shift, (6, 3), (0, 5)]), inline(0, 7, [...shift, (63, 6), (1, 3), ...p3]),
+    inline(0, 7, [(63, 6), (3, 3), ...p3, ...shift, ...p3, (63, 6), (3, 3), ...p3]),
+    inline(0, 7, [...toggle]), inline(0, 1, [(63, 6), (0, 3), (2, 8), ...toggle]),
+    inline(7, 2, p3), inline(7, 3, p3), inline(0, 7, []), raw([]),
+    bits([(1, 3), (1, 3), (0, 3), (7, 3), ...p3]), bits([(1, 3), (7, 3), (0, 8), (0, 3), (7, 3), ...p3]),
+    bits([(1, 3), (7, 3), (1, 8), (7, 3), (1, 3), (0, 4), (0x41, 8)]), bits([(2, 3), (0, 3), (0, 3), (7, 3)]),
+    bits([(7, 3), (0, 8), (0, 3), (0, 3), (7, 3)]), bits([(1, 3), (0, 3), (7, 3), (1, 3), (1, 4), (0x41, 8)]),
+    bits([(1, 3), (0, 3), (7, 3), (1, 3), (0, 4), (0x41, 8), (1, 3)]), bits([(1, 3)]),
+  ];
+}
+
+void texts(StringBuffer out, int count) {
+  const langs = MCOtxtLanguageId.values;
+  for (final (d, n) in crafted()) {
+    out.writeln(txtLine(d, n));
+  }
+  for (var i = 0; i < count; i++) {
+    final text = randomText();
+    MCOtxtEncodeResult enc;
+    try {
+      MCOtxtLanguageId? a, b;
+      if (chance(2)) {
+        a = langs[rnd(langs.length)];
+        if (chance(2)) {
+          b = langs[rnd(langs.length)];
+          if (b == a) b = null;
+        }
+      }
+      enc = MCOtxtCodec.encode(text,
+          options: MCOtxtEncodeOptions(languageA: a, languageB: b, collectStats: false));
+    } catch (e) {
+      continue;
+    }
+    final data = enc.data, len = enc.bitLength;
+    out.writeln(txtLine(data, len));
+    for (var m = 0; m < 2; m++) {
+      final d = Uint8List((len + 7 + 64) >> 3)..setAll(0, data);
+      var n = len;
+      switch (rnd(5)) {
+        case 0:
+          n = rnd(len + 1);
+        case 1:
+          final k = 1 + rnd(16);
+          for (var j = 0; j < k; j++) {
+            if (rnd(2) == 1) d[(len + j) >> 3] |= 1 << (7 - ((len + j) & 7));
+          }
+          n = len + k;
+        case 2:
+          d[rnd(1 + (len > 14 ? 1 : 0))] ^= 1 << rnd(8);   // the header
+        default:
+          for (var f = 0; f <= rnd(3); f++) {
+            final bit = rnd(len);
+            d[bit >> 3] ^= 1 << (7 - (bit & 7));
+          }
+      }
+      out.writeln(txtLine(d, n));
+    }
+  }
+}
+
 MCOImageV4Figure? figure({bool inGroup = false}) {
   switch (rnd(inGroup ? 8 : 9)) {
     case 0:
@@ -195,7 +348,7 @@ MCOImageV4Figure? figure({bool inGroup = false}) {
         width: chance(2) ? null : 1 + rnd(W),
         fontSize: chance(2) ? MCOImageV4Text.defaultFontSizeFor(W) : 1 + rnd(maxSize),
         align: MCOImageV4TextAlign.values[rnd(3)],
-        text: _texts[rnd(_texts.length)],
+        text: randomText(),
         style: style(),
       );
     case 7:
@@ -360,8 +513,8 @@ String fig(MCOImageV4Figure f, MCOImageV4Document d) {
       return 'P ${closed ? 1 : 0} ${points.length} ${points.map(p).join(' ')} ${s(f.style, d)}';
     case MCOImageV4Wave(:final start, :final end, :final depth, :final closed):
       return 'W ${p(start)} ${p(end)} $depth ${closed ? 1 : 0} ${s(f.style, d)}';
-    case MCOImageV4Text(:final origin, :final width, :final fontSize, :final align):
-      return 'T ${p(origin)} ${width ?? '-'} $fontSize ${align.index} ${s(f.style, d)}';
+    case MCOImageV4Text(:final origin, :final width, :final fontSize, :final align, :final text):
+      return 'T ${p(origin)} ${width ?? '-'} $fontSize ${align.index} ${runes(text)} ${s(f.style, d)}';
     case MCOImageV4RasterLayer(:final x, :final y, :final width, :final height, :final pixels, :final transparentColor):
       final pr = d.paletteProfile;
       return 'I $x $y $width $height ${transparentColor == null ? '-' : refOf(pr, transparentColor)} '
@@ -379,10 +532,10 @@ String line(String kind, String text) {
   try {
     final d = const MCOImageV4Codec().decodeText(text);
     return '$kind\t$text\tOK\t${dump(d.document)}';
-  } on MCOImageUnsupportedFormatException catch (e) {
-    return '$kind\t$text\t${e.toString().contains('MCOtxt') ? 'TEXT' : 'UNSUPPORTED'}';
-  } on MCOImageInvalidPayloadException catch (e) {
-    return '$kind\t$text\t${e.toString().contains('MCOtxt') ? 'TEXT' : 'INVALID'}';
+  } on MCOImageUnsupportedFormatException {
+    return '$kind\t$text\tUNSUPPORTED';
+  } on MCOImageInvalidPayloadException {
+    return '$kind\t$text\tINVALID';
   }
 }
 
@@ -422,7 +575,7 @@ void main(List<String> args) {
       out.writeln(line('mut', 'im4:${base91(b)}'));
     }
   }
-  out.write('');
+  if (args.length > 2) texts(out, int.parse(args[2]));
   print(out.toString().trimRight());
   if (failed > 0) {
     // the generator makes documents the encoder rejects now and then; say how many

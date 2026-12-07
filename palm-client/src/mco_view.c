@@ -4,6 +4,7 @@
 #include <PalmOS.h>
 #include "mcoimg.h"
 #include "mco4.h"
+#include "resources.h"
 #include "ui/emoji.h"
 #include "mco_view.h"
 
@@ -59,7 +60,9 @@ static UInt8 *Vector(const Char *text, UInt16 len, Coord maxW, Coord maxH, UInt1
 {
 	Mco4Doc *doc = MemPtrNew(sizeof(Mco4Doc));
 	UInt8 *grey = NULL, kind;
-	UInt16 s;
+	UInt16 s, i;
+	MemHandle fontH[2];
+	const UInt8 *fonts[2];
 
 	*state = ST_MEMORY;
 	if (!doc)
@@ -87,10 +90,20 @@ static UInt8 *Vector(const Char *text, UInt16 len, Coord maxW, Coord maxH, UInt1
 					*h = 1;
 			}
 			grey = MemPtrNew((UInt32)*w * *h);
-			if (grey && !Mco4Render(doc, grey, *w, *h)) {
+			/* text in the app's two fonts (resources, so either size is there whatever the preference) */
+			for (i = 0; i < 2; i++) {
+				fontH[i] = DmGetResource('NFNT', i ? LargeFontRes : SmallFontRes);
+				fonts[i] = fontH[i] ? MemHandleLock(fontH[i]) : NULL;
+			}
+			if (grey && !Mco4Render(doc, grey, *w, *h, fonts)) {
 				MemPtrFree(grey);
 				grey = NULL;
 			}
+			for (i = 0; i < 2; i++)
+				if (fontH[i]) {
+					MemHandleUnlock(fontH[i]);
+					DmReleaseResource(fontH[i]);
+				}
 			if (grey)
 				*state = ST_VECTOR;
 		} else if (kind == MCO_TOO_BIG) {
