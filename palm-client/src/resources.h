@@ -48,6 +48,11 @@
 #define MainMenuSbTest     1035   /* Options: SB-LoRa Test (sb_test.c) */
 #define MainMenuSetClock   1036   /* Node's Options: set the radio's clock to the Visor's */
 #define MainStatsButton    1040
+#define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
+#define SketchMenuBar      1042   /* Picture (Undo, Clear, Send), Options */
+#define SketchMenuUndo     1043
+#define SketchMenuClear    1044
+#define SketchMenuSend     1045
 #define AboutAlert         1020
 #define ConvoChanMenuBar   1014   /* Go, Edit, Channel (Add, Leave, Mute, Scope), Options */
 #define ConvoMenuBar       1017   /* Go, Edit, Options: a DM, the console */
@@ -208,6 +213,22 @@
 #define SbTestForm            3000
 #define SbTestDoneButton      3001
 #define SbTestRunButton       3002
+
+#define SketchForm            3100
+#define SketchGadget          3101
+#define SketchPenButton       3102   /* the four tools in order: Pen, Line, Box, Oval */
+#define SketchLineButton      3103
+#define SketchBoxButton       3104
+#define SketchOvalButton      3105
+#define SketchFillCheck       3106
+#define SketchSendButton      3107
+#define SketchCancelButton    3108
+#define SketchColourTrigger   3109
+#define SketchColourList      3110
+#define SketchWidthTrigger    3111
+#define SketchWidthList       3112
+#define SketchSendAlert       3113
+#define SketchToolGroup       7
 
 #define TraceForm             2800
 #define TraceField            2801

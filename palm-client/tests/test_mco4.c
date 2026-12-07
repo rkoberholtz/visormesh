@@ -7,6 +7,7 @@
  * come out the same here: the same failure, or the same document.
  * An optional second argument names a bigger vector file (an offline run).
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -901,6 +902,95 @@ static void test_encode(int list)
 	}
 }
 
+/* distance from q to the line through a and b (to a, if they meet), in cells */
+static double LineDist(Mco4Point a, Mco4Point b, Mco4Point q)
+{
+	double dx = b.x - a.x, dy = b.y - a.y, len = sqrt(dx * dx + dy * dy);
+
+	if (len == 0)
+		return sqrt((double)(q.x - a.x) * (q.x - a.x) + (double)(q.y - a.y) * (q.y - a.y));
+	return fabs(dx * (q.y - a.y) - dy * (q.x - a.x)) / len;
+}
+
+static void test_simplify(void)
+{
+	static Mco4Point p[MCO4_SIMPLIFY_MAX + 10], orig[MCO4_SIMPLIFY_MAX + 10];
+	UInt16 n, i, k, t, m;
+
+	/* a straight stroke, with repeats: its ends */
+	for (i = 0; i < 40; i++) {
+		p[i].x = (Int16)(3 + i / 2);
+		p[i].y = (Int16)(5 + i / 2);
+	}
+	CHECK(Mco4Simplify(p, 40, 2) == 2 && p[0].x == 3 && p[1].x == 22 && p[1].y == 24);
+	/* an L keeps its corner */
+	for (i = 0; i < 10; i++) {
+		p[i].x = (Int16)i;
+		p[i].y = 0;
+		p[10 + i].x = 10;
+		p[10 + i].y = (Int16)i;
+	}
+	CHECK(Mco4Simplify(p, 20, 2) == 3 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 9);
+	/* a tap, a repeated tap, two points, a loop back to its start */
+	p[0].x = p[0].y = 4;
+	CHECK(Mco4Simplify(p, 1, 2) == 1);
+	p[1] = p[0];
+	CHECK(Mco4Simplify(p, 2, 2) == 1);
+	p[1].x = 5;
+	CHECK(Mco4Simplify(p, 2, 2) == 2);
+	for (i = 0; i < 9; i++) {           /* a square, back where it began */
+		static const Int16 sx[9] = { 0, 5, 10, 10, 10, 5, 0, 0, 0 }, sy[9] = { 0, 0, 0, 5, 10, 10, 10, 5, 0 };
+
+		p[i].x = sx[i];
+		p[i].y = sy[i];
+	}
+	CHECK(Mco4Simplify(p, 9, 2) == 5 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 10 && p[3].x == 0 &&
+	      p[3].y == 10 && p[4].x == 0 && p[4].y == 0);
+	/* over the limit: only the first MCO4_SIMPLIFY_MAX are read */
+	for (i = 0; i < MCO4_SIMPLIFY_MAX + 10; i++) {
+		p[i].x = (Int16)(i % 2 ? 0 : 100);
+		p[i].y = (Int16)(i / 4);
+	}
+	CHECK(Mco4Simplify(p, MCO4_SIMPLIFY_MAX + 10, 2) <= MCO4_SIMPLIFY_MAX);
+	/*
+	 * random strokes, x stepping on so no point repeats: the ends kept, kept
+	 * points in order, and every other point within tol/4 of the stretch it's in
+	 */
+	gSeed = 99;
+	for (t = 0; t < 3000; t++) {
+		UInt16 tol = (UInt16)(1 + Rnd(8));
+
+		n = (UInt16)(1 + Rnd(120));
+		p[0].x = (Int16)(Rnd(10) - 5);
+		p[0].y = (Int16)Rnd(55);
+		for (i = 1; i < n; i++) {
+			Int16 r = Rnd(4) ? 1 : 4;
+
+			p[i].x = (Int16)(p[i - 1].x + 1);
+			p[i].y = (Int16)(p[i - 1].y + (Int16)Rnd((UInt32)(2 * r + 1)) - r);
+		}
+		memcpy(orig, p, n * sizeof(p[0]));
+		m = Mco4Simplify(p, n, tol);
+		CHECK(m >= 1 && m <= n && p[0].x == orig[0].x && p[0].y == orig[0].y &&
+		      p[m - 1].x == orig[n - 1].x && p[m - 1].y == orig[n - 1].y);
+		for (k = 1; k < m; k++)
+			CHECK(p[k].x > p[k - 1].x);
+		for (i = 0, k = 1; i < n && m > 1; i++) {
+			while (k < m - 1 && p[k].x < orig[i].x)
+				k++;
+			if (orig[i].x == p[k].x || orig[i].x == p[k - 1].x) {
+				CHECK(orig[i].y == (orig[i].x == p[k].x ? p[k].y : p[k - 1].y));   /* a kept point itself */
+				continue;
+			}
+			if (LineDist(p[k - 1], p[k], orig[i]) > tol / 4.0 + 1e-9) {
+				printf("FAIL simplify %u: point %u off by %.2f (tol %u)\n", t, i, LineDist(p[k - 1], p[k], orig[i]), tol);
+				failures++;
+				break;
+			}
+		}
+	}
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1 && strcmp(argv[1], "--encoded") == 0) {
@@ -917,6 +1007,7 @@ int main(int argc, char **argv)
 	test_text();
 	test_repeat_text();
 	test_encode(0);
+	test_simplify();
 	RunFile(argc > 1 ? argv[1] : "tests/mco4_vectors.tsv", 1);
 	printf("mco4: %ld renders\n", gRendered);
 #ifdef MCO4_COVER

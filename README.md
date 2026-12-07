@@ -39,6 +39,8 @@ MCOimg pictures from MeshCore Open and MCO Advanced are drawn in the conversatio
 |---|---|
 | ![An MCOimg v4 picture of a bird, drawn in a channel conversation](docs/images/screen-mcoimg.png) | ![The same picture enlarged, in greys](docs/images/screen-mcoimg-view.png) |
 
+Pictures can be sent too: Options > Send Picture... opens a sketch screen, and what's drawn there goes out as an MCOimg v4 picture (channel data on a channel, `im4:` text in a DM).
+
 ## SB-LoRa rev 2
 
 | Top | Bottom | Case (draft) |

@@ -152,6 +152,13 @@ Err     SessionRetry(UInt16 index);
  */
 Err     SessionSendReaction(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph);
 Err     SessionSendAdvert(Boolean flood);
+/*
+ * Sends a datagram on a channel (an MCOimg picture as MCO Advanced sends it),
+ * once, and stores text (the same picture as "im4:...") as an outgoing
+ * message, sent, only if the radio took it. Nothing acknowledges a datagram.
+ */
+Err     SessionSendChannelData(const VmConv *conv, UInt16 type, const UInt8 *data, UInt16 len,
+                               const Char *text, UInt16 *index);
 
 /*
  * Logs into a room (or repeater) by its full key: waits for the answer over

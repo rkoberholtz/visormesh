@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - Builds on GitHub: every push to `main` and every pull request builds and tests the app, and the `.prc` can be downloaded from the run.
 - Releases on GitHub as well as Gitea, with the `.prc` and its SHA256SUMS.
 - MCOimg pictures, sent as channel data (MCO Advanced) or as `im3:` text (MeshCore Open, MeshMonitor), are drawn in the conversation in 16 greys, and a tap (or Message Actions > View Image) shows one enlarged. `im4:` (v4) pictures are drawn too, to fit the screen: shapes, curves and raster layers, with their text in the app's own fonts (MCOtxt, all seven languages; characters the fonts lack show as "?"). The home screen and replies say "[image]" instead of the encoded text.
+- Pictures can be sent: Options > Send Picture... in a conversation opens a sketch screen (pen, line, box and oval, four greys, three widths, filled or not, undo). The picture goes as an MCOimg v4 picture, as channel data on a channel (as MCO Advanced sends it) or as `im4:` text in a DM, after asking. A meter shows how much of one message it takes, and a figure that would go over is refused.
 - Options > Set Radio Clock sets the radio's clock to the Visor's, after asking. The radio only lets its clock move forward, so a radio that's ahead says so.
 
 ### Fixed

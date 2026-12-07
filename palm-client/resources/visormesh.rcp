@@ -147,6 +147,7 @@ BEGIN
   BEGIN
     MENUITEM "Message Actions..." ID MainMenuMessage "Y"
     MENUITEM "Insert Mention..." ID MainMenuMention "J"
+    MENUITEM "Send Picture..." ID MainMenuPicture
     MENUITEM "-" AUTOID
     MENUITEM "Connect" ID MainMenuConnect
     MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
@@ -248,6 +249,7 @@ BEGIN
   BEGIN
     MENUITEM "Message Actions..." ID MainMenuMessage "Y"
     MENUITEM "Insert Mention..." ID MainMenuMention "J"
+    MENUITEM "Send Picture..." ID MainMenuPicture
     MENUITEM "-" AUTOID
     MENUITEM "Connect" ID MainMenuConnect
     MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
@@ -744,6 +746,53 @@ BEGIN
 END
 
 /* Trace Path: hops out and back, SNR at each (trace_form.c); for a contact, also its route */
+MENU ID SketchMenuBar
+BEGIN
+  PULLDOWN "Picture"
+  BEGIN
+    MENUITEM "Undo Last" ID SketchMenuUndo "B"
+    MENUITEM "Clear" ID SketchMenuClear
+    MENUITEM "-" AUTOID
+    MENUITEM "Send..." ID SketchMenuSend
+  END
+  PULLDOWN "Options"
+  BEGIN
+    MENUITEM "Screenshot" ID MainMenuShot "Z"
+    MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
+  END
+END
+
+FORM ID SketchForm AT (0 0 160 160)
+NOFRAME
+USABLE
+MENUID SketchMenuBar
+BEGIN
+  TITLE "Picture"
+  GADGET ID SketchGadget AT (4 16 152 112)
+  PUSHBUTTON "Pen" ID SketchPenButton AT (1 131 25 12) GROUP SketchToolGroup
+  PUSHBUTTON "Line" ID SketchLineButton AT (PREVRIGHT+1 PREVTOP 25 12) GROUP SketchToolGroup
+  PUSHBUTTON "Box" ID SketchBoxButton AT (PREVRIGHT+1 PREVTOP 25 12) GROUP SketchToolGroup
+  PUSHBUTTON "Oval" ID SketchOvalButton AT (PREVRIGHT+1 PREVTOP 25 12) GROUP SketchToolGroup
+  CHECKBOX "Fill" ID SketchFillCheck AT (112 131 AUTO 12)
+  BUTTON "Send" ID SketchSendButton AT (1 147 AUTO AUTO)
+  BUTTON "Cancel" ID SketchCancelButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
+  POPUPTRIGGER "Black" ID SketchColourTrigger AT (78 147 AUTO AUTO) LEFTANCHOR
+  LIST "Black" "Grey" "Light" "White" ID SketchColourList AT (78 102 40 AUTO) NONUSABLE VISIBLEITEMS 4
+  POPUPLIST ID SketchColourTrigger SketchColourList
+  POPUPTRIGGER "Thin" ID SketchWidthTrigger AT (120 147 AUTO AUTO) LEFTANCHOR
+  LIST "Thin" "Mid" "Thick" ID SketchWidthList AT (118 113 40 AUTO) NONUSABLE VISIBLEITEMS 3
+  POPUPLIST ID SketchWidthTrigger SketchWidthList
+END
+
+ALERT ID SketchSendAlert
+CONFIRMATION
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Send Picture"
+  MESSAGE "Send this picture to ^1? It goes out on the mesh as soon as you tap Send."
+  BUTTONS "Send" "Cancel"
+END
+
 FORM ID TraceForm AT (0 0 160 160)
 NOFRAME
 USABLE

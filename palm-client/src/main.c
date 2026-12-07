@@ -31,6 +31,7 @@
 #include "screen_fmt.h"
 #include "packets_form.h"
 #include "trace_form.h"
+#include "sketch_form.h"
 #include "beam.h"
 #include "blocks.h"
 #include "stale.h"
@@ -161,6 +162,7 @@ static Boolean AppHandleEvent(EventType *event)
 	case SbTestForm:      FrmSetEventHandler(form, SbTestFormHandleEvent);      break;
 	case PacketsForm:     FrmSetEventHandler(form, PacketsFormHandleEvent);     break;
 	case TraceForm:       FrmSetEventHandler(form, TraceFormHandleEvent);       break;
+	case SketchForm:      FrmSetEventHandler(form, SketchFormHandleEvent);      break;
 	}
 	return true;
 }

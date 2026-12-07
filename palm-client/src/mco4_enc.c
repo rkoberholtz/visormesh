@@ -44,6 +44,7 @@ static void    PutOptional(Wr *w, Int16 c) VM_SECT7;
 static UInt32  PathBits(const Wr *w, const Mco4Point *p, UInt16 n, UInt16 shortBits) VM_SECT7;
 static void    PutPath(Wr *w, const Mco4Figure *f, const Mco4Point *p) VM_SECT7;
 static Boolean Encodable(const Wr *w, const Mco4Doc *d) VM_SECT7;
+static Boolean Off(Mco4Point a, Mco4Point b, Mco4Point q, UInt16 tol) VM_SECT7;
 
 static const UInt16 kWidths[4] = { 3, 4, 5, 6 };
 static const UInt16 kSize[16] = { 2, 4, 8, 16, 32, 64, 16, 32, 8, 8, 16, 32, 64, 128, 256, 512 };
@@ -346,4 +347,70 @@ UInt16 Mco4Encode(const Mco4Doc *d, UInt8 nonce, UInt8 *out, UInt16 max)
 	if (out)
 		out[0] = nonce;
 	return (UInt16)(1 + w.pos / 8);
+}
+
+/* Whether q is more than tol/4 cells from the line through a and b (from a, if they meet). */
+static Boolean Off(Mco4Point a, Mco4Point b, Mco4Point q, UInt16 tol)
+{
+	Int32 dx = b.x - a.x, dy = b.y - a.y, qx = q.x - a.x, qy = q.y - a.y;
+	Int32 cross = dx * qy - dy * qx;
+	UInt32 len2 = (UInt32)(dx * dx + dy * dy), t2 = (UInt32)tol * tol, c;
+
+	if (len2 == 0)
+		return (UInt32)(qx * qx + qy * qy) * 16 > t2;
+	/* |cross| / len > tol / 4, as cross^2 > tol^2 len^2 / 16 (exact in integers; fits for points in 128 cells) */
+	c = (UInt32)(cross < 0 ? -cross : cross);
+	return c * c > t2 * len2 / 16;
+}
+
+UInt16 Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol)
+{
+	UInt8 keep[MCO4_SIMPLIFY_MAX];
+	UInt16 i, j, k, m, far;
+	Boolean more;
+	Int32 best, d, dx, dy;
+
+	if (n > MCO4_SIMPLIFY_MAX)
+		n = MCO4_SIMPLIFY_MAX;
+	for (i = m = 0; i < n; i++)
+		if (m == 0 || p[i].x != p[m - 1].x || p[i].y != p[m - 1].y)
+			p[m++] = p[i];
+	n = m;
+	if (n <= 2)
+		return n;
+	for (i = 0; i < n; i++)
+		keep[i] = i == 0 || i == n - 1;
+	/* each pass splits every stretch between kept points at its farthest point, if that's off the line */
+	do {
+		more = false;
+		for (i = 0; i < n - 1; i = j) {
+			for (j = i + 1; !keep[j]; j++)
+				;
+			far = 0;
+			best = -1;
+			dx = p[j].x - p[i].x;
+			dy = p[j].y - p[i].y;
+			for (k = i + 1; k < j; k++) {
+				if (dx == 0 && dy == 0) {
+					d = (Int32)(p[k].x - p[i].x) * (p[k].x - p[i].x) + (Int32)(p[k].y - p[i].y) * (p[k].y - p[i].y);
+				} else {
+					d = dx * (p[k].y - p[i].y) - dy * (p[k].x - p[i].x);
+					if (d < 0)
+						d = -d;
+				}
+				if (d > best) {
+					best = d;
+					far = k;
+				}
+			}
+			if (far && Off(p[i], p[j], p[far], tol)) {
+				keep[far] = 1;
+				more = true;
+			}
+		}
+	} while (more);
+	for (i = m = 0; i < n; i++)
+		if (keep[i])
+			p[m++] = p[i];
+	return m;
 }

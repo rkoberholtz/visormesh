@@ -694,6 +694,10 @@ Boolean ConvoFormHandleEvent(EventType *event)
 				DrawCounter();
 			return true;
 		}
+		if (event->data.menu.itemID == MainMenuPicture) {
+			FrmGotoForm(SketchForm);
+			return true;
+		}
 		if (event->data.menu.itemID == MainMenuMessage) {
 			UInt16 msg;
 

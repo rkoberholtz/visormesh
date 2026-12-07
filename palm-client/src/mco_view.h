@@ -32,6 +32,14 @@ void    McoViewDrawSlice(UInt32 uid, const Char *text, UInt16 len, UInt16 slice,
 /* The picture as large as the screen allows, until a tap or key; false if it can't be shown. */
 Boolean McoViewShow(UInt32 uid, const Char *text, UInt16 len) VM_SECT6;
 
+/*
+ * Draws greys (w x h, 0 white .. 15 black, as Mco4Render makes them) at
+ * scale s with the top left at (x, y): rows top..bottom-1 of the scaled
+ * picture. For the sketch screen.
+ */
+void    McoViewDrawGreys(const UInt8 *grey, UInt16 w, UInt16 h, UInt16 s, Coord x, Coord y, Coord top,
+                         Coord bottom) VM_SECT6;
+
 /* Forgets every message (the transcript closed). */
 void    McoViewFlush(void) VM_SECT6;
 

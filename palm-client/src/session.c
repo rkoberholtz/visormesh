@@ -1058,6 +1058,32 @@ Err SessionSendReaction(const VmConv *conv, const UInt8 *hash, const Char *targe
 	return err;
 }
 
+Err SessionSendChannelData(const VmConv *conv, UInt16 type, const UInt8 *data, UInt16 len,
+                           const Char *text, UInt16 *index)
+{
+	UInt8 frame[VM_HEADER_LEN + 5 + VM_MAX_CHANNEL_DATA];
+	UInt16 n;
+	Err err;
+
+	if (!gConnected)
+		return serErrNotOpen;
+	n = conv->type == VM_CONV_CHANNEL ? VmBuildChannelData(frame, sizeof(frame), conv->channel, type, data, len) : 0;
+	if (n == 0)
+		return vmErrTooLong;
+	err = ApplyScope(conv);
+	if (err != errNone)
+		return err;
+	/* one try: a repeated send would go out twice */
+	err = Request(frame, n, VM_RESP_OK, 1);
+	if (err != errNone)
+		return err;
+	err = MessagesAddOutgoing(conv, text, SessionNow(), index);
+	if (err == errNone)
+		MessagesSetStatus(*index, VM_ST_SENT, 0, 0);
+	gChanged |= VM_CHANGED_MESSAGES;
+	return err;
+}
+
 Err SessionRetry(UInt16 index)
 {
 	VmMsgHeader h;

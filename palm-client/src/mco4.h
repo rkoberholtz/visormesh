@@ -109,4 +109,13 @@ Boolean Mco4Render(const Mco4Doc *doc, UInt8 *grey, UInt16 w, UInt16 h, const UI
  */
 UInt16  Mco4Encode(const Mco4Doc *doc, UInt8 nonce, UInt8 *out, UInt16 max) VM_SECT7;
 
+/*
+ * A freehand stroke's points, simplified in place: repeats dropped, then
+ * Douglas-Peucker, keeping every point more than tol/4 cells off the line
+ * between its kept neighbours. At most MCO4_SIMPLIFY_MAX points, all within
+ * 128 cells of each other; returns how many are left (the ends always stay).
+ */
+#define MCO4_SIMPLIFY_MAX 256
+UInt16  Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol) VM_SECT7;
+
 #endif

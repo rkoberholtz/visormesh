@@ -294,6 +294,11 @@ static void DrawGreys(const UInt8 *grey, UInt16 w, UInt16 h, UInt16 s, Coord x, 
 	WinPopDrawState();
 }
 
+void McoViewDrawGreys(const UInt8 *grey, UInt16 w, UInt16 h, UInt16 s, Coord x, Coord y, Coord top, Coord bottom)
+{
+	DrawGreys(grey, w, h, s, x, y, top, bottom);
+}
+
 static void LabelOf(UInt16 known, Char *out)
 {
 	switch (gKnown[known].state) {
