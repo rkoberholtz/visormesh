@@ -1,6 +1,6 @@
 #include "resources.h"
 
-VERSION ID 1 "0.1"
+VERSION ID 1 "0.2"
 APPLICATIONICONNAME ID 1000 "VisorMesh"
 ICONFAMILY "resources/icon/large1.bmp" "" "resources/icon/large4.bmp" "resources/icon/large8.bmp" TRANSPARENT 255 255 255
 SMALLICONFAMILY "resources/icon/small1.bmp" "" "resources/icon/small4.bmp" "resources/icon/small8.bmp" TRANSPARENT 255 255 255

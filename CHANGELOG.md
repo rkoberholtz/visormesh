@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.2] - 2026-12-07
+
 ### Added
 
 - Builds on GitHub: every push to `main` and every pull request builds and tests the app, and the `.prc` can be downloaded from the run.
