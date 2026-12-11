@@ -11,6 +11,7 @@
 #include "info_fmt.h"
 #include "blocks.h"
 #include "mco_view.h"
+#include "sq1_view.h"
 #include "msg_menu.h"
 
 static Int16   Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **items, UInt16 n) VM_SECT3;
@@ -28,7 +29,8 @@ static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Bo
 #define ACT_RETRY   4
 #define ACT_BLOCK   5
 #define ACT_VIEW    6
-#define ACT_MAX     7
+#define ACT_SONG    7
+#define ACT_MAX     8
 #define LIST_X      28
 #define LIST_H(n)   ((n) * 11 + 2)   /* stdFont rows and the frame */
 #define QUOTE_CHARS 10
@@ -77,7 +79,7 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	UInt8 acts[ACT_MAX];
 	UInt16 n = 0;
 	Int16 pick;
-	Boolean mine, channel, room, failed, picture;
+	Boolean mine, channel, room, failed, picture, song, playing;
 	Char name[VM_NAME_SIZE];
 	UInt8 key[6];
 	VmContact c;
@@ -89,6 +91,8 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	room = !channel && !mine && h->sender[0];   /* a room post: rooms have no reactions */
 	failed = mine && h->status == VM_ST_FAILED;
 	picture = McoViewIsPicture(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
+	song = Sq1ViewKind((const Char *)(h + 1), h->textLen) != SQ1_NONE;
+	playing = Sq1ViewPlaying(MessagesUniqueId(msg));
 	NameOf(h, name);
 	MemMove(key, h->conv.key, sizeof(key));
 	MessagesRelease(msg);
@@ -96,6 +100,10 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	if (picture) {
 		items[n] = "View Image";
 		acts[n++] = ACT_VIEW;
+	}
+	if (song) {
+		items[n] = playing ? "Stop Song" : "Play Song";
+		acts[n++] = ACT_SONG;
 	}
 	if (!mine && !room) {
 		items[n] = "React...";
@@ -134,6 +142,13 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 			MessagesRelease(msg);
 		}
 		break;
+	case ACT_SONG:
+		h = MessagesLock(msg);
+		if (h) {
+			Sq1ViewToggle(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
+			MessagesRelease(msg);
+		}
+		return MSG_MENU_REFRESH;            /* its label: playing or not */
 	case ACT_RETRY:
 		SessionRetry(msg);
 		return MSG_MENU_REFRESH;
@@ -219,6 +234,8 @@ static UInt16 Reply(UInt16 msg, UInt16 fieldId)
 	}
 	buf[n++] = '"';
 	label = McoViewLabel(t, h->textLen);        /* a picture: its name, not its Base91 */
+	if (!label && Sq1ViewKind(t, h->textLen) == SQ1_ONLY)
+		label = "[song]";
 	if (label) {
 		StrCopy(buf + n, label);
 		n += StrLen(label);

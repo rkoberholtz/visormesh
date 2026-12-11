@@ -20,6 +20,7 @@
 #include "convo_extra.h"
 #include "protocol2.h"
 #include "mco_view.h"
+#include "sq1_view.h"
 #include "convo_form.h"
 
 /* In the second code segment: see sections.h for the rules. */
@@ -46,6 +47,7 @@ static Boolean TappedEmoji(UInt16 row, Coord penX) VM_SECT2;
 static void MessageMenu(UInt16 msg, const RectangleType *b) VM_SECT2;
 static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 static void ShowImage(UInt16 msg) VM_SECT2;
+static void PlaySong(UInt16 msg) VM_SECT2;
 
 #define MAX_MSGS    40        /* newest messages shown; "Earlier messages" adds as many again */
 #define LINES_PER   5         /* lines allowed per message shown, on average */
@@ -60,6 +62,7 @@ static void ShowImage(UInt16 msg) VM_SECT2;
 #define L_MORE  4      /* at the top when older messages aren't shown: tap for more */
 #define L_REACT 5      /* under a message: its reactions (off, len: in msg_menu's summaries) */
 #define L_IMAGE 6      /* a row of an MCOimg picture (off: which row; mco_view.h) */
+#define L_SONG  7      /* a message that is one sq1 song: its label (sq1_view.h) */
 #define NO_NEW  0
 
 typedef struct {
@@ -205,7 +208,10 @@ static void Build(void)
 		}
 		SuffixOf(h, suffix);
 		rows = McoViewRows(MessagesUniqueId(m), text, h->textLen, (Coord)width, LINE_H);
-		if (rows) {
+		if (!rows && Sq1ViewKind(text, h->textLen) == SQ1_ONLY) {
+			/* a song: its label, with the SNR / mark after it */
+			AddLine(L_SONG, m, 0, 0, true, false, 0);
+		} else if (rows) {
 			/* a picture: its rows, then the SNR / mark on a line of its own */
 			for (i = 0; i < rows; i++)
 				AddLine(L_IMAGE, m, i, 0, i == 0, false, 0);
@@ -220,7 +226,7 @@ static void Build(void)
 			} while (off < h->textLen && used > 0);
 		}
 		/* the SNR / mark goes after the last line if it fits, else in its time column, else on a line of its own */
-		if (!rows && suffix[0] && gCount > 0) {
+		if (!rows && suffix[0] && gCount > 0 && gLines[gCount - 1].kind == L_TEXT) {
 			Line *l = &gLines[gCount - 1];
 			Int16 lineW = TxtWidth(text + l->off, l->len, TxtSmallWidth);
 
@@ -330,10 +336,20 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 			StrPrintF(buf, "%02u:%02u", dt.hour, dt.minute);
 			WinDrawChars(buf, StrLen(buf), x + TIME_X, y);
 		}
-		if (l->kind == L_IMAGE)
+		if (l->kind == L_IMAGE) {
 			McoViewDrawSlice(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off,
 			                 x + TEXT_X, b->topLeft.y, (Coord)TextWidth(), LINE_H);
-		else
+		} else if (l->kind == L_SONG) {
+			Char label[64];
+			Coord w;
+
+			SuffixOf(h, buf);
+			w = buf[0] ? FntCharsWidth(buf, StrLen(buf)) + 4 : 0;
+			Sq1ViewLabel(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, label, sizeof(label));
+			w = DrawCut(label, x + TEXT_X, y, (Coord)TextWidth() - w);
+			if (buf[0])
+				WinDrawChars(buf, StrLen(buf), x + TEXT_X + w + 4, y);
+		} else
 			TextWithMentions(text, l->len, x + TEXT_X, y, -1);
 		if (l->last && l->kind == L_TEXT) {
 			SuffixOf(h, buf);
@@ -563,6 +579,11 @@ static void Tapped(UInt16 row, Coord penX)
 		ShowImage(gLines[row].msg);
 		return;
 	}
+	if (gLines[row].kind == L_SONG) {
+		PlaySong(gLines[row].msg);
+		RowListDraw(&gList);
+		return;
+	}
 	if (TappedEmoji(row, penX))
 		return;
 	h = MessagesLock(gLines[row].msg);
@@ -594,6 +615,17 @@ static void MessageMenu(UInt16 msg, const RectangleType *b)
 	}
 }
 
+/* Plays a song message, or stops it. */
+static void PlaySong(UInt16 msg)
+{
+	const VmMsgHeader *h = MessagesLock(msg);
+
+	if (h) {
+		Sq1ViewToggle(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
+		MessagesRelease(msg);
+	}
+}
+
 /* A picture message enlarged, until a tap. */
 static void ShowImage(UInt16 msg)
 {
@@ -609,7 +641,7 @@ static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx)
 {
 	UInt8 kind = gLines[row].kind;
 
-	if (kind != L_TEXT && kind != L_CHIP && kind != L_REACT && kind != L_IMAGE)
+	if (kind != L_TEXT && kind != L_CHIP && kind != L_REACT && kind != L_IMAGE && kind != L_SONG)
 		return false;
 	MessageMenu(gLines[row].msg, b);
 	return true;
@@ -650,6 +682,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		}
 		MsgReactFree();
 		McoViewFlush();
+		Sq1ViewStop();
 		return false;
 
 	case frmUpdateEvent:

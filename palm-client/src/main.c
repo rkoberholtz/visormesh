@@ -35,6 +35,7 @@
 #include "beam.h"
 #include "blocks.h"
 #include "stale.h"
+#include "sq1_view.h"
 #include "ui/draw.h"
 #include "ui/title.h"
 
@@ -283,7 +284,7 @@ static void Connect(void)
 }
 
 /* How long to wait for an event: poll while connected, step a reconnect, wake for a retry that's due. */
-static Int32 EventTimeout(void)
+static Int32 SessionTimeout(void)
 {
 	Int32 left;
 
@@ -297,6 +298,16 @@ static Int32 EventTimeout(void)
 		return evtWaitForever;
 	left = (Int32)(gRetryAt - TimGetTicks());
 	return left > 1 ? left : 1;
+}
+
+static Int32 EventTimeout(void)
+{
+	Int32 left = SessionTimeout(), song = Sq1ViewWait();
+
+	/* a song's next note, if it comes first */
+	if (song >= 0 && (left == evtWaitForever || song < left))
+		return song;
+	return left;
 }
 
 static void CheckWake(void)
@@ -360,6 +371,8 @@ static void AppEventLoop(void)
 		             event.eType == penDownEvent || event.eType == penMoveEvent ||
 		             event.eType == penUpEvent || event.eType == keyDownEvent);
 		CheckWake();
+		if (Sq1ViewTick())
+			FrmUpdateForm(FrmGetActiveFormID(), VM_UPDATE_DATA);   /* the song ended: its label */
 		if (event.eType == nilEvent) {
 			if (BeamInboxWaiting())
 				BeamCheckInbox();
@@ -416,6 +429,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		LoadEntropy();
 		FrmGotoForm(HomeForm);
 		AppEventLoop();
+		Sq1ViewStop();
 		SessionDisconnect();
 		HeardSave();
 		SaveEntropy();

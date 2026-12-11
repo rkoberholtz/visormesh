@@ -20,6 +20,7 @@
 #define VM_PUSH_TRACE_DATA          0x89
 #define VM_RESP_CHANNEL_DATA        27      /* from SYNC_NEXT_MESSAGE, like a channel message */
 #define VM_DATA_TYPE_MCO            0x0120  /* MCO Advanced app data: MCOimg pictures */
+#define VM_DATA_TYPE_SQ1            0x0180  /* meshseq's sq1 songs (sq1.h) */
 
 #define VM_STATS_CORE    0
 #define VM_STATS_RADIO   1

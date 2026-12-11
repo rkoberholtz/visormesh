@@ -41,6 +41,8 @@ MCOimg pictures from MeshCore Open and MCO Advanced are drawn in the conversatio
 
 Pictures can be sent too: Options > Send Picture... opens a sketch screen, and what's drawn there goes out as an MCOimg v4 picture (channel data on a channel, `im4:` text in a DM).
 
+sq1 songs from [meshseq](https://github.com/gurton-thego/meshseq), as `sq1:` text or channel data, show as one line ("[song 0:12]"), and a tap plays the first voice as beeps on the Visor's speaker.
+
 ## SB-LoRa rev 2
 
 | Top | Bottom | Case (draft) |
@@ -68,3 +70,5 @@ Hardware revisions are tagged in git (`hw-v0.1`, `hw-v0.2`, ...), so the files t
 ## Credits
 
 The MCOimg picture decoder (`palm-client/src/mcoimg.c`) follows the MCOimg v3 reference and its JavaScript codec in [HDDen/meshcore-open](https://github.com/HDDen/meshcore-open). Its palette greys (`src/mcoimg_tab.h`) and test fixtures (`tests/mcoimg_fixtures.h`) are generated from that repository's files by `palm-client/tools/mcoimg_tables.py`. The MCOimg v4 decoder and drawing (`src/mco4.c`, `src/mco4_draw.c`) are ported from the same repository's Dart codec and painter, and their test vectors (`tests/mco4_vectors.tsv`) are made by that codec (`palm-client/tools/mco4_vectors/`). The MCOtxt text decoder (`src/mcotxt.c`) is ported from its MCOtxt codec, and its language models (`src/mcotxt_tab.h`) are generated from that repository's model files by `palm-client/tools/mcotxt_tables.py`. MIT License, Copyright (c) 2025 zjs81.
+
+The sq1 song decoder (`palm-client/src/sq1.c`) follows SPEC.md and the reference decoder in [gurton-thego/meshseq](https://github.com/gurton-thego/meshseq). Its test vectors (`tests/sq1_vectors.h`) are generated from that repository's `test-vectors.json` by `palm-client/tools/sq1_vectors.py`. MIT License, Copyright (c) 2026 gurton-thego.

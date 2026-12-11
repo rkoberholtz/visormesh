@@ -6,6 +6,7 @@
 #include "contacts.h"
 #include "messages.h"
 #include "mco_view.h"
+#include "sq1_view.h"
 #include "convos.h"
 #include "mutes.h"
 #include "pins.h"
@@ -125,6 +126,8 @@ static void SetPreview(VmConvRow *r, const VmMsgHeader *h)
 		r->preview[len++] = ' ';
 	}
 	label = McoViewLabel(text, h->textLen);       /* a picture: its name, not its Base91 */
+	if (!label && Sq1ViewKind(text, h->textLen) == SQ1_ONLY)
+		label = "[song]";                          /* a song likewise */
 	StrNCopy(r->preview + len, label ? label : text, VM_PREVIEW_LEN - 1 - len);
 	r->preview[VM_PREVIEW_LEN - 1] = 0;
 	for (len = 0; r->preview[len]; len++)        /* one line: breaks become spaces */

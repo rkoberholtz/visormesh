@@ -25,6 +25,7 @@
 #include "packets_form.h"
 #include "blocks.h"
 #include "mcoimg.h"
+#include "sq1.h"
 
 #define VM_APP_NAME        "VisorMesh"
 #define VM_REPLY_TIMEOUT   (2 * SysTicksPerSecond())
@@ -40,7 +41,7 @@
 
 static VmFrameDecoder gDecoder;
 static Boolean gConnected = false;
-static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture as text (DataMessage) */
+static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture or song as text (DataMessage) */
 static Boolean gLost = false;         /* the radio stopped answering: see SessionTakeLost */
 static UInt32  gHeardAt = 0;          /* ticks when the radio last sent anything */
 static Boolean gMsgWaiting = false;
@@ -699,16 +700,20 @@ const VmConv *SessionSoundConv(UInt8 kind)
 
 /*
  * A channel datagram as a message: MCOimg pictures (type 0x0120) become the
- * "Name: im3:..." text the same picture is sent as. Other data is dropped.
+ * "Name: im3:..." text the same picture is sent as, and sq1 songs (0x0180)
+ * "Name: sq1:...". Other data is dropped.
  */
 static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m)
 {
 	VmChannelData d;
 
-	if (!VmParseChannelData(p, len, &d) || d.dataType != VM_DATA_TYPE_MCO)
+	if (!VmParseChannelData(p, len, &d))
 		return false;
 	MemSet(m, sizeof(*m), 0);
-	m->textLen = McoTextFromData(d.data, d.dataLen, gDataText, sizeof(gDataText));
+	if (d.dataType == VM_DATA_TYPE_MCO)
+		m->textLen = McoTextFromData(d.data, d.dataLen, gDataText, sizeof(gDataText));
+	else if (d.dataType == VM_DATA_TYPE_SQ1)
+		m->textLen = Sq1TextFromData(d.data, d.dataLen, gDataText, sizeof(gDataText));
 	if (!m->textLen)
 		return false;
 	m->text = (const UInt8 *)gDataText;
