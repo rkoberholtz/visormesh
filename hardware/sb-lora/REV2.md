@@ -162,6 +162,10 @@ The stack-up is their default for 4 layers at 0.8 mm; nothing is impedance contr
 
 **4. After ordering:** tag the commit and add the order to `docs/progress.md`, as for JLC.
 
+## Bring-up
+
+[rev2/BRINGUP.md](rev2/BRINGUP.md) has the checks for the first board, in order: radio boards, slot side on a bench supply, LiPo, J1, then the Visor (which waits for the case and the rev 2 software).
+
 ## Carried over from rev 1
 
 - VDOCK charging option (D1, JP1).
