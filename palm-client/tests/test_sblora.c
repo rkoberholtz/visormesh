@@ -58,10 +58,10 @@ static int Trigger(void)
 	return level[fcr >> 6];
 }
 
-/* IRQ* asserted? INT floats low (R5) without MCR bit 3. */
+/* IRQ* asserted? INT floats low (R5) without MCR bit 3, and so, it seems from the first board, in loopback. */
 static int Irq(void)
 {
-	if (!(mcr & SB_MCR_INT))
+	if (!(mcr & SB_MCR_INT) || (mcr & SB_MCR_LOOP))
 		return 0;
 	return ((ier & SB_IER_RX) && (rxn >= Trigger() || rxTimeout)) || ((ier & SB_IER_THRE) && threPending);
 }
@@ -488,8 +488,18 @@ static void test_wake(void)
 	CHECK(ier == SB_IER_RX && !Irq());
 	CHECK(posts == 1 && resets == 1 && r.wakes == 1 && !r.waiting && !r.woke);
 
-	/* the app open and the Visor on: nothing to wake or post */
+	/* the self-test's interrupt (SbTransportIrqTest): one call ends it, even with bytes waiting */
 	r.resident = 0;
+	r.waiting = 1;
+	Inject(2, 0x20);
+	SbWriteReg(SB_IER, SB_IER_RX | SB_IER_THRE);
+	CHECK(Irq());
+	awake = 1;
+	SbIrq((SbParam)&r, &awake);
+	CHECK(!Irq() && ier == SB_IER_RX && r.wakes == 2 && posts == 1 && resets == 1);
+	r.wakes = 1;
+
+	/* the app open and the Visor on: nothing to wake or post */
 	Push(kWaiting, sizeof(kWaiting));
 	awake = 1;
 	SbIrq((SbParam)&r, &awake);

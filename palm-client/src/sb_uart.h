@@ -15,7 +15,7 @@
  * - No FIFO level registers: LSR says "a byte is there" and "TX is empty".
  * - INT floats until MCR bit 3 is set (R5 on the board pulls it low).
  * - Reading IIR clears the THR empty interrupt, which SbIrq holds IRQ* with,
- *   so nothing here reads it.
+ *   so only the self-test reads it (SbTransportIrqTest).
  *
  * Plain C, so it also builds on the host, where tests/test_sblora.c supplies
  * SimBusRead() and SimBusWrite(), a simulated module, and stand-ins for the
@@ -46,6 +46,7 @@
 #define SB_THR       0   /* write */
 #define SB_IER       1
 #define SB_FCR       2   /* write */
+#define SB_IIR       2   /* read */
 #define SB_LCR       3
 #define SB_MCR       4
 #define SB_LSR       5
@@ -65,6 +66,7 @@
 #define SB_FCR_INIT  0x47
 #define SB_MCR_INT   0x08   /* INT driven */
 #define SB_MCR_LOOP  0x10   /* TX goes straight to RX inside the chip */
+#define SB_IIR_NONE  0x01   /* no interrupt pending */
 #define SB_LSR_DR    0x01   /* a received byte is waiting */
 #define SB_LSR_OE    0x02   /* overrun: bytes were lost */
 #define SB_LSR_THRE  0x20   /* the TX FIFO is empty */

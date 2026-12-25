@@ -168,7 +168,7 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 | Flash data and address lines | "ok". It writes to one 64 KB sector at 80000h, only if that's blank, and leaves it blank | The lines it names. Of two shorted together it may name only one |
 | UART scratch register | 55h and AAh read back | CS1\*, U3, U2's joints, A1-A3 or D0-D7 |
 | UART loopback at 115200 | Every byte back | No clock: Y1, C6, C7 |
-| Interrupt | IRQ\* reaches the Visor. "None in loopback" isn't a failure yet: the chip may not drive INT in loopback, and the Radio line settles it | U4, J1 pin 16, if Radio fails too |
+| Interrupt | "ok": the UART raises one and the Visor's handler runs. If not, the Radio step polls instead | "didn't arrive": U4, J1 pin 16. "Didn't raise it": U2 |
 | Radio | DEVICE_INFO from the XIAO | U5, U6, or the XIAO's D6 and D7 joints |
 
 Two things only a real board can show: that a message wakes a sleeping Visor (the driver holds IRQ\* with the UART's THR empty interrupt), and what the module draws while the Visor sleeps. The UART has no sleep mode, so expect a few mA against the slot's 100 µA limit, and take the module out when it isn't in use.

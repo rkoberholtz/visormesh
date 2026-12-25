@@ -43,8 +43,17 @@ Err    SbTransportSend(const UInt8 *buf, UInt16 len);
 UInt16 SbTransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP);
 /* Whether receiving is interrupt-driven (the slot handler installed) rather than polled. */
 Boolean SbTransportIrq(void);
-/* The module self-test: loops the UART's TX back to its RX inside the chip (nothing reaches the radio). */
-void   SbTransportLoopback(Boolean on);
+/*
+ * For the module self-test, with the link open: has the UART raise an
+ * interrupt (TX empty: nothing is sent) and sees whether the handler ran.
+ */
+#define SB_IRQ_OK       0
+#define SB_IRQ_LOST     1   /* the UART has one pending, but the handler never ran */
+#define SB_IRQ_NONE     2   /* the UART never raised it */
+#define SB_IRQ_POLLING  3   /* no handler installed */
+UInt8  SbTransportIrqTest(void);
+/* Takes the handler out, so receiving polls until the link is next opened. */
+void   SbTransportPoll(void);
 
 /*
  * What's in the Springboard slot, without touching the bus. With

@@ -22,6 +22,7 @@
 #include "hs_card.h"
 #include "app.h"
 
+#define SB_IRQ_TICKS  20    /* the self-test's interrupt comes at once or not at all */
 #define SB_SEND_TICKS 200   /* give up if the TX FIFO doesn't drain for 2 s */
 
 static Boolean gOpen = false;
@@ -75,13 +76,6 @@ static void IrqEnable(Boolean on)
 		HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
 }
 
-void SbTransportLoopback(Boolean on)
-{
-	if (!gOpen)
-		return;
-	SbWriteReg(SB_MCR, on ? SB_MCR_INT | SB_MCR_LOOP : SB_MCR_INT);
-}
-
 static Boolean InstallHandler(void)
 {
 	UInt32 param = (UInt32)&gRing;
@@ -118,6 +112,45 @@ static void RemoveHandler(void)
 	HsCardAttrSet(hsCardSlot, hsCardAttrIntHandler, &handler);
 	HsCardAttrSet(hsCardSlot, hsCardAttrPwrHandler, &pwr);
 	gIrq = false;
+}
+
+/*
+ * Goes through the wake path: with r->waiting set, SbIrq puts IER back, which
+ * ends the interrupt. The slot interrupt is masked while setting up, or a
+ * received byte could use up r->waiting first and leave this one asserted
+ * for good.
+ */
+UInt8 SbTransportIrqTest(void)
+{
+	UInt16 before = gRing.wakes;
+	UInt32 start;
+	UInt8 iir;
+
+	if (!gOpen || !gIrq)
+		return SB_IRQ_POLLING;
+	IrqEnable(false);
+	gRing.waiting = true;
+	SbWriteReg(SB_IER, SB_IER_RX | SB_IER_THRE);
+	IrqEnable(true);
+	start = TimGetTicks();
+	while (gRing.wakes == before && TimGetTicks() - start < SB_IRQ_TICKS)
+		;
+	if (gRing.wakes != before)
+		return SB_IRQ_OK;
+	IrqEnable(false);
+	iir = SbReadReg(SB_IIR);
+	SbWriteReg(SB_IER, SB_IER_RX);
+	gRing.waiting = false;
+	IrqEnable(true);
+	return (iir & SB_IIR_NONE) ? SB_IRQ_NONE : SB_IRQ_LOST;
+}
+
+void SbTransportPoll(void)
+{
+	if (!gOpen || !gIrq)
+		return;
+	RemoveHandler();
+	SbWriteReg(SB_IER, 0);
 }
 
 Err SbTransportOpen(void)

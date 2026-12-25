@@ -31,13 +31,12 @@ static void Draw(void) VM_SECT5;
 
 #define TEST_LINES   12
 #define TEST_LINE    SCR_LINE
-#define TEST_BYTES   64   /* four FIFOs, so the interrupt test needs the handler to keep up */
-#define IRQ_WAIT     (SysTicksPerSecond() / 2)
+#define TEST_BYTES   64
 #define RADIO_WAIT   (2 * SysTicksPerSecond())
 
 static Char  gLines[TEST_LINES][TEST_LINE];
 static UInt16 gCount;
-static UInt8 gPattern[TEST_BYTES], gBack[TEST_BYTES];
+static UInt8 gPattern[SB_FIFO_SIZE], gBack[TEST_BYTES];
 static VmFrameDecoder gDecoder;
 
 static void Add(const Char *s)
@@ -177,7 +176,7 @@ static Boolean TestLoopback(void)
 	UInt16 got, wrong = 0, i;
 	Char line[TEST_LINE];
 
-	for (i = 0; i < TEST_BYTES; i++)
+	for (i = 0; i < SB_FIFO_SIZE; i++)
 		gPattern[i] = (UInt8)(i * 37 + 1);
 	got = SbLoopback(gPattern, SB_FIFO_SIZE, gBack);
 	for (i = 0; i < got; i++)
@@ -193,52 +192,39 @@ static Boolean TestLoopback(void)
 }
 
 /*
- * The same loopback through the transport: with the handler installed, the
- * bytes only reach the ring if the slot interrupt fired. The datasheet isn't
- * clear that INT is still driven in loopback, so none here isn't a failure
- * yet: the radio's answer needs the interrupt too, and settles it.
+ * Not in loopback: that also turns off the UART's interrupt output. Without
+ * the interrupt the radio is still tried, by polling, so the two results
+ * don't depend on each other.
  */
 static Boolean TestInterrupt(void)
 {
-	UInt32 until;
-	UInt16 got = 0, n;
-	Err err;
-	Char line[TEST_LINE];
-
 	if (SbTransportOpen() != errNone) {
 		Add("Interrupt: the link wouldn't open.");
 		return false;
 	}
-	SbTransportLoopback(true);
-	SysTaskDelay(2);
-	while (SbTransportRecv(gBack, TEST_BYTES, 0, &err))
-		;   /* whatever the radio sent before loopback was on */
-	if (SbTransportSend(gPattern, TEST_BYTES) != errNone) {
-		SbTransportLoopback(false);
-		Add("Interrupt: sending stuck (TX FIFO).");
-		return false;
+	switch (SbTransportIrqTest()) {
+	case SB_IRQ_OK:
+		Add("Interrupt: ok");
+		return true;
+	case SB_IRQ_LOST:
+		Add("Interrupt: raised, but didn't arrive. U4?");
+		break;
+	case SB_IRQ_NONE:
+		Add("Interrupt: the UART didn't raise it.");
+		break;
+	default:
+		Add("Interrupt: the handler didn't install.");
+		break;
 	}
-	until = TimGetTicks() + IRQ_WAIT;
-	while (got < TEST_BYTES && (Int32)(until - TimGetTicks()) > 0) {
-		n = SbTransportRecv(gBack + got, TEST_BYTES - got, until - TimGetTicks(), &err);
-		got += n;
-	}
-	SbTransportLoopback(false);
-	if (!SbTransportIrq())
-		StrPrintF(line, "Polled (no interrupt handler): %u of 64", got);
-	else if (got == 0)
-		StrCopy(line, "Interrupt: none in loopback.");
-	else
-		StrPrintF(line, "Interrupt: works, %u of 64 bytes", got);
-	Add(line);
-	return got == TEST_BYTES || got == 0 || !SbTransportIrq();
+	SbTransportPoll();
+	return true;
 }
 
 /* DEVICE_QUERY over the real UART: the radio's answer, nothing on the air. */
 static void TestRadio(void)
 {
 	UInt8 frame[VM_HEADER_LEN + 2];
-	UInt16 len = VmBuildDeviceQuery(frame, sizeof(frame)), n, i;
+	UInt16 len = VmBuildDeviceQuery(frame, sizeof(frame)), n, i, total = 0;
 	UInt32 until;
 	VmDeviceInfo info;
 	Err err;
@@ -254,6 +240,7 @@ static void TestRadio(void)
 	until = TimGetTicks() + RADIO_WAIT;
 	while ((Int32)(until - TimGetTicks()) > 0) {
 		n = SbTransportRecv(gBack, TEST_BYTES, until - TimGetTicks(), &err);
+		total += n;
 		for (i = 0; i < n; i++) {
 			if (!VmDecoderFeed(&gDecoder, gBack[i]) || gDecoder.len == 0 ||
 			    gDecoder.payload[0] != VM_RESP_DEVICE_INFO)
@@ -267,7 +254,12 @@ static void TestRadio(void)
 			return;
 		}
 	}
-	Add("Radio: no answer. Powered? Firmware? IRQ*?");
+	if (total == 0) {
+		Add("Radio: nothing received. Powered? D6, D7?");
+		return;
+	}
+	StrPrintF(line, "Radio: %u bytes, but no answer in them", total);
+	Add(line);
 }
 
 static void Run(void)
