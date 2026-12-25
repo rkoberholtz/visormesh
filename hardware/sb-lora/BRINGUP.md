@@ -2,6 +2,8 @@
 
 A step-by-step plan for the first assembled board. Each step only needs the steps before it to have passed, so stop at the first failure and use the table under it. The README has the design; this is the order to prove it in.
 
+Use VisorMesh v0.2 with this board: later versions drive rev 2's UART and don't find rev 1.
+
 What you need: a multimeter, a current-limited bench supply (3.3 V, limit about 20 mA), a scope or frequency counter if you have one, the Visor Neo with VisorMesh installed, and the XIAO + Wio stack from the bench.
 
 ## 1. Bare board, before soldering anything

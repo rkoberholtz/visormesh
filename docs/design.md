@@ -29,6 +29,8 @@ The Visor is a dumb terminal for a MeshCore companion radio. Running Ed25519/X25
 
 ## SB-LoRa module (hardware/sb-lora)
 
+This describes rev 1. Rev 2 replaces the SPI bridge with a UART on the bus, which the app now drives instead: see `hardware/sb-lora/REV2.md`.
+
 - XIAO nRF52840 + Wio-SX1262 stack on 1x7 pin headers, running MeshCore companion firmware with the UART on D6 (TX) / D7 (RX). See `firmware/`.
 - The Visor reaches it through bus-SPI (springSD-style CS0/CS1 latch trick) into an **SC16IS740** SPI-UART bridge. A 14.7456 MHz crystal gives 115200 baud (DLL=8).
 - Power is isolated: only the SN74LVC1T45s span the Visor and XIAO supplies. The LiPo is soldered to the XIAO BAT pads and charged by the XIAO over USB-C.

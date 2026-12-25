@@ -1,23 +1,24 @@
 /*
- * Transport over the SB-LoRa Springboard module (sb_spi.c).
+ * Transport over the SB-LoRa Springboard module, rev 2 (sb_uart.c).
  *
- * Receiving is interrupt-driven: the SC16IS740 raises the slot IRQ* when its
- * RX FIFO reaches 8 bytes or goes quiet, and SbIntHandler drains it into
- * gRing. Without the handler the 64-byte FIFO lasts about 5.5 ms at 115200,
- * so anything that arrived while the app was busy elsewhere was lost. If the
- * handler can't be installed, it falls back to polling the FIFO.
+ * Receiving is interrupt-driven: the UART raises the slot IRQ* when its RX
+ * FIFO reaches 4 bytes or goes quiet, and SbIrq drains it into gRing. Without
+ * the handler the 16-byte FIFO lasts about 1.4 ms at 115200, so anything that
+ * arrived while the app was busy elsewhere would be lost. If the handler
+ * can't be installed, it falls back to polling the FIFO.
  *
- * The handler and the app share the bus, so the app masks the slot interrupt
- * around its own SPI transactions (sends, close).
+ * Only the handler reads received bytes while it's installed, and only the
+ * app writes. Each register access is one bus cycle, so sends don't mask the
+ * interrupt.
  *
- * The handler is SbIrq (sb_spi.c), which also wakes the Visor when the radio
+ * The handler is SbIrq (sb_uart.c), which also wakes the Visor when the radio
  * says a message is waiting. SbWakeArm leaves a copy of it running after the
  * app closes, in memory of its own, so a message starts the closed-app check
  * at once instead of at the next alarm.
  */
 #include <PalmOS.h>
 #include "transport.h"
-#include "sb_spi.h"
+#include "sb_uart.h"
 #include "hs_card.h"
 #include "app.h"
 
@@ -78,9 +79,7 @@ void SbTransportLoopback(Boolean on)
 {
 	if (!gOpen)
 		return;
-	IrqEnable(false);
-	SbWriteReg(SB_MCR, on ? SB_MCR_LOOPBACK : 0);
-	IrqEnable(true);
+	SbWriteReg(SB_MCR, on ? SB_MCR_INT | SB_MCR_LOOP : SB_MCR_INT);
 }
 
 static Boolean InstallHandler(void)
@@ -92,14 +91,14 @@ static Boolean InstallHandler(void)
 	UInt8 enable = true;
 
 	MemSet(&gRing, sizeof(gRing) - SB_RING_SIZE, 0);
-	gRing.bus = *SbCurrentBus();
-	gRing.ier = SB_IER_RHR;
+	gRing.uart = SbUartBase();
+	gRing.ier = SB_IER_RX;
 	if (HsCardAttrSet(hsCardSlot, hsCardAttrCardParam, &param) != errNone ||
 	    HsCardAttrSet(hsCardSlot, hsCardAttrIntHandler, &handler) != errNone)
 		return false;
 	HsCardAttrSet(hsCardSlot, hsCardAttrEvtHandler, &evt);
 	HsCardAttrSet(hsCardSlot, hsCardAttrPwrHandler, &pwr);
-	SbWriteReg(SB_IER, SB_IER_RHR);
+	SbWriteReg(SB_IER, SB_IER_RX);
 	/* interrupts start disabled; the guide says to enable them after installing */
 	if (HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable) != errNone) {
 		SbWriteReg(SB_IER, 0);
@@ -123,10 +122,12 @@ static void RemoveHandler(void)
 
 Err SbTransportOpen(void)
 {
+	UInt8 got[2];
+
 	if (gOpen)
 		return errNone;
 	SbWakeArm(false);   /* the app's own handler takes over */
-	if (!ModulePresent() || !SbProbe())
+	if (!ModulePresent() || !SbProbe(got))
 		return vmErrNoModule;
 	SbUartInit();
 	gIrq = InstallHandler();
@@ -141,7 +142,7 @@ void SbTransportClose(void)
 	if (gIrq)
 		RemoveHandler();
 	if (ModuleInstalled())     /* pulled out: the bus is gone */
-		SbSleep(true);
+		SbUartQuiet();
 	gOpen = false;
 }
 
@@ -155,14 +156,7 @@ Err SbTransportSend(const UInt8 *buf, UInt16 len)
 	if (!ModuleInstalled())
 		return vmErrNoModule;
 	while (len) {
-		/* one FIFO's worth per masked stretch, so the handler gets in between */
-		IrqEnable(false);
-		n = SbReadReg(SB_TXLVL);
-		if (n > len)
-			n = len;
-		if (n)
-			SbWriteFifo(buf, n);
-		IrqEnable(true);
+		n = SbWriteSome(buf, len);
 		if (n == 0) {
 			if (TimGetTicks() >= deadline)
 				return len < total ? vmErrPartSent : serErrTimeOut;
@@ -191,13 +185,12 @@ static UInt16 RingRead(UInt8 *buf, UInt16 max)
 
 /*
  * With the handler, waits on the ring (a tick at a time: it fills on its own).
- * Without it, busy-polls RXLVL, since a one-tick sleep is longer than the FIFO
- * lasts, then keeps reading while the FIFO has more, up to max.
+ * Without it, busy-polls the UART, since a one-tick sleep is longer than the
+ * FIFO lasts.
  */
 UInt16 SbTransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP)
 {
 	UInt32 deadline = TimGetTicks() + (timeoutTicks > 0 ? timeoutTicks : 0);
-	UInt16 got = 0;
 	UInt16 n;
 
 	*errP = errNone;
@@ -213,27 +206,15 @@ UInt16 SbTransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP)
 		}
 		return RingRead(buf, max);
 	}
-	for (;;) {
-		n = SbReadReg(SB_RXLVL);
-		if (n)
-			break;
-		if (TimGetTicks() >= deadline)
-			return 0;
-	}
-	while (n && got < max) {
-		if (n > max - got)
-			n = max - got;
-		SbReadFifo(buf + got, n);
-		got += n;
-		n = SbReadReg(SB_RXLVL);
-	}
-	return got;
+	while ((n = SbReadSome(buf, max)) == 0 && TimGetTicks() < deadline)
+		;
+	return n;
 }
 
 #define VM_FTR_WAKE 3   /* feature: the SbWakeArm block's address while it's in */
 
 /*
- * The block is an SbRing (resident) followed by a copy of sb_spi.c's core,
+ * The block is an SbRing (resident) followed by a copy of sb_uart.c's core,
  * in a dynamic-heap chunk owned by the system so it stays when the app
  * quits. The handlers point into the copy, not the app's code: a HotSync
  * can replace the app while the block runs.
@@ -253,6 +234,7 @@ void SbWakeArm(Boolean on)
 	HsCardEvtHandlerPtr evt = NULL;
 	LocalID self;
 	UInt16 card;
+	UInt8 got[2];
 
 	if (FtrGet(VM_CREATOR, VM_FTR_WAKE, &addr) == errNone) {
 		HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
@@ -262,9 +244,9 @@ void SbWakeArm(Boolean on)
 		MemPtrFree((MemPtr)addr);
 		FtrUnregister(VM_CREATOR, VM_FTR_WAKE);
 		if (!on && ModuleInstalled())
-			SbSleep(true);
+			SbUartQuiet();
 	}
-	if (!on || gOpen || !ModulePresent() || !SbProbe())
+	if (!on || gOpen || !ModulePresent() || !SbProbe(got))
 		return;
 	coreLen = (UInt32)end - (UInt32)start;
 	r = (SbRing *)MemPtrNew(sizeof(SbRing) + coreLen);
@@ -272,8 +254,8 @@ void SbWakeArm(Boolean on)
 		return;
 	MemPtrSetOwner(r, 0);
 	MemSet(r, sizeof(SbRing) - SB_RING_SIZE, 0);
-	r->bus = *SbCurrentBus();
-	r->ier = SB_IER_RHR | SB_IER_SLEEP;
+	r->uart = SbUartBase();
+	r->ier = SB_IER_RX;
 	r->resident = true;
 	SysCurAppDatabase(&card, &self);
 	r->appCard = card;
@@ -283,7 +265,6 @@ void SbWakeArm(Boolean on)
 	FtrSet(VM_CREATOR, VM_FTR_WAKE, (UInt32)r);
 
 	SbUartInit();
-	SbSleep(false);     /* sets EFR bit 4, so IER can take the sleep bit */
 	SbWriteReg(SB_IER, r->ier);
 	param = (UInt32)r;
 	handler = (HsCardIntHandlerPtr)(code + ((UInt32)irq - (UInt32)start));

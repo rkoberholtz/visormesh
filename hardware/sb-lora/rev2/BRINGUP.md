@@ -157,9 +157,9 @@ Optional: average current with a meter in series with the cell's + lead, USB unp
 Two things have to exist first:
 
 - **The case.** The shape that stops a module going in upside down or off to one side is in the case, not on J1. A bare board can put the slot's supply on the wrong pins, so don't plug one into a Visor.
-- **The rev 2 software.** The app's Slot link and Options > SB-LoRa Test are written for rev 1's SC16IS740. On a rev 2 board their results mean nothing, so don't run them.
+- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and have only run against a simulated one. Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing. The flash tests aren't written.
 
-The rev 2 test is planned to check these in order. None of it is written, and the details may change:
+The rev 2 test is meant to check these in order. All but the two flash rows are written:
 
 | Test | Good | What a failure would point to |
 |---|---|---|
@@ -168,8 +168,10 @@ The rev 2 test is planned to check these in order. None of it is written, and th
 | Flash data and address lines | A test pattern written to a spare sector reads back | The bit that's wrong names the line |
 | UART scratch register | 55h and AAh read back | CS1\*, U3, U2's joints, A1-A3 or D0-D7 |
 | UART loopback at 115200 | Every byte back | No clock: Y1, C6, C7 |
-| Interrupt | IRQ\* reaches the Visor | U4, J1 pin 16 |
+| Interrupt | IRQ\* reaches the Visor. "None in loopback" isn't a failure yet: the chip may not drive INT in loopback, and the Radio line settles it | U4, J1 pin 16, if Radio fails too |
 | Radio | DEVICE_INFO from the XIAO | U5, U6, or the XIAO's D6 and D7 joints |
+
+Two things only a real board can show: that a message wakes a sleeping Visor (the driver holds IRQ\* with the UART's THR empty interrupt), and what the module draws while the Visor sleeps. The UART has no sleep mode, so expect a few mA against the slot's 100 µA limit, and take the module out when it isn't in use.
 
 A blank flash is expected at first: with no valid header on it, the Visor shouldn't find an app on the module (untested).
 

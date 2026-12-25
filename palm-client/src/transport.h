@@ -2,7 +2,7 @@
  * Byte-stream link to the companion radio. One implementation per transport:
  *   transport_srm.c  Serial Manager: the cradle serial port, or the Visor's
  *                    USB data port bridged to a radio by tools/visor_bridge.py
- *   transport_sb.c   SB-LoRa Springboard module via the SC16IS740; picked
+ *   transport_sb.c   SB-LoRa Springboard module (rev 2) via its UART; picked
  *                    with VM_PORT_SBLORA, which transport_srm.c hands over
  */
 #ifndef VM_TRANSPORT_H
@@ -48,12 +48,12 @@ void   SbTransportLoopback(Boolean on);
 
 /*
  * What's in the Springboard slot, without touching the bus. With
- * SB_SLOT_READY, base and size are the module's chip selects, and the SPI
+ * SB_SLOT_READY, base and size are the module's chip selects, and the UART
  * driver uses them.
  */
 /*
  * Waking for messages while the app is closed: on, leaves the slot interrupt
- * handler running on its own (with the module asleep between frames) so a
+ * handler running on its own so a
  * waiting message sets the app's alarm at once; off removes it. The app
  * calls it as it closes, and the closed-app check as it ends. Opening the
  * link removes it.

@@ -50,7 +50,7 @@ def symbols_by_section(objs):
 
 # Objects whose first-segment code is copied as one block (SbWakeArm): every
 # .text symbol must lie between the markers, and nothing may be relocated.
-BLOCKS = {'sb_spi.o': ('SbCoreStart', 'SbCoreEnd')}
+BLOCKS = {'sb_uart.o': ('SbCoreStart', 'SbCoreEnd')}
 
 
 def check_block(obj, first, last):
@@ -101,7 +101,7 @@ def main():
                 if sect != section:
                     bad.append(f'{obj}: {section}: PC-relative {parts[1]} at {parts[0]} to {parts[2]} (in {sect})')
     if bad:
-        print('Code segment rules broken (see src/sections.h and src/sb_spi.h):')
+        print('Code segment rules broken (see src/sections.h and src/sb_uart.h):')
         print('\n'.join('  ' + b for b in bad))
         sys.exit(1)
     print(f'sections OK: {len(objs)} objects checked')

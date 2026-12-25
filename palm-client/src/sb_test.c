@@ -8,7 +8,7 @@
 #include "resources.h"
 #include "session.h"
 #include "transport.h"
-#include "sb_spi.h"
+#include "sb_uart.h"
 #include "protocol.h"
 #include "ui/draw.h"
 #include "ui/text.h"
@@ -17,7 +17,7 @@
 static void Add(const Char *s) VM_SECT5;
 static void Hex32(Char *out, UInt32 v) VM_SECT5;
 static Boolean TestSlot(void) VM_SECT5;
-static Boolean TestMapping(void) VM_SECT5;
+static Boolean TestScratch(void) VM_SECT5;
 static Boolean TestUart(void) VM_SECT5;
 static Boolean TestLoopback(void) VM_SECT5;
 static Boolean TestInterrupt(void) VM_SECT5;
@@ -27,7 +27,7 @@ static void Draw(void) VM_SECT5;
 
 #define TEST_LINES   10
 #define TEST_LINE    48
-#define TEST_BYTES   SB_FIFO_SIZE
+#define TEST_BYTES   64   /* four FIFOs, so the interrupt test needs the handler to keep up */
 #define IRQ_WAIT     (SysTicksPerSecond() / 2)
 #define RADIO_WAIT   (2 * SysTicksPerSecond())
 
@@ -80,30 +80,21 @@ static Boolean TestSlot(void)
 	return true;
 }
 
-/* Both mappings, so a wrong one shows what it read; the one that works is kept. */
-static Boolean TestMapping(void)
+static Boolean TestScratch(void)
 {
 	UInt8 got[2];
 	Char line[TEST_LINE], hex[6];
-	Boolean ok[2];
-	Int16 shift;
+	Boolean ok = SbProbe(got);
 
-	for (shift = 1; shift >= 0; shift--) {
-		ok[shift] = SbTryMapping((UInt8)shift, got);
-		TxtHex(got, 2, hex);
-		StrPrintF(line, "A0 = CPU A%d: 55AA read %s%s", shift, hex, ok[shift] ? ", ok" : "");
-		Add(line);
-	}
-	if (!ok[0] && !ok[1]) {
-		Add("No answer from the SC16IS740.");
-		return false;
-	}
-	if (!ok[1])
-		SbTryMapping(0, got);
-	return true;
+	TxtHex(got, 2, hex);
+	StrPrintF(line, "UART scratch: 55AA read %s%s", hex, ok ? ", ok" : "");
+	Add(line);
+	if (!ok)
+		Add("No answer from the UART (rev 2 board?).");
+	return ok;
 }
 
-/* After a reset: 8N1, both FIFOs empty, the transmitter idle. */
+/* Once set up: 8N1, interrupt output on, nothing received, the transmitter idle. */
 static Boolean TestUart(void)
 {
 	UInt8 r[3];
@@ -113,13 +104,14 @@ static Boolean TestUart(void)
 	SbUartInit();
 	r[0] = SbReadReg(SB_LCR);
 	r[1] = SbReadReg(SB_LSR);
-	r[2] = SbReadReg(SB_TXLVL);
-	ok = r[0] == 0x03 && (r[1] & 0x60) == 0x60 && r[2] == SB_FIFO_SIZE;
-	TxtHex(r, 2, hex);
-	StrPrintF(line, "UART: LCR LSR %s, TX room %u%s", hex, r[2], ok ? ", ok" : "");
+	r[2] = SbReadReg(SB_MCR);
+	ok = r[0] == SB_LCR_8N1 && (r[1] & (SB_LSR_THRE | SB_LSR_TEMT)) == (SB_LSR_THRE | SB_LSR_TEMT) &&
+	     r[1] != SB_LSR_NONE && r[2] == SB_MCR_INT;
+	TxtHex(r, 3, hex);
+	StrPrintF(line, "UART: LCR LSR MCR %s%s", hex, ok ? ", ok" : "");
 	Add(line);
 	if (!ok)
-		Add("Expected 0360 and 64.");
+		Add("Expected 036008.");
 	return ok;
 }
 
@@ -130,22 +122,24 @@ static Boolean TestLoopback(void)
 
 	for (i = 0; i < TEST_BYTES; i++)
 		gPattern[i] = (UInt8)(i * 37 + 1);
-	got = SbLoopback(gPattern, TEST_BYTES, gBack);
+	got = SbLoopback(gPattern, SB_FIFO_SIZE, gBack);
 	for (i = 0; i < got; i++)
 		if (gBack[i] != gPattern[i])
 			wrong++;
-	if (got == TEST_BYTES && wrong == 0) {
-		Add("Loopback: 64 bytes back, ok");
+	if (got == SB_FIFO_SIZE && wrong == 0) {
+		Add("Loopback: 16 bytes back, ok");
 		return true;
 	}
-	StrPrintF(line, "Loopback: %u of 64 back, %u wrong", got, wrong);
+	StrPrintF(line, "Loopback: %u of 16 back, %u wrong", got, wrong);
 	Add(line);
 	return false;
 }
 
 /*
  * The same loopback through the transport: with the handler installed, the
- * bytes only reach the ring if the slot interrupt fired.
+ * bytes only reach the ring if the slot interrupt fired. The datasheet isn't
+ * clear that INT is still driven in loopback, so none here isn't a failure
+ * yet: the radio's answer needs the interrupt too, and settles it.
  */
 static Boolean TestInterrupt(void)
 {
@@ -176,11 +170,11 @@ static Boolean TestInterrupt(void)
 	if (!SbTransportIrq())
 		StrPrintF(line, "Polled (no interrupt handler): %u of 64", got);
 	else if (got == 0)
-		StrCopy(line, "Interrupt: none came. Check IRQ*.");
+		StrCopy(line, "Interrupt: none in loopback.");
 	else
 		StrPrintF(line, "Interrupt: works, %u of 64 bytes", got);
 	Add(line);
-	return got == TEST_BYTES || !SbTransportIrq();
+	return got == TEST_BYTES || got == 0 || !SbTransportIrq();
 }
 
 /* DEVICE_QUERY over the real UART: the radio's answer, nothing on the air. */
@@ -216,7 +210,7 @@ static void TestRadio(void)
 			return;
 		}
 	}
-	Add("Radio: no answer. Powered? Firmware?");
+	Add("Radio: no answer. Powered? Firmware? IRQ*?");
 }
 
 static void Run(void)
@@ -227,7 +221,7 @@ static void Run(void)
 		Add("The Slot link is in use: Disconnect first.");
 		return;
 	}
-	if (!TestSlot() || !TestMapping() || !TestUart() || !TestLoopback())
+	if (!TestSlot() || !TestScratch() || !TestUart() || !TestLoopback())
 		return;
 	if (TestInterrupt())
 		TestRadio();

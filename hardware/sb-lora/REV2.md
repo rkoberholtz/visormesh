@@ -54,7 +54,7 @@ This takes CS0*, so the radio link moves to csSlot1 (CS1*). The flash needs abou
 
 A 16550-style UART on csSlot1 replaces rev 1's SC16IS740 SPI bridge and its latch logic (U1-U3). The flash already needs the full address and data bus, so the UART costs little routing, and each register access is one bus cycle instead of several per SPI bit.
 
-- Part: TI TL16C2550RHBR (dual UART, channel A used, 16-byte FIFOs, VQFN-32 RHB, LCSC C2653222; TI lists it as last-time-buy). It replaced the NXP SC16C650BIBS (32-byte FIFOs) on 2026-11-26, when that and the pin-compatible SC16C750B were out of stock at JLC; the TI part has a different pinout, so the board was rerouted. Channel B is idle: CSB tied inactive, RXB idle-high, CTSA/CTSB asserted. INTA is high-impedance until MCR bit 3 is set, so R5 pulls UART_INT low. At 115200 baud a 16-byte FIFO fills in 1.4 ms, half the SC16C650B's margin: the rev 2 driver should set a low RX trigger level. Like the 16C650 it has an EFR (auto RTS/CTS).
+- Part: TI TL16C2550RHBR (dual UART, channel A used, 16-byte FIFOs, VQFN-32 RHB, LCSC C2653222; TI lists it as last-time-buy). It replaced the NXP SC16C650BIBS (32-byte FIFOs) on 2026-11-26, when that and the pin-compatible SC16C750B were out of stock at JLC; the TI part has a different pinout, so the board was rerouted. Channel B is idle: CSB tied inactive, RXB idle-high, CTSA/CTSB asserted. INTA is high-impedance until MCR bit 3 is set, so R5 pulls UART_INT low. At 115200 baud a 16-byte FIFO fills in 1.4 ms, half the SC16C650B's margin: the rev 2 driver should set a low RX trigger level. Unlike the 16C650 it has no EFR and **no sleep mode** (IER bits 4-7 are always 0), and TI lists its supply current as up to 4 mA (at 3.6 V and 20 MHz). The slot allows 100 µA while the Visor sleeps (Dev Guide, Is1), so rev 2 is over that limit whenever it's in the slot, and software can't fix it. Measure it at bring-up; a later revision needs a UART that sleeps, or a switch on its supply.
 - Wiring:
   - Strobes: the slot may assert OE*/WE* at the same moment as CS1* (Dev Guide table 6-2), but the UART wants IOR/IOW 10 ns after its CS. So the UART's CS is tied active and a SN74LVC2G32 makes IOR = OE* OR CS1* and IOW = WE* OR CS1*. Nothing else on the bus is affected: the UART only drives the data bus while IOR is low.
   - Register select A0-A2 of the UART from A1-A3 of the slot, so the registers sit at word addresses.
@@ -63,7 +63,7 @@ A 16550-style UART on csSlot1 replaces rev 1's SC16IS740 SPI bridge and its latc
 - Clock: keep rev 1's 14.7456 MHz crystal (divisor 8 for 115200).
 - Wait states: csSlot0 and csSlot1 share one setting, so it's set for the slower of the flash and the UART.
 - Powered from the slot (VSB), with the level translators to the XIAO's always-on side as on rev 1.
-- Software: `transport_sb.c` is rewritten for the UART, and its simulation test with it. The interrupt handler keeps the rules in AGENTS.md (segment 1, no globals).
+- Software: `sb_uart.c` drives the UART and replaces rev 1's `sb_spi.c`, with `transport_sb.c` and the simulation test changed to match (written 2026-12-25, not run on a board). The app no longer supports rev 1: its last version that does is v0.2. The RX trigger is 4 bytes, which leaves about 1 ms for the handler to run. The interrupt handler keeps the rules in AGENTS.md (segment 1, no globals).
 
 
 ## Open

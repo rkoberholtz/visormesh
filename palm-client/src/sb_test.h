@@ -1,8 +1,7 @@
 /*
  * SB-LoRa Test (Options > SB-LoRa Test): checks a module in the Springboard
- * slot step by step for board bring-up: the slot's chip selects, which
- * address mapping reaches the SC16IS740, its registers, an internal UART
- * loopback, the slot interrupt and a DEVICE_QUERY to the radio. Nothing is
+ * slot step by step for board bring-up (rev 2): the slot's chip selects, the
+ * UART's scratch register, its other registers, an internal UART loopback, the slot interrupt and a DEVICE_QUERY to the radio. Nothing is
  * transmitted over the air.
  */
 #ifndef VM_SB_TEST_H

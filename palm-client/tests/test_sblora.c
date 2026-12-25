@@ -1,13 +1,15 @@
 /*
- * Host-side tests for the SB-LoRa bus SPI (src/sb_spi.c). Run with `make test`.
- * SimBusRead() models the carrier board: two 74LVC1G80 latches (Q-bar) on
- * CS0*, the inverter making SCLK from CS1*, and an SC16IS740 in SPI mode 0.
+ * Host-side tests for the SB-LoRa rev 2 UART driver (src/sb_uart.c). Run with
+ * `make test`. SimBusRead() and SimBusWrite() model a TL16C2550 channel on
+ * csSlot1, following its datasheet (TI SLWS161E): 16-byte FIFOs, the interrupt
+ * sources and what clears each, INT floating until MCR bit 3, no sleep bit
+ * and no EFR.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include "../src/sb_spi.h"
+#include "../src/sb_uart.h"
 
 static int failures;
 
@@ -15,269 +17,383 @@ static int failures;
 	if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } \
 } while (0)
 
-/* The board */
-static int present;        /* module in the slot */
-static int shift;          /* connector A0 = CPU A(shift) */
-static int ncs = 1, mosi;  /* latch outputs */
+/* The slot */
+enum { ABSENT_HIGH, ABSENT_HOLDS, PRESENT };
+static int module;         /* nothing driving the bus (pulled high, or holding the last value), or the UART */
+static UInt32 csSize = SB_CS_SIZE;
+static UInt16 busLast;
+static long reads;
 
-/* The SC16IS740 */
-static UInt8 regs[16], dll, dlh, efr, lcr;
-static UInt8 rxq[SB_FIFO_SIZE], rxn;
+/* The UART */
+static UInt8 ier, lcr, mcr, scr, dll, dlm, oe, fcr;
+static UInt8 rxq[SB_FIFO_SIZE];
+static int rxn;
+static int rxTimeout;      /* the RX pause interrupt is pending */
+static int threPending;    /* the THR empty interrupt is pending */
 static UInt8 txlog[256];
-static int txn, txFree = SB_FIFO_SIZE;
-static int bit, byteIndex, transactions;
-static UInt8 cmd, in, out;
-static int loopBroken;     /* bit 0 of every looped byte flips (a bad baud clock, say) */
+static int txn;
+static int txq;            /* bytes in the TX FIFO */
+static int txStuck;        /* it never empties (no clock) */
+static int loopBroken;     /* bit 0 of every looped byte flips */
+static int flood;          /* a new byte arrives after every read */
 
-static void SimReset(void)
+static void Rx(UInt8 c)
 {
-	memset(regs, 0, sizeof(regs));
-	lcr = 0x1D;
-	regs[SB_SPR] = 0xFF;
-	dll = dlh = efr = 0;
+	if (rxn == SB_FIFO_SIZE)
+		oe = 1;
+	else
+		rxq[rxn++] = c;
 }
 
-static UInt8 RegRead(UInt8 reg)
+/* The line going quiet for four characters. */
+static void Quiet(void)
 {
-	if (lcr == 0x80 && reg == SB_DLL) return dll;
-	if (lcr == 0x80 && reg == SB_DLH) return dlh;
-	if (lcr == 0xBF && reg == SB_EFR) return efr;
+	rxTimeout = rxn > 0;
+}
+
+static int Trigger(void)
+{
+	static const int level[] = { 1, 4, 8, 14 };
+
+	return level[fcr >> 6];
+}
+
+/* IRQ* asserted? INT floats low (R5) without MCR bit 3. */
+static int Irq(void)
+{
+	if (!(mcr & SB_MCR_INT))
+		return 0;
+	return ((ier & SB_IER_RX) && (rxn >= Trigger() || rxTimeout)) || ((ier & SB_IER_THRE) && threPending);
+}
+
+static UInt8 RegRead(int reg)
+{
+	UInt8 v;
+
+	if ((lcr & SB_LCR_DLAB) && reg <= 1)
+		return reg ? dlm : dll;
 	switch (reg) {
-	case SB_RHR: {
-		UInt8 c = rxn ? rxq[0] : 0;
+	case SB_RBR:
+		v = rxn ? rxq[0] : 0;
 		if (rxn)
-			memmove(rxq, rxq + 1, --rxn);
-		return c;
-	}
-	case SB_LCR:   return lcr;
-	case SB_TXLVL: return (UInt8)txFree;
-	case SB_RXLVL: return rxn;
-	default:       return regs[reg];
+			memmove(rxq, rxq + 1, (size_t)--rxn);
+		rxTimeout = 0;
+		if (flood)
+			Rx(0x55);
+		return v;
+	case SB_IER: return ier;
+	case SB_FCR:                 /* IIR */
+		threPending = 0;
+		return 0xC1;
+	case SB_LCR: return lcr;
+	case SB_MCR: return mcr;
+	case SB_LSR:
+		v = (UInt8)((rxn ? SB_LSR_DR : 0) | (oe ? SB_LSR_OE : 0));
+		if (!txStuck) {
+			v |= SB_LSR_THRE | SB_LSR_TEMT;
+			txq = 0;
+		} else if (!txq) {
+			v |= SB_LSR_THRE;
+		}
+		oe = 0;
+		return v;
+	case SB_SCR: return scr;
+	default:     return 0;       /* MSR */
 	}
 }
 
-static void RegWrite(UInt8 reg, UInt8 val)
+static void RegWrite(int reg, UInt8 val)
 {
-	if (lcr == 0x80 && reg == SB_DLL) { dll = val; return; }
-	if (lcr == 0x80 && reg == SB_DLH) { dlh = val; return; }
-	if (lcr == 0xBF && reg == SB_EFR) { efr = val; return; }
+	if ((lcr & SB_LCR_DLAB) && reg <= 1) {
+		*(reg ? &dlm : &dll) = val;
+		return;
+	}
 	switch (reg) {
 	case SB_THR:
-		if (regs[SB_MCR] & SB_MCR_LOOPBACK) {
-			if (loopBroken)
-				val ^= 0x01;
-			if (rxn < SB_FIFO_SIZE)
-				rxq[rxn++] = val;
+		if (txq == SB_FIFO_SIZE) {
+			printf("FAIL: the TX FIFO was overfilled\n");
+			failures++;
 			return;
 		}
-		if (txn < (int)sizeof(txlog))
+		txq++;
+		threPending = 0;
+		if (mcr & SB_MCR_LOOP) {
+			if (!txStuck)
+				Rx(loopBroken ? val ^ 1 : val);
+		} else if (txn < (int)sizeof(txlog)) {
 			txlog[txn++] = val;
-		return;
-	case SB_FCR:
-		regs[SB_FCR] = val;
-		if (val & 0x02)
-			rxn = 0;
-		return;
-	case SB_LCR:
-		lcr = val;
+		}
 		return;
 	case SB_IER:
-		regs[SB_IER] = (efr & 0x10) ? val : (UInt8)(val & 0x0F);
+		if ((val & SB_IER_THRE) && !(ier & SB_IER_THRE) && !txq)
+			threPending = 1;
+		ier = val & 0x0F;        /* bits 4-7 are always 0 */
 		return;
-	case SB_IOCONTROL:
-		if (val & 0x08)
-			SimReset();
+	case SB_FCR:
+		if (!(val & 1) || (val & 0x02)) {
+			rxn = 0;
+			rxTimeout = 0;
+		}
+		if (!(val & 1) || (val & 0x04))
+			txq = 0;
+		fcr = val;
 		return;
+	case SB_LCR:
+		CHECK(!(val & 0x40));    /* a break on TX: 0xBF is not an EFR access here */
+		lcr = val;
+		return;
+	case SB_MCR: mcr = val & 0x3F; return;
+	case SB_SCR: scr = val; return;
 	default:
-		regs[reg] = val;
+		printf("FAIL: write to read-only register %d\n", reg);
+		failures++;
 	}
+}
+
+static int Decode(UInt32 addr)
+{
+	UInt32 off = addr - (SB_CS0_BASE + csSize);
+
+	/* the driver has no business outside csSlot1's first eight words: csSlot0 is the flash */
+	if (addr < SB_CS0_BASE + csSize || off >= 16 || (off & 1)) {
+		printf("FAIL: bus access at 0x%08lx\n", (unsigned long)addr);
+		failures++;
+		return -1;
+	}
+	return (int)(off >> 1);
 }
 
 UInt16 SimBusRead(UInt32 addr)
 {
-	if (addr >= SB_CS0_BASE && addr < SB_CS0_BASE + SB_CS_SIZE) {
-		UInt32 off = addr - SB_CS0_BASE;
-		int newNcs = !((off >> (17 + shift)) & 1);
+	int reg = Decode(addr);
 
-		mosi = !((off >> (8 + shift)) & 1);
-		if (ncs && !newNcs) {
-			bit = byteIndex = 0;
-			out = 0;
-			transactions++;
-		}
-		ncs = newNcs;
+	if (++reads > 1000000) {
+		printf("FAIL: endless bus reads\n");
+		exit(1);
+	}
+	if (reg < 0 || module == ABSENT_HIGH)
 		return 0xFFFF;
-	}
-	if (addr >= SB_CS0_BASE + SB_CS_SIZE && addr < SB_CS0_BASE + 2 * SB_CS_SIZE) {
-		int miso;
-
-		if (!present || ncs)
-			return (UInt16)rand();   /* MISO tri-stated: D0 floats */
-		/* A read's data bytes are loaded as their first bit goes out (burst reads repeat). */
-		if (bit == 0 && byteIndex > 0 && (cmd & 0x80))
-			out = RegRead((cmd >> 3) & 0x0F);
-		miso = (out >> 7) & 1;
-		in = (UInt8)((in << 1) | mosi);   /* SCLK rising edge */
-		out <<= 1;                        /* falling edge: next bit */
-		if (++bit == 8) {
-			bit = 0;
-			if (byteIndex == 0)
-				cmd = in;
-			else if (!(cmd & 0x80))
-				RegWrite((cmd >> 3) & 0x0F, in);
-			byteIndex++;
-		}
-		return (UInt16)(0xFFFE | miso);
-	}
-	printf("FAIL: bus access outside the slot at 0x%08lx\n", (unsigned long)addr);
-	failures++;
-	return 0;
+	if (module == ABSENT_HOLDS)
+		return busLast;
+	busLast = (UInt16)(0xA500 | RegRead(reg));   /* D8-D15 aren't the UART's */
+	return busLast;
 }
 
-static void SimInsert(int mapping)
+void SimBusWrite(UInt32 addr, UInt16 val)
 {
-	present = 1;
-	shift = mapping;
-	SimReset();
-	rxn = 0;
-	txn = 0;
-	txFree = SB_FIFO_SIZE;
+	int reg = Decode(addr);
+
+	busLast = val;
+	if (reg >= 0 && module == PRESENT)
+		RegWrite(reg, (UInt8)val);
+}
+
+/* Power-up: the reset values, and junk where the datasheet says a reset has no effect. */
+static void SimInsert(void)
+{
+	module = PRESENT;
+	csSize = SB_CS_SIZE;
+	SbSetBase(SB_CS0_BASE, SB_CS_SIZE);
+	ier = lcr = mcr = fcr = oe = 0;
+	scr = 0x12; dll = 0x34; dlm = 0x56;
+	rxn = txn = txq = 0;
+	rxTimeout = threPending = txStuck = loopBroken = flood = 0;
+	reads = 0;
+}
+
+static void RingInit(SbRing *r)
+{
+	memset(r, 0, sizeof(*r));
+	r->uart = SbUartBase();
+	r->ier = SB_IER_RX;
+}
+
+static void Inject(int n, UInt8 first)
+{
+	while (n--)
+		Rx(first++);
+}
+
+static void Push(const UInt8 *p, int n)
+{
+	while (n--)
+		Rx(*p++);
 }
 
 static void test_probe(void)
 {
-	SimInsert(1);
-	CHECK(SbProbe());
-	CHECK(ncs);
-	SimInsert(0);
-	CHECK(SbProbe());
-	present = 0;
-	CHECK(!SbProbe());
+	UInt8 got[2];
+
+	SimInsert();
+	CHECK(SbProbe(got) && got[0] == 0x55 && got[1] == 0xAA);
+
+	/* whatever state the last session left it in */
+	lcr = 0x83;
+	ier = SB_IER_RX;
+	CHECK(SbProbe(got) && ier == 0);
+
+	/* nothing there, including a bus that keeps the value last written */
+	module = ABSENT_HIGH;
+	CHECK(!SbProbe(got) && got[0] == 0xFF);
+	module = ABSENT_HOLDS;
+	CHECK(!SbProbe(got));
+
+	/* smaller chip selects, as a flash with a valid header may set */
+	SimInsert();
+	csSize = 0x00200000UL;
+	SbSetBase(SB_CS0_BASE, csSize);
+	CHECK(SbProbe(got));
 }
 
-static void test_uart_init(void)
+static void test_init(void)
 {
-	SimInsert(1);
-	CHECK(SbProbe());
-	regs[SB_SPR] = 0x12;
+	SimInsert();
+	ier = 0x0F;
+	mcr = SB_MCR_LOOP;
+	Inject(20, 1);             /* old bytes and an overrun */
 	SbUartInit();
-	CHECK(dll == 8 && dlh == 0);
-	CHECK(lcr == 0x03);
-	CHECK(regs[SB_FCR] == 0x07);
-	CHECK(regs[SB_IER] == 0);
-	CHECK(regs[SB_SPR] == 0xFF);   /* the reset happened */
-	CHECK(ncs);
+	CHECK(dll == 8 && dlm == 0);
+	CHECK(lcr == SB_LCR_8N1);
+	CHECK(ier == 0);
+	CHECK(mcr == SB_MCR_INT);
+	CHECK((fcr & 1) && Trigger() == 4);
+	CHECK(rxn == 0 && !oe);
+	CHECK(!Irq());
+
+	SbWriteReg(SB_IER, SB_IER_RX);
+	Inject(4, 1);
+	CHECK(Irq());
+	SbUartQuiet();
+	CHECK(!Irq() && ier == 0);
 }
 
-static void test_registers(void)
+static void test_write(void)
 {
-	SimInsert(1);
-	CHECK(SbProbe());
-	SbWriteReg(SB_SPR, 0x3C);
-	CHECK(regs[SB_SPR] == 0x3C);
-	CHECK(SbReadReg(SB_SPR) == 0x3C);
-	txFree = 17;
-	CHECK(SbReadReg(SB_TXLVL) == 17);
-}
-
-static void test_fifos(void)
-{
-	static const UInt8 frame[] = { '<', 2, 0, 0x16, 0x03 };
-	UInt8 buf[SB_FIFO_SIZE];
-	int before, i;
-
-	SimInsert(1);
-	CHECK(SbProbe());
-	SbUartInit();
-	before = transactions;
-	SbWriteFifo(frame, sizeof(frame));
-	CHECK(transactions == before + 1);
-	CHECK(txn == (int)sizeof(frame) && memcmp(txlog, frame, sizeof(frame)) == 0);
-
-	for (i = 0; i < 40; i++)
-		rxq[i] = (UInt8)(0xA0 + i);
-	rxn = 40;
-	CHECK(SbReadReg(SB_RXLVL) == 40);
-	SbReadFifo(buf, 30);
-	for (i = 0; i < 30; i++)
-		CHECK(buf[i] == (UInt8)(0xA0 + i));
-	CHECK(rxn == 10);              /* exactly 30 popped */
-	SbReadFifo(buf, 10);
-	CHECK(buf[0] == 0xA0 + 30 && buf[9] == 0xA0 + 39);
-	CHECK(SbReadReg(SB_RXLVL) == 0);
-	CHECK(ncs);
-}
-
-static void test_sleep(void)
-{
-	SimInsert(1);
-	CHECK(SbProbe());
-	SbUartInit();
-	SbSleep(true);
-	CHECK(efr & 0x10);
-	CHECK(regs[SB_IER] == 0x10);
-	CHECK(lcr == 0x03);
-	SbSleep(false);
-	CHECK(regs[SB_IER] == 0);
-}
-
-static void inject(int n, UInt8 first)
-{
+	UInt8 frame[40];
 	int i;
 
-	for (i = 0; i < n; i++)
-		rxq[rxn + i] = (UInt8)(first + i);
-	rxn = (UInt8)(rxn + n);
+	for (i = 0; i < 40; i++)
+		frame[i] = (UInt8)(i + 1);
+	SimInsert();
+	SbUartInit();
+	CHECK(SbWriteSome(frame, 5) == 5);
+	CHECK(txn == 5 && memcmp(txlog, frame, 5) == 0);
+
+	/* never more than the FIFO holds, and nothing until it's empty again */
+	SimInsert();
+	SbUartInit();
+	txStuck = 1;
+	CHECK(SbWriteSome(frame, 40) == SB_FIFO_SIZE);
+	CHECK(SbWriteSome(frame + 16, 24) == 0);
+	txStuck = 0;
+	CHECK(SbWriteSome(frame + 16, 24) == SB_FIFO_SIZE);
+	CHECK(SbWriteSome(frame + 32, 8) == 8);
+	CHECK(txn == 40 && memcmp(txlog, frame, 40) == 0);
+
+	/* sending doesn't take a received byte */
+	Inject(3, 0x70);
+	CHECK(SbWriteSome(frame, 1) == 1 && rxn == 3);
+
+	/* no module: not "sent" */
+	module = ABSENT_HIGH;
+	CHECK(SbWriteSome(frame, 5) == 0);
+}
+
+static void test_read(void)
+{
+	UInt8 buf[32];
+
+	SimInsert();
+	SbUartInit();
+	CHECK(SbReadSome(buf, sizeof(buf)) == 0);
+	Inject(12, 0xA0);
+	CHECK(SbReadSome(buf, 5) == 5 && rxn == 7);
+	CHECK(buf[0] == 0xA0 && buf[4] == 0xA4);
+	CHECK(SbReadSome(buf, sizeof(buf)) == 7 && buf[6] == 0xAB);
+	module = ABSENT_HIGH;
+	CHECK(SbReadSome(buf, sizeof(buf)) == 0);
 }
 
 static void test_drain(void)
 {
 	static SbRing r;
-	int i, before;
+	int i;
 
-	SimInsert(1);
-	CHECK(SbProbe());
+	SimInsert();
 	SbUartInit();
-	memset(&r, 0, sizeof(r));
-	r.bus = *SbCurrentBus();
+	RingInit(&r);
+	SbWriteReg(SB_IER, SB_IER_RX);
 
-	/* a plain drain empties the FIFO (which is what releases IRQ*) */
-	inject(40, 0x10);
+	/* below the trigger nothing comes until the line goes quiet */
+	Inject(3, 0x10);
+	CHECK(!Irq());
+	Quiet();
+	CHECK(Irq());
 	SbDrainRx(&r);
-	CHECK(rxn == 0);
-	CHECK(r.head == 40 && r.tail == 0 && !r.overflow);
-	for (i = 0; i < 40; i++)
+	CHECK(!Irq() && rxn == 0 && r.head == 3 && r.tail == 0 && !r.overflow);
+
+	/* a full FIFO */
+	Inject(16, 0x13);
+	CHECK(Irq());
+	SbDrainRx(&r);
+	CHECK(!Irq() && rxn == 0 && r.head == 19 && !r.overflow);
+	for (i = 0; i < 19; i++)
 		CHECK(r.buf[i] == (UInt8)(0x10 + i));
-	CHECK(ncs);
 
-	/* wraps at the end of the ring */
-	r.head = r.tail = SB_RING_SIZE - 10;
-	inject(30, 0x40);
+	/* the UART losing bytes shows as an overflow */
+	Inject(17, 0x40);
 	SbDrainRx(&r);
-	CHECK(rxn == 0);
-	CHECK(r.head == (UInt16)(SB_RING_SIZE + 20));
-	CHECK(r.buf[SB_RING_SIZE - 10] == 0x40 && r.buf[SB_RING_SIZE - 1] == 0x40 + 9);
-	CHECK(r.buf[0] == 0x40 + 10 && r.buf[19] == 0x40 + 29);
+	CHECK(r.head == 35 && r.overflow);
 
-	/* the counters wrap at 64K too */
+	/* wraps at the end of the ring, and the counters at 64K */
+	r.overflow = false;
+	r.head = r.tail = SB_RING_SIZE - 6;
+	Inject(16, 0x60);
+	SbDrainRx(&r);
+	CHECK(r.head == SB_RING_SIZE + 10);
+	CHECK(r.buf[SB_RING_SIZE - 6] == 0x60 && r.buf[SB_RING_SIZE - 1] == 0x65);
+	CHECK(r.buf[0] == 0x66 && r.buf[9] == 0x6F);
 	r.head = r.tail = 0xFFFE;
-	inject(4, 0x60);
+	Inject(4, 0x60);
 	SbDrainRx(&r);
-	CHECK(r.head == 2 && (UInt16)(r.head - r.tail) == 4);
+	CHECK(r.head == 2 && (UInt16)(r.head - r.tail) == 4 && !r.overflow);
 
 	/* a full ring keeps what fits, drops the rest, and still empties the FIFO */
 	r.tail = 0;
 	r.head = SB_RING_SIZE - 5;
-	r.overflow = false;
-	before = transactions;
-	inject(20, 0x80);
+	r.buf[0] = 0xEE;
+	Inject(16, 0x80);
 	SbDrainRx(&r);
-	CHECK(rxn == 0);
-	CHECK(r.head == SB_RING_SIZE);
-	CHECK(r.overflow);
+	CHECK(rxn == 0 && !Irq());
+	CHECK(r.head == SB_RING_SIZE && r.overflow);
 	CHECK(r.buf[SB_RING_SIZE - 5] == 0x80 && r.buf[SB_RING_SIZE - 1] == 0x84);
-	CHECK(transactions > before);
-	CHECK(ncs);
+	CHECK(r.buf[0] == 0xEE);
+}
+
+/* The handler must always return: the module pulled out, or bytes that never stop. */
+static void test_drain_bounded(void)
+{
+	static SbRing r;
+
+	SimInsert();
+	SbUartInit();
+	RingInit(&r);
+	SbWriteReg(SB_IER, SB_IER_RX);
+
+	module = ABSENT_HIGH;
+	SbDrainRx(&r);
+	CHECK(r.head == 0);
+
+	module = PRESENT;
+	flood = 1;
+	Inject(8, 1);
+	reads = 0;
+	SbDrainRx(&r);
+	CHECK(r.head == SB_DRAIN_MAX && reads <= 2 * SB_DRAIN_MAX);
+	CHECK(Irq());              /* the rest isn't forgotten */
+	flood = 0;
+	SbDrainRx(&r);
+	CHECK(r.head == SB_DRAIN_MAX + 8 && !Irq());
 }
 
 /* Stand-ins for the Handspring calls SbIrq makes. */
@@ -297,87 +413,84 @@ Err HsEvtResetAutoOffTimer(Int32 stayAwakeTicks, Boolean userOn)
 	return 0;
 }
 
-static void push(const UInt8 *p, int n)
-{
-	memcpy(rxq + rxn, p, (size_t)n);
-	rxn = (UInt8)(rxn + n);
-}
+static const UInt8 kWaiting[] = { 0x3E, 0x01, 0x00, 0x83 };
 
 static void test_waiting(void)
 {
 	static SbRing r;
 	static const UInt8 advert[] = { 0x3E, 0x05, 0x00, 0x80, 0x3E, 0x01, 0x00, 0x82 };
-	static const UInt8 waiting[] = { 0x3E, 0x01, 0x00, 0x83 };
+	int i;
 
-	SimInsert(1);
-	CHECK(SbProbe());
+	SimInsert();
 	SbUartInit();
-	memset(&r, 0, sizeof(r));
-	r.bus = *SbCurrentBus();
+	RingInit(&r);
 
 	/* other frames, and near misses, don't count */
-	push(advert, sizeof(advert));
+	Push(advert, sizeof(advert));
 	SbDrainRx(&r);
 	CHECK(!r.waiting);
 
 	/* split across two reads */
-	push(waiting, 2);
+	Push(kWaiting, 2);
 	SbDrainRx(&r);
 	CHECK(!r.waiting);
-	push(waiting + 2, 2);
+	Push(kWaiting + 2, 2);
 	SbDrainRx(&r);
 	CHECK(r.waiting);
 
 	/* after a stray '>' */
 	r.waiting = false;
-	inject(1, 0x3E);
-	push(waiting, sizeof(waiting));
+	Inject(1, 0x3E);
+	Push(kWaiting, sizeof(kWaiting));
 	SbDrainRx(&r);
 	CHECK(r.waiting);
+
+	/* seen even when the ring is full */
+	r.waiting = false;
+	r.tail = 0;
+	r.head = SB_RING_SIZE;
+	for (i = 0; i < 2; i++)
+		Push(kWaiting, sizeof(kWaiting));
+	SbDrainRx(&r);
+	CHECK(r.waiting && r.head == SB_RING_SIZE);
 }
 
 static void test_wake(void)
 {
 	static SbRing r;
-	static const UInt8 waiting[] = { 0x3E, 0x01, 0x00, 0x83 };
 	Boolean awake;
 
-	SimInsert(1);
-	CHECK(SbProbe());
+	SimInsert();
 	SbUartInit();
-	SbSleep(false);    /* EFR bit 4, so IER keeps the sleep bit */
-	memset(&r, 0, sizeof(r));
-	r.bus = *SbCurrentBus();
-	r.ier = SB_IER_RHR | SB_IER_SLEEP;
+	RingInit(&r);
 	r.resident = 1;
 	SbWriteReg(SB_IER, r.ier);
 	posts = resets = 0;
 
 	/* asleep, nothing for us: drained, and the Visor stays asleep */
-	inject(10, 0x20);
+	Inject(10, 0x20);
 	awake = 0;
 	SbIrq((SbParam)&r, &awake);
 	CHECK(!awake && rxn == 0 && posts == 0);
-	CHECK(regs[SB_IER] == (SB_IER_RHR | SB_IER_SLEEP));
+	CHECK(ier == SB_IER_RX && !Irq());
 
-	/* asleep, a message waiting: IRQ* held (THR empty, chip awake), the rest of the system asked for */
-	push(waiting, sizeof(waiting));
+	/* asleep, a message waiting: IRQ* held, the rest of the system asked for */
+	Push(kWaiting, sizeof(kWaiting));
 	awake = 0;
 	SbIrq((SbParam)&r, &awake);
 	CHECK(awake);
-	CHECK(regs[SB_IER] == (SB_IER_RHR | SB_IER_THR));
+	CHECK(rxn == 0 && Irq());
 	CHECK(posts == 0 && resets == 0);
 
 	/* called again once awake: IRQ* released, the check started, kept awake */
 	awake = 1;
 	SbIrq((SbParam)&r, &awake);
-	CHECK(regs[SB_IER] == (SB_IER_RHR | SB_IER_SLEEP));
+	CHECK(ier == SB_IER_RX && !Irq());
 	CHECK(posts == 1 && resets == 1 && r.wakes == 1 && !r.waiting && !r.woke);
 
 	/* the app open and the Visor on: nothing to wake or post */
 	r.resident = 0;
-	r.ier = SB_IER_RHR;
-	push(waiting, sizeof(waiting));
+	Push(kWaiting, sizeof(kWaiting));
 	awake = 1;
 	SbIrq((SbParam)&r, &awake);
 	CHECK(posts == 1 && resets == 1 && r.wakes == 2);
@@ -386,87 +499,71 @@ static void test_wake(void)
 static void test_power(void)
 {
 	static SbRing r;
-	static const UInt8 waiting[] = { 0x3E, 0x01, 0x00, 0x83 };
 	Boolean awake;
 
-	SimInsert(1);
-	CHECK(SbProbe());
+	SimInsert();
 	SbUartInit();
-	SbSleep(false);
-	memset(&r, 0, sizeof(r));
-	r.bus = *SbCurrentBus();
-	r.ier = SB_IER_RHR | SB_IER_SLEEP;
+	RingInit(&r);
 	SbWriteReg(SB_IER, r.ier);
 
 	/* a normal sleep or wake changes nothing */
 	SbPwr((SbParam)&r, 1, 0);
 	SbPwr((SbParam)&r, 0, 0);
-	CHECK(r.ier == (SB_IER_RHR | SB_IER_SLEEP) && regs[SB_IER] == r.ier);
+	CHECK(r.ier == SB_IER_RX && ier == r.ier);
 
-	/* a low-voltage shutdown: no RX interrupt any more, and a pending wake is dropped */
+	/* a low-voltage shutdown: no interrupt any more, and a pending wake is dropped */
 	r.waiting = 1;
 	SbPwr((SbParam)&r, 1, SB_PWR_LOW_VOLTAGE);
-	CHECK(regs[SB_IER] == SB_IER_SLEEP && !r.waiting);
+	Inject(8, 1);
+	CHECK(ier == 0 && !r.waiting && !Irq());
 
 	/* and a later interrupt (one already in flight) leaves it that way */
 	posts = resets = 0;
-	push(waiting, sizeof(waiting));
+	Push(kWaiting, sizeof(kWaiting));
 	awake = 0;
 	SbIrq((SbParam)&r, &awake);
 	CHECK(!awake && posts == 0 && rxn == 0);
-	CHECK(regs[SB_IER] == SB_IER_SLEEP);
-}
-
-static void test_mapping(void)
-{
-	UInt8 got[2];
-
-	SimInsert(0);
-	CHECK(!SbTryMapping(1, got));
-	CHECK(SbTryMapping(0, got));
-	CHECK(got[0] == 0x55 && got[1] == 0xAA);
-	CHECK(SbMappingShift() == 0);
-	SimInsert(1);
-	CHECK(SbProbe());
-	CHECK(SbMappingShift() == 1);
-	CHECK(ncs);
+	CHECK(ier == 0);
 }
 
 static void test_loopback(void)
 {
-	UInt8 pat[SB_FIFO_SIZE], back[SB_FIFO_SIZE];
+	UInt8 pat[64], back[64];
 	int i;
 
-	for (i = 0; i < SB_FIFO_SIZE; i++)
+	for (i = 0; i < 64; i++)
 		pat[i] = (UInt8)(i * 37 + 1);
-	SimInsert(1);
-	CHECK(SbProbe());
+	SimInsert();
 	SbUartInit();
-	inject(3, 0x40);   /* stale bytes are flushed first */
-	CHECK(SbLoopback(pat, 16, back) == 16);
-	CHECK(memcmp(pat, back, 16) == 0);
-	CHECK(regs[SB_MCR] == 0);
+	Inject(3, 0x40);   /* stale bytes are flushed first */
+	CHECK(SbLoopback(pat, 64, back) == SB_FIFO_SIZE);
+	CHECK(memcmp(pat, back, SB_FIFO_SIZE) == 0);
+	CHECK(mcr == SB_MCR_INT);
 	CHECK(txn == 0);   /* nothing went to the radio */
 	loopBroken = 1;
 	CHECK(SbLoopback(pat, 16, back) == 16);
 	CHECK(memcmp(pat, back, 16) != 0);
 	loopBroken = 0;
-	present = 0;
-	CHECK(SbLoopback(pat, 16, back) == 0 || memcmp(pat, back, 16) != 0);
+
+	/* no clock, or no module: it gives up */
+	txStuck = 1;
+	CHECK(SbLoopback(pat, 16, back) == 0);
+	CHECK(mcr == SB_MCR_INT);
+	module = ABSENT_HIGH;
+	CHECK(SbLoopback(pat, 16, back) == 0);
 }
 
 int main(void)
 {
 	test_probe();
-	test_uart_init();
-	test_registers();
-	test_fifos();
-	test_sleep();
+	test_init();
+	test_write();
+	test_read();
 	test_drain();
+	test_drain_bounded();
 	test_waiting();
 	test_wake();
 	test_power();
-	test_mapping();
 	test_loopback();
 	if (failures) {
 		printf("%d failure(s)\n", failures);

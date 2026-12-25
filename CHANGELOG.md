@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 - sq1 songs (meshseq), sent as `sq1:` text or as channel data: a message that is just a song shows as one line, "[song 0:12]" and the song's own message, and a tap (or Message Actions > Play Song) plays it on the Visor's speaker, the first voice as beeps. Songs that ask to loop repeat for up to three minutes, and a second tap stops one. A song inside other text stays as text, and Play Song still plays it. The home screen and replies say "[song]".
 
+### Changed
+
+- The Slot link and Options > SB-LoRa Test are for the SB-LoRa rev 2 board (a TL16C2550 UART on the slot's bus), and no longer work with rev 1. Not yet tried on a board.
+
 ## [0.2] - 2026-12-07
 
 ### Added
