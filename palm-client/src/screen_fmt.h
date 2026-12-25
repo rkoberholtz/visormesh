@@ -35,6 +35,9 @@ void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *ro
 /* Contact: "Advert 11-08 14:02 (3h ago)" */
 void   ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago) VM_SECT5;
 
+/* SB-LoRa Test: "Flash: check D3 D7" or "Flash: check A16 A17 A18 A19 +2", bit n of lines being <kind>n */
+void   ScrFlashLines(Char *out, Char kind, UInt32 lines) VM_SECT5;
+
 /* Trace: "Back in 1.2 s, 3 hops" */
 void   ScrTraceBack(Char *out, UInt32 ms, UInt16 hops) VM_SECT5;
 

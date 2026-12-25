@@ -1,6 +1,7 @@
 /*
  * SB-LoRa Test: each step's result is a line on the screen, and a step that
- * fails ends the test, since the ones after it depend on it. The bus is only
+ * fails ends the test, since the ones after it depend on it (but not on the
+ * flash). The bus is only
  * touched once the OS says a module is in the slot: with the slot empty, a
  * bus access is a bus error that resets the Visor.
  */
@@ -9,6 +10,8 @@
 #include "session.h"
 #include "transport.h"
 #include "sb_uart.h"
+#include "sb_flash.h"
+#include "screen_fmt.h"
 #include "protocol.h"
 #include "ui/draw.h"
 #include "ui/text.h"
@@ -17,6 +20,7 @@
 static void Add(const Char *s) VM_SECT5;
 static void Hex32(Char *out, UInt32 v) VM_SECT5;
 static Boolean TestSlot(void) VM_SECT5;
+static void TestFlash(void) VM_SECT5;
 static Boolean TestScratch(void) VM_SECT5;
 static Boolean TestUart(void) VM_SECT5;
 static Boolean TestLoopback(void) VM_SECT5;
@@ -25,8 +29,8 @@ static void TestRadio(void) VM_SECT5;
 static void Run(void) VM_SECT5;
 static void Draw(void) VM_SECT5;
 
-#define TEST_LINES   10
-#define TEST_LINE    48
+#define TEST_LINES   12
+#define TEST_LINE    SCR_LINE
 #define TEST_BYTES   64   /* four FIFOs, so the interrupt test needs the handler to keep up */
 #define IRQ_WAIT     (SysTicksPerSecond() / 2)
 #define RADIO_WAIT   (2 * SysTicksPerSecond())
@@ -78,6 +82,59 @@ static Boolean TestSlot(void)
 	StrPrintF(line, "Slot: CS0 at %s, %lu KB", hex, size / 1024);
 	Add(line);
 	return true;
+}
+
+/*
+ * The flash first: it's on every address and data line, so it can name a bad
+ * one. The UART doesn't depend on it, so a failure here doesn't end the test.
+ */
+static void TestFlash(void)
+{
+	UInt32 base = 0, size = 0, bad;
+	UInt16 id[2];
+	UInt8 b[4];
+	Char line[TEST_LINE], hex[10];
+	Boolean ok;
+
+	if (SbSlotState(&base, &size) != SB_SLOT_READY)
+		return;
+	ok = SbFlashId(base, id);
+	b[0] = (UInt8)(id[0] >> 8);
+	b[1] = (UInt8)id[0];
+	b[2] = (UInt8)(id[1] >> 8);
+	b[3] = (UInt8)id[1];
+	TxtHex(b, 4, hex);
+	StrPrintF(line, "Flash ID: %s%s", hex, ok ? ", ok" : "");
+	Add(line);
+	if (!ok) {
+		Add("Expected 000122DA. CS0*, OE*, WE*, JP2?");
+		return;
+	}
+	switch (SbFlashTest(base, size, id, &bad)) {
+	case SB_FLASH_OK:
+		Add("Flash data and address lines: ok");
+		break;
+	case SB_FLASH_USED:
+		Add("Flash lines: not tested, sector in use.");
+		break;
+	case SB_FLASH_DATA:
+		ScrFlashLines(line, 'D', bad);
+		Add(line);
+		break;
+	case SB_FLASH_ADDR:
+		ScrFlashLines(line, 'A', bad);
+		Add(line);
+		break;
+	case SB_FLASH_PROGRAM:
+		Add("Flash: a word didn't program.");
+		break;
+	case SB_FLASH_ERASE:
+		Add("Flash: the sector didn't erase.");
+		break;
+	default:
+		Add("Flash lines: chip select too small.");
+		break;
+	}
 }
 
 static Boolean TestScratch(void)
@@ -221,7 +278,10 @@ static void Run(void)
 		Add("The Slot link is in use: Disconnect first.");
 		return;
 	}
-	if (!TestSlot() || !TestScratch() || !TestUart() || !TestLoopback())
+	if (!TestSlot())
+		return;
+	TestFlash();
+	if (!TestScratch() || !TestUart() || !TestLoopback())
 		return;
 	if (TestInterrupt())
 		TestRadio();

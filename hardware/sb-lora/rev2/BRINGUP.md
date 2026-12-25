@@ -157,15 +157,15 @@ Optional: average current with a meter in series with the cell's + lead, USB unp
 Two things have to exist first:
 
 - **The case.** The shape that stops a module going in upside down or off to one side is in the case, not on J1. A bare board can put the slot's supply on the wrong pins, so don't plug one into a Visor.
-- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and have only run against a simulated one. Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing. The flash tests aren't written.
+- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and have only run against a simulated one. Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing.
 
-The rev 2 test is meant to check these in order. All but the two flash rows are written:
+The rev 2 test checks these in order. A flash failure doesn't stop the UART checks; any other failure ends the test:
 
 | Test | Good | What a failure would point to |
 |---|---|---|
 | Slot | The OS reports a module and gives two chip-select windows | CD1\*/CD2\* (36, 67), or J1 not seated |
-| Flash ID | 01h and 22DAh | CS0\*, OE\*, WE\*, JP2, or an address or data line |
-| Flash data and address lines | A test pattern written to a spare sector reads back | The bit that's wrong names the line |
+| Flash ID | 000122DA (01h and 22DAh) | CS0\*, OE\*, WE\*, JP2, or an address or data line |
+| Flash data and address lines | "ok". It writes to one 64 KB sector at 80000h, only if that's blank, and leaves it blank | The lines it names. Of two shorted together it may name only one |
 | UART scratch register | 55h and AAh read back | CS1\*, U3, U2's joints, A1-A3 or D0-D7 |
 | UART loopback at 115200 | Every byte back | No clock: Y1, C6, C7 |
 | Interrupt | IRQ\* reaches the Visor. "None in loopback" isn't a failure yet: the chip may not drive INT in loopback, and the Radio line settles it | U4, J1 pin 16, if Radio fails too |

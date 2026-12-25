@@ -254,3 +254,29 @@ void ScrTraceBack(Char *out, UInt32 ms, UInt16 hops)
 	PutNum(out, &i, hops, 1);
 	Put(out, &i, hops == 1 ? " hop" : " hops");
 }
+
+void ScrFlashLines(Char *out, Char kind, UInt32 lines)
+{
+	Char s[3];
+	UInt16 i = 0, n, named = 0, more = 0;
+
+	s[0] = ' ';
+	s[1] = kind;
+	s[2] = 0;
+	Put(out, &i, "Flash: check");
+	for (n = 0; n < 32; n++) {
+		if (!(lines & (1UL << n)))
+			continue;
+		if (named == 4) {
+			more++;
+			continue;
+		}
+		Put(out, &i, s);
+		PutNum(out, &i, n, 1);
+		named++;
+	}
+	if (more) {
+		Put(out, &i, " +");
+		PutNum(out, &i, more, 1);
+	}
+}

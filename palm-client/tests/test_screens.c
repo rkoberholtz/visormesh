@@ -170,8 +170,20 @@ static void test_trace(void)
 	fits("Trace", s, W_TRACE);
 }
 
+/* SB-LoRa Test wraps its lines at 154, so the check is that nothing is lost. */
+static void test_flash(void)
+{
+	Char s[SCR_LINE];
+
+	ScrFlashLines(s, 'D', 0x0088);     CHECK(strcmp(s, "Flash: check D3 D7") == 0);
+	ScrFlashLines(s, 'A', 0x100000UL); CHECK(strcmp(s, "Flash: check A20") == 0);
+	ScrFlashLines(s, 'A', 0x1FFC00UL); CHECK(strcmp(s, "Flash: check A10 A11 A12 A13 +7") == 0);
+	CHECK(wrapped(s, 154) <= 2);
+}
+
 int main(void)
 {
+	test_flash();
 	gTxtLarge = 1;
 	test_secs();
 	test_stats();
