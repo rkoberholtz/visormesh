@@ -108,6 +108,7 @@ typedef struct {
 	volatile Boolean waiting;   /* one arrived: wake the Visor */
 	Boolean          woke;      /* the Visor was asleep and SbIrq woke it */
 	Boolean          resident;  /* the app is closed: post a card event to start the check */
+	volatile UInt16  calls;     /* how many times SbIrq ran */
 	volatile UInt16  wakes;     /* how many times it woke for a message */
 	UInt16           appCard;   /* the app, for SbWakeEvt's alarm */
 	Char             appName[32];

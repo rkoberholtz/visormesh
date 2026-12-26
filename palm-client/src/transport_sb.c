@@ -122,7 +122,7 @@ static void RemoveHandler(void)
  */
 UInt8 SbTransportIrqTest(void)
 {
-	UInt16 before = gRing.wakes;
+	UInt16 before = gRing.wakes, calls = gRing.calls;
 	UInt32 start;
 	UInt8 iir;
 
@@ -142,6 +142,8 @@ UInt8 SbTransportIrqTest(void)
 	SbWriteReg(SB_IER, SB_IER_RX);
 	gRing.waiting = false;
 	IrqEnable(true);
+	if (gRing.calls != calls)
+		return SB_IRQ_STUCK;
 	return (iir & SB_IIR_NONE) ? SB_IRQ_NONE : SB_IRQ_LOST;
 }
 

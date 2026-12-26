@@ -11,6 +11,8 @@
 #include "transport.h"
 #include "sb_uart.h"
 #include "sb_flash.h"
+#include "sb_pins.h"
+#include "hs_card.h"
 #include "screen_fmt.h"
 #include "protocol.h"
 #include "ui/draw.h"
@@ -24,12 +26,15 @@ static void TestFlash(void) VM_SECT5;
 static Boolean TestScratch(void) VM_SECT5;
 static Boolean TestUart(void) VM_SECT5;
 static Boolean TestLoopback(void) VM_SECT5;
+static UInt32 CpuLong(UInt32 addr) VM_SECT5;
+static void Snapshot(UInt8 *seen) VM_SECT5;
+static void TraceInterrupt(void) VM_SECT5;
 static Boolean TestInterrupt(void) VM_SECT5;
 static void TestRadio(void) VM_SECT5;
 static void Run(void) VM_SECT5;
 static void Draw(void) VM_SECT5;
 
-#define TEST_LINES   12
+#define TEST_LINES   14
 #define TEST_LINE    SCR_LINE
 #define TEST_BYTES   64
 #define RADIO_WAIT   (2 * SysTicksPerSecond())
@@ -191,6 +196,87 @@ static Boolean TestLoopback(void)
 	return false;
 }
 
+/* DragonBall VZ registers, only ever read: interrupt mask and pending, and the port data bytes. */
+#define CPU_IMR      0xFFFFF304UL
+#define CPU_IPR      0xFFFFF310UL
+#define CPU_PORTS    0xFFFFF401UL   /* A-G, 8 apart; then J, K and M from 0x439 */
+#define TRACE_ROUNDS 16
+
+static UInt32 CpuLong(UInt32 addr)
+{
+	return *(volatile UInt32 *)addr;
+}
+
+static void Snapshot(UInt8 *seen)
+{
+	UInt32 pending;
+	UInt16 i;
+
+	for (i = 0; i < SB_PIN_PORTS; i++)
+		seen[i] = *(volatile UInt8 *)(CPU_PORTS + (UInt32)i * 8);
+	pending = CpuLong(CPU_IPR);
+	seen[SB_PIN_PORTS] = (UInt8)(pending >> 24);
+	seen[SB_PIN_PORTS + 1] = (UInt8)(pending >> 16);
+	seen[SB_PIN_PORTS + 2] = (UInt8)(pending >> 8);
+	seen[SB_PIN_PORTS + 3] = (UInt8)pending;
+}
+
+/*
+ * Where the interrupt stops. With it masked, the UART's is switched on and
+ * off while the processor's inputs are read: if none follows, the signal
+ * isn't getting there, and if one does, the fault is in the software. The
+ * mask line shows which interrupt the OS opens for the slot.
+ */
+static void TraceInterrupt(void)
+{
+	UInt8 enable, seen[SB_PIN_BYTES], b[4], ier = SbReadReg(SB_IER);
+	UInt16 i, k, bit, raised = 0;
+	UInt32 shut, open;
+	SbPins pins;
+	Char line[TEST_LINE], hex[10], port;
+
+	enable = false;
+	HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
+	shut = CpuLong(CPU_IMR);
+	SbWriteReg(SB_IER, 0);
+	enable = true;
+	HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
+	open = CpuLong(CPU_IMR);
+	enable = false;
+	HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
+	Hex32(hex, shut ^ open);
+	StrPrintF(line, "Slot mask bit: %s", hex);
+	Add(line);
+
+	SbPinsReset(&pins);
+	for (i = 0; i < TRACE_ROUNDS; i++) {
+		SbWriteReg(SB_IER, 0);
+		for (k = 0; k < 8; k++)
+			(void)SbReadReg(SB_SCR);     /* time to settle */
+		Snapshot(seen);
+		SbPinsAdd(&pins, false, seen);
+		SbWriteReg(SB_IER, SB_IER_THRE);
+		for (k = 0; k < 8; k++)
+			(void)SbReadReg(SB_SCR);
+		Snapshot(seen);
+		SbPinsAdd(&pins, true, seen);
+		if (!(SbReadReg(SB_IIR) & SB_IIR_NONE))
+			raised++;                    /* reading it also clears it */
+	}
+	SbWriteReg(SB_IER, ier);
+	enable = true;
+	HsCardAttrSet(hsCardSlot, hsCardAttrIntEnable, &enable);
+
+	for (i = 0; i < 4; i++)
+		b[i] = SbPinsFollow(&pins, SB_PIN_PORTS + i);
+	TxtHex(b, 4, hex);
+	if (SbPinsPort(&pins, &port, &bit))
+		StrPrintF(line, "Pin %c%u follows, pending %s, %u/16", port, bit, hex, raised);
+	else
+		StrPrintF(line, "No pin follows, pending %s, %u/16", hex, raised);
+	Add(line);
+}
+
 /*
  * Not in loopback: that also turns off the UART's interrupt output. Without
  * the interrupt the radio is still tried, by polling, so the two results
@@ -207,7 +293,11 @@ static Boolean TestInterrupt(void)
 		Add("Interrupt: ok");
 		return true;
 	case SB_IRQ_LOST:
-		Add("Interrupt: raised, but didn't arrive. U4?");
+		Add("Interrupt: raised, but didn't arrive.");
+		TraceInterrupt();
+		break;
+	case SB_IRQ_STUCK:
+		Add("Interrupt: arrived, but the handler didn't end it.");
 		break;
 	case SB_IRQ_NONE:
 		Add("Interrupt: the UART didn't raise it.");

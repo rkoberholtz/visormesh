@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/sb_flash.h"
+#include "../src/sb_pins.h"
 
 static int failures;
 
@@ -346,8 +347,39 @@ static void test_failures(void)
 	CHECK(SbFlashTest(CS0, 0x100000UL, id, &bad) == SB_FLASH_OK);
 }
 
+/* The interrupt trace: only a bit that follows every time counts, either way up. */
+static void test_pins(void)
+{
+	SbPins p;
+	UInt8 on[SB_PIN_BYTES], off[SB_PIN_BYTES];
+	Char port;
+	UInt16 bit;
+	int i, k;
+
+	srand(2);
+	for (k = 0; k < 3; k++) {
+		SbPinsReset(&p);
+		for (i = 0; i < 16; i++) {
+			memset(on, 0xA5, sizeof(on));
+			memset(off, 0xA5, sizeof(off));
+			on[1] = (UInt8)rand();             /* a noisy port */
+			off[1] = (UInt8)rand();
+			on[2] = off[2] = i & 1 ? 0xFF : 0; /* one that changes, but not with it */
+			if (k == 1) { on[3] = 0x25; on[SB_PIN_PORTS + 1] = 0xAD; }     /* D7 falls */
+			if (k == 2) on[9] = 0xA7;          /* M1 rises */
+			SbPinsAdd(&p, 0, off);
+			SbPinsAdd(&p, 1, on);
+		}
+		if (k == 0) CHECK(!SbPinsPort(&p, &port, &bit));
+		if (k == 1) CHECK(SbPinsPort(&p, &port, &bit) && port == 'D' && bit == 7 && SbPinsFollow(&p, SB_PIN_PORTS + 1) == 0x08);
+		if (k == 2) CHECK(SbPinsPort(&p, &port, &bit) && port == 'M' && bit == 1);
+		CHECK(SbPinsFollow(&p, 1) == 0 && SbPinsFollow(&p, 2) == 0 && SbPinsFollow(&p, SB_PIN_PORTS + 3) == 0);
+	}
+}
+
 int main(void)
 {
+	test_pins();
 	test_id();
 	test_good();
 	test_used();

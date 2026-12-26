@@ -85,6 +85,7 @@ void SbIrq(SbParam cardParam, Boolean *sysAwakeP)
 {
 	SbRing *r = (SbRing *)cardParam;
 
+	r->calls++;
 	SbDrainRx(r);
 	if (!(r->ier & SB_IER_RX))
 		r->waiting = false;     /* shut down for low voltage (SbPwr): no more wakes */

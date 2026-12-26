@@ -50,6 +50,7 @@ Boolean SbTransportIrq(void);
 #define SB_IRQ_OK       0
 #define SB_IRQ_LOST     1   /* the UART has one pending, but the handler never ran */
 #define SB_IRQ_NONE     2   /* the UART never raised it */
+#define SB_IRQ_STUCK    4   /* the handler ran but didn't end it */
 #define SB_IRQ_POLLING  3   /* no handler installed */
 UInt8  SbTransportIrqTest(void);
 /* Takes the handler out, so receiving polls until the link is next opened. */
