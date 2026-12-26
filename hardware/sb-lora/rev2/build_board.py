@@ -28,7 +28,7 @@ FPLIB = os.environ.get("KICAD_FOOTPRINTS",
     "/opt/homebrew/Caskroom/kicad/10.0.8/KiCad/KiCad.app/Contents/SharedSupport/footprints")
 LOCAL = os.path.join(HERE, "visormesh.pretty")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "visormesh.kicad_pcb")
-REV = "v0.2"
+REV = "v0.2.1"
 
 # ---- J1 straddle land pattern: rev 1's pads, checked against an MCS-068SMA1 on a rev 1 board ----
 J1_PITCH = 1.27       # contact pitch within a row (catalogue: .050")

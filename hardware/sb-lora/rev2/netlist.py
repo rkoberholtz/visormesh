@@ -141,12 +141,11 @@ c("R4", 1, "VSB"); c("R4", 2, "WE_FL_N")
 # strobes, CSB is tied inactive. CTSA/CTSB held asserted, RXB held idle. The exposed pad (33) is ground.
 for pad, net in {1: "D6", 2: "D7", 3: "VSB", 4: "UART_RX", 5: "UART_TX", 7: "GND", 8: "VSB",
                  10: "XTAL1", 11: "XTAL2", 12: "UART_IOW_N", 13: "GND", 14: "UART_IOR_N", 16: "GND",
-                 # ERRATUM: 21 is INTB; INTA is 22. SLWS161E's pin table says 21, its RHB drawing 22, and bridging the two
-                 # made the first board's interrupt work (2026-12-25). Built boards need 21-22 bridged (BRINGUP.md); move this to 22
-                 # when the board is next rerouted (verify.py checks it too).
-                 18: "A3", 19: "A2", 20: "A1", 21: "UART_INT", 24: "UART_RESET", 25: "GND", 26: "VSB",
+                 # INTA is 22 and INTB 21, as SLWS161E's RHB drawing has it; its pin table says the reverse. v0.2 boards
+                 # followed the table and need 21-22 bridged (BRINGUP.md), which made the first one's interrupt work.
+                 18: "A3", 19: "A2", 20: "A1", 22: "UART_INT", 24: "UART_RESET", 25: "GND", 26: "VSB",
                  27: "D0", 28: "D1", 29: "D2", 30: "D3", 31: "D4", 32: "D5", 33: "GND"}.items():
-    c("U2", pad, net)            # 6 TXB, 15 RTSB, 22 INTB, 23 RTSA unused outputs; 9, 17 n.c.
+    c("U2", pad, net)            # 6 TXB, 15 RTSB, 21 INTB, 23 RTSA unused outputs; 9, 17 n.c.
 c("R5", 1, "UART_INT"); c("R5", 2, "GND")
 # Y1 3225 4-pad: 1/3 crystal, 2/4 case
 c("Y1", 1, "XTAL1"); c("Y1", 3, "XTAL2"); c("Y1", 2, "GND"); c("Y1", 4, "GND")

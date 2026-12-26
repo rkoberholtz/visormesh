@@ -54,7 +54,7 @@ This takes CS0*, so the radio link moves to csSlot1 (CS1*). The flash needs abou
 
 A 16550-style UART on csSlot1 replaces rev 1's SC16IS740 SPI bridge and its latch logic (U1-U3). The flash already needs the full address and data bus, so the UART costs little routing, and each register access is one bus cycle instead of several per SPI bit.
 
-- Part: TI TL16C2550RHBR (dual UART, channel A used, 16-byte FIFOs, VQFN-32 RHB, LCSC C2653222; TI lists it as last-time-buy). It replaced the NXP SC16C650BIBS (32-byte FIFOs) on 2026-11-26, when that and the pin-compatible SC16C750B were out of stock at JLC; the TI part has a different pinout, so the board was rerouted. Channel B is idle: CSB tied inactive, RXB idle-high, CTSA/CTSB asserted. INTA is high-impedance until MCR bit 3 is set, so R5 pulls UART_INT low. **Erratum:** the board takes INTA from pin 21, but the datasheet's package drawing has it on 22, so built boards need the two bridged (rev2/BRINGUP.md). At 115200 baud a 16-byte FIFO fills in 1.4 ms, half the SC16C650B's margin: the rev 2 driver should set a low RX trigger level. Unlike the 16C650 it has no EFR and **no sleep mode** (IER bits 4-7 are always 0), and TI lists its supply current as up to 4 mA (at 3.6 V and 20 MHz). The slot allows 100 µA while the Visor sleeps (Dev Guide, Is1), so rev 2 is over that limit whenever it's in the slot, and software can't fix it. Measure it at bring-up; a later revision needs a UART that sleeps, or a switch on its supply.
+- Part: TI TL16C2550RHBR (dual UART, channel A used, 16-byte FIFOs, VQFN-32 RHB, LCSC C2653222; TI lists it as last-time-buy). It replaced the NXP SC16C650BIBS (32-byte FIFOs) on 2026-11-26, when that and the pin-compatible SC16C750B were out of stock at JLC; the TI part has a different pinout, so the board was rerouted. Channel B is idle: CSB tied inactive, RXB idle-high, CTSA/CTSB asserted. INTA is high-impedance until MCR bit 3 is set, so R5 pulls UART_INT low. **Erratum:** boards marked v0.2 take INTA from pin 21, as the datasheet's pin table says, but it's on 22, as its package drawing shows, so they need the two bridged (rev2/BRINGUP.md). v0.2.1 fixes that and changes nothing else. At 115200 baud a 16-byte FIFO fills in 1.4 ms, half the SC16C650B's margin: the rev 2 driver should set a low RX trigger level. Unlike the 16C650 it has no EFR and **no sleep mode** (IER bits 4-7 are always 0), and TI lists its supply current as up to 4 mA (at 3.6 V and 20 MHz). The slot allows 100 µA while the Visor sleeps (Dev Guide, Is1), so rev 2 is over that limit whenever it's in the slot, and software can't fix it. Measure it at bring-up; a later revision needs a UART that sleeps, or a switch on its supply.
 - Wiring:
   - Strobes: the slot may assert OE*/WE* at the same moment as CS1* (Dev Guide table 6-2), but the UART wants IOR/IOW 10 ns after its CS. So the UART's CS is tied active and a SN74LVC2G32 makes IOR = OE* OR CS1* and IOW = WE* OR CS1*. Nothing else on the bus is affected: the UART only drives the data bus while IOR is low.
   - Register select A0-A2 of the UART from A1-A3 of the slot, so the registers sit at word addresses.
@@ -97,7 +97,7 @@ Order from a tagged commit, so the fab files can be made again.
 **1. Make the files.** From `hardware/sb-lora/rev2/`:
 
 ```sh
-./make.sh            # only if the board changed: place, route, DRC, verify.py
+./make.sh            # only if the board changed: place, route, DRC, verify.py (KEEP_ROUTES=1 keeps the routes)
 python3 make_fab.py fab
 ```
 
@@ -128,7 +128,7 @@ If JLC's review asks about copper at the board edge, or about the two small tabs
 - **Check the placement preview before paying.** The CPL has no rotation corrections yet, so look at each IC's pin 1 against the silkscreen triangle: U1 (pin 1 top left, beside the triangle), U2 (QFN, pin 1 dot), U3-U6 (SC-70 and VSSOP, which KiCad and JLC often disagree on), Y1 and D1 (cathode bar). Fix any that are off in the preview, and note the corrections here for next time.
 - If JLC wants tooling holes or edge rails, take rails, but none on the J1 edge: breaking a rail off there would tear J1's edge pads and the tabs. Holes in the board itself would land on parts.
 
-**5. After ordering.** Tag the commit (`git tag hw-v0.2`) and add the order to `docs/progress.md`.
+**5. After ordering.** Tag the commit (`git tag hw-v0.2.1`) and add the order to `docs/progress.md`.
 
 **Fitted by hand** (`hand_fit_parts.csv`): J1 (pushed on with the board's tabs in its ear holes, then both rows soldered), the XIAO (flat on its castellated pads), the Wio (pins through, cut flush), the LiPo, and the test points. JP2 is bridged and JP1 open from the factory.
 

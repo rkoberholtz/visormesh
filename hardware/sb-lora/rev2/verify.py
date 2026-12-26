@@ -52,7 +52,7 @@ check(pad_net[("U3", "2")] == "CS1_N" and pad_net[("U3", "6")] == "CS1_N" and pa
       and pad_net[("U3", "5")] == "WE_N" and pad_net[("U2", "14")] == "UART_IOR_N" and pad_net[("U2", "12")] == "UART_IOW_N",
       "U2 IOR = OE* OR CS1*, IOW = WE* OR CS1*")
 check([pad_net[("U2", p)] for p in ("20", "19", "18")] == ["A1", "A2", "A3"], "U2 A0-A2 = slot A1-A3")
-check(pad_net[("U2", "7")] == "GND" and pad_net[("U2", "8")] == "VSB" and pad_net[("U2", "21")] == "UART_INT"
+check(pad_net[("U2", "7")] == "GND" and pad_net[("U2", "8")] == "VSB" and pad_net[("U2", "22")] == "UART_INT" and not pad_net.get(("U2", "21"))
       and pad_net[("U2", "24")] == "UART_RESET" and pad_net[("U2", "26")] == "VSB"
       and pad_net[("R5", "1")] == "UART_INT" and pad_net[("R5", "2")] == "GND",
       "U2 TL16C2550: CSA active, CSB inactive, INTA pulled down, RESET, VCC")
