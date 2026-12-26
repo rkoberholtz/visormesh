@@ -26,7 +26,7 @@ Your editor's C checker can't see the Palm SDK headers, since they only exist in
 | `resources/visormesh.rcp` | PilRC forms and alerts. IDs are in `src/resources.h` |
 | `tests/` | Host tests (`make test`) |
 
-`src/transport_sb.c` is the SB-LoRa transport behind the same interface: rev 2's UART on the slot (`src/sb_uart.c`). It has host tests but hasn't run on a board yet.
+`src/transport_sb.c` is the SB-LoRa transport behind the same interface: rev 2's UART on the slot (`src/sb_uart.c`). Verified on the Visor Neo with the first board.
 
 Creator ID is `VMsh`. The database has the backup bit set, so HotSync keeps a copy.
 

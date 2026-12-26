@@ -63,7 +63,7 @@ A 16550-style UART on csSlot1 replaces rev 1's SC16IS740 SPI bridge and its latc
 - Clock: keep rev 1's 14.7456 MHz crystal (divisor 8 for 115200).
 - Wait states: csSlot0 and csSlot1 share one setting, so it's set for the slower of the flash and the UART.
 - Powered from the slot (VSB), with the level translators to the XIAO's always-on side as on rev 1.
-- Software: `sb_uart.c` drives the UART and replaces rev 1's `sb_spi.c`, with `transport_sb.c` and the simulation test changed to match (written 2026-12-25, not run on a board). The app no longer supports rev 1: its last version that does is v0.2. The RX trigger is 4 bytes, which leaves about 1 ms for the handler to run. The interrupt handler keeps the rules in AGENTS.md (segment 1, no globals).
+- Software: `sb_uart.c` drives the UART and replaces rev 1's `sb_spi.c`, with `transport_sb.c` and the simulation test changed to match (2026-12-25, verified on the first board). The app no longer supports rev 1: its last version that does is v0.2. The RX trigger is 4 bytes, which leaves about 1 ms for the handler to run. The interrupt handler keeps the rules in AGENTS.md (segment 1, no globals).
 
 
 ## Open

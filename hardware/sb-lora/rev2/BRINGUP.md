@@ -157,7 +157,7 @@ Optional: average current with a meter in series with the cell's + lead, USB unp
 Two things have to exist first:
 
 - **The case.** The shape that stops a module going in upside down or off to one side is in the case, not on J1. A bare board can put the slot's supply on the wrong pins, so don't plug one into a Visor.
-- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and have only run against a simulated one. Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing.
+- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and verified on the first board (2026-12-25). Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing.
 
 The rev 2 test checks these in order. A flash failure doesn't stop the UART checks; any other failure ends the test:
 
