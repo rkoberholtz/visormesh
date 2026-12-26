@@ -141,9 +141,11 @@ Then repeat step 2's checks that VSB, GND and 3V3X don't beep to each other.
 
 1. Unplug USB.
 2. Trim the Wio's pins flush underneath, so nothing can pierce or short the cell.
-3. Check that BAT+ to the back's **+** pad beeps, and BAT- to **-**. Check that + to - doesn't.
-4. Check the cell's polarity with a meter. Don't trust the lead colours.
-5. Solder one lead at a time to the **+** and **-** pads on the back, with the other lead's end covered.
+3. Fill the two oval holes under the XIAO (BAT+ and BAT-) with solder **from the back** of the board. The XIAO's battery contacts are on its underside, right over them, and this is their only connection: there are no jumper wires. Flux, a fine tip held in the hole for a few seconds, and enough solder to wick up to the XIAO's pad and leave the hole full. The holes are 1.9 mm apart, so keep them from joining. The four round holes by the USB end are for reflashing with a probe and can stay empty.
+4. Check that **+** to **-** on the back doesn't beep. (A beep from a hole to its pad only tests the board's own track, not the joint to the XIAO.)
+5. With no cell fitted, plug USB in and measure from **+** to **-**: the XIAO's charger should give about 4 V, perhaps jumping about. 0 V means a hole hasn't reached the XIAO. Unplug USB again.
+6. Check the cell's polarity with a meter. Don't trust the lead colours.
+7. Solder one lead at a time to the **+** and **-** pads on the back, with the other lead's end covered.
 
 | Check | Expect | If not |
 |---|---|---|
@@ -172,6 +174,16 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 | Radio | DEVICE_INFO from the XIAO | U5, U6, or the XIAO's D6 and D7 joints |
 
 **Known fault on boards marked v0.2: bridge U2 pins 21 and 22.** (v0.2.1 has it fixed.) TI's datasheet gives INTA as pin 21 in its table but pin 22 in the RHB package drawing, and the board used 21. On the first board the UART raised its interrupt and it never left U2; with the bridge it reaches the Visor (2026-12-25). Every v0.2 board needs it, best done before J1 goes on. Pins 21 and 22 are neighbours on U2's right side, 4th and 3rd of 8 from the top, so a solder bridge joins them. It's safe: the other pin is INTB, which floats because channel B is never set up. Don't bridge on to 23 (RTSA, an output) or 20 (A1).
+
+## 7. VisorMesh on the module
+
+Not tried on a board yet. `make rom` in `palm-client/` builds `build/VMUpdater.prc`; `make install-rom` HotSyncs it.
+
+1. Quit VisorMesh, put the module in, and open VM Updater. It should say "On the module: nothing".
+2. Tap Write Module. It takes well under a minute, and the Visor resets.
+3. Take the module out and put it back. VisorMesh should open by itself.
+
+If the module ever makes the Visor misbehave when it goes in, hold the Up button while inserting it, which the Dev Guide (§3.3) says skips the module's software, then open VM Updater and write it again. VM Updater can be deleted afterwards.
 
 Two things only a real board can show: that a message wakes a sleeping Visor (the driver holds IRQ\* with the UART's THR empty interrupt), and what the module draws while the Visor sleeps. The UART has no sleep mode, so expect a few mA against the slot's 100 µA limit, and take the module out when it isn't in use.
 

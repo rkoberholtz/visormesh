@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Tests tools/make_rom.py. Run from palm-client/ (make test).
+
+GOLDEN is the CRC-32 of what Handspring's own MakeROM (Handspring_SDK.zip)
+made from the same two databases on 2026-12-25, with -hdr 0x08000000
+-chBigRomOffset 0x08008000 -chZCrDate -chName SB-LoRa -chManuf VisorMesh
+-chVersion 200 -tokStr HsAT 250 and -romBlock / -chRomTokens at this image's
+sizes. The images were identical, as were ones holding the real app.
+"""
+import binascii
+import struct
+import sys
+
+sys.path.insert(0, 'tools')
+import make_rom  # noqa: E402
+
+GOLDEN = 0xB29D231F
+
+
+def prc(name, creator, version, sizes, attributes=0x0009):
+    head = struct.pack('>32sHHIIIIII4s4sIIH', name, attributes, version, 5, 6, 0, 0, 0, 0,
+                       b'appl', creator, 0, 0, len(sizes))
+    at = 80 + 10 * len(sizes)
+    entries = body = b''
+    for i, n in enumerate(sizes):
+        data = bytes((i * 31 + k * 7) & 0xFF for k in range(n))
+        entries += struct.pack('>4sHI', b'code' if i < 2 else b'tSTR', i, at + len(body))
+        body += data
+    return head + entries + b'\0\0' + body
+
+
+INSTALLER = prc(b'CardWelcome', b'VMin', 200, [24, 1501, 7])
+APP = prc(b'VisorMesh', b'VMsh', 200, [40, 30001, 9, 1, 2048])
+
+
+def image():
+    return make_rom.build([make_rom.Prc(INSTALLER), make_rom.Prc(APP, 'VMap')], 200)
+
+
+def rejected(call, *args):
+    try:
+        call(*args)
+    except (ValueError, struct.error):
+        return True
+    return False
+
+
+def main():
+    fails = []
+
+    def check(ok, what):
+        if not ok:
+            fails.append(what)
+
+    im = image()
+    check(binascii.crc32(im) == GOLDEN, 'differs from MakeROM: crc32 0x%08x' % binascii.crc32(im))
+    dbs = make_rom.check(im)
+    check([d[:4] for d in dbs] == [('VisorMesh', b'VMap', b'VMsh', 200),
+                                   ('CardWelcome', b'appl', b'VMin', 200)], 'databases')
+    check([len(r[2]) for r in dbs[0][4]] == [40, 30001, 9, 1, 2048], 'resource sizes')
+    check(dbs[0][4] == make_rom.Prc(APP).resources, 'resources')
+
+    # every byte of the structures the OS walks matters to check()
+    heap = make_rom.HEAP_AT
+    for at in (8, 100, 113, 256, 304, 316, 521, 522, heap, heap + 4, heap + 8, heap + 18, len(im) - 14):
+        bad = bytearray(im)
+        bad[at] ^= 0x55
+        check(rejected(make_rom.check, bytes(bad)), 'damage at 0x%x not seen' % at)
+
+    big = make_rom.Prc(prc(b'VisorMesh', b'VMsh', 1, [60000] * 9))
+    check(rejected(make_rom.build, [big], 1), 'an image over the limit')
+    check(rejected(make_rom.Prc, prc(b'Data', b'VMsh', 1, [4], attributes=8)), 'a record database')
+    check(make_rom.crc16(b'123456789') == 0x31C3, 'crc16')
+
+    for f in fails:
+        print('FAIL make_rom:', f)
+    if not fails:
+        print('make_rom: all tests passed')
+    return bool(fails)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

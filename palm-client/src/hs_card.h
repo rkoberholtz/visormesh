@@ -18,6 +18,7 @@
 #define hsCardAttrHwInstalled  1        /* UInt8: module present and out of reset */
 #define hsCardAttrCsBase       3        /* UInt32: csSlot0 address */
 #define hsCardAttrCsSize       4        /* UInt32: size of each chip select */
+#define hsCardAttrAccessTime   5        /* UInt32: ns, for both chip selects */
 #define hsCardAttrIntEnable    7        /* UInt8: slot IRQ* enabled (off by default) */
 #define hsCardAttrCardParam    8        /* UInt32: passed to the handlers */
 #define hsCardAttrIntHandler   9        /* HsCardIntHandlerPtr */
@@ -35,6 +36,9 @@ typedef void (*HsCardPwrHandlerPtr)(UInt32 cardParam, Boolean sleep, UInt16 reas
 /* Called from the event loop after HsCardEventPost; any system call is allowed. */
 typedef Boolean (*HsCardEvtHandlerPtr)(UInt32 cardParam, UInt16 evtNum, UInt16 evtParam);
 
+#define hsCardAttrLogicalBase  12       /* UInt32: what a module's offsets count from */
+
+#define hsSelDatabaseCopy      0x4
 #define hsSelCardAttrGet       0x6
 #define hsSelCardAttrSet       0x7
 #define hsSelCardEventPost     0x8
@@ -51,6 +55,10 @@ Err HsCardAttrGet(UInt16 cardNo, UInt16 attr, void *valueP)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelCardAttrGet);
 Err HsCardAttrSet(UInt16 cardNo, UInt16 attr, void *valueP)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelCardAttrSet);
+/* flags 0: fails if card dstCard has a database called name. tmpName may be NULL. */
+Err HsDatabaseCopy(UInt16 srcCard, LocalID srcID, UInt16 dstCard, const Char *name, UInt32 flags,
+                   const Char *tmpName, LocalID *dstID)
+	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelDatabaseCopy);
 /* From an interrupt handler only with *sysAwakeP true. */
 Err HsCardEventPost(UInt16 cardNo, UInt16 evtNum, UInt16 evtParam)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelCardEventPost);

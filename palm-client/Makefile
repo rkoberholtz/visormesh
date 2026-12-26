@@ -1,8 +1,10 @@
 # VisorMesh Palm client.
 #
 #   make           build build/visormesh.prc (in Docker if the toolchain isn't installed)
+#   make rom       build build/VMUpdater.prc, which writes the app into the SB-LoRa's flash
 #   make test      run the host-side tests
 #   make install   install the .prc over the USB cradle (press HotSync when asked)
+#   make install-rom   the same for the module updater
 #   make replay    run the bridge's frame capture through the parsers (CAPTURE=file)
 #   make shots     fetch screenshots taken on the Visor into build/shots/ (HotSync)
 #   make editor    copy the SDK headers to .sdk/ and write compile_flags.txt for clangd
@@ -14,6 +16,16 @@ CREATOR = VMsh
 
 SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c
 OBJS = $(SRCS:src/%.c=build/%.o)
+
+# The database version, for the module's installer to tell newer from older:
+# VERSION in the .rcp as major * 10000 + minor * 100 + patch ("0.2" is 200).
+VERNUM := $(shell sed -n 's/^VERSION ID 1 "\([0-9.]*\)".*/\1/p' resources/$(APP).rcp | awk -F. '{ print $$1 * 10000 + $$2 * 100 + $$3 }')
+
+# The SB-LoRa module's flash (see ../hardware/sb-lora/REV2.md): the installer
+# goes into the image with the app, and the image into the updater.
+INSTALLER_SRCS = module/installer.c module/install_core.c
+UPDATER_SRCS   = module/updater.c module/rom_write.c src/sb_flash.c
+MODULE_DEPS    = $(INSTALLER_SRCS) $(UPDATER_SRCS) module/*.h module/*.rcp module/*.def src/hs_card.h src/sb_flash.h src/sb_uart.h src/sections.h tools/make_rom.py
 
 CC      = m68k-palmos-gcc
 CFLAGS  = -palmos3.5 -O2 -Wall -Isrc
@@ -44,6 +56,12 @@ all: build/$(APP).prc
 build/$(APP).prc: $(SRCS) src/*.h src/ui/*.h resources/$(APP).rcp resources/smallfont.nfnt resources/largefont.nfnt resources/emoji.bin $(APP).def
 	$(MAKE) image
 	$(DOCKER_RUN) make all
+
+rom: build/VMUpdater.prc
+
+build/VMUpdater.prc: build/$(APP).prc $(MODULE_DEPS)
+	$(MAKE) image
+	$(DOCKER_RUN) make rom
 
 test: image
 	$(DOCKER_RUN) make $@
@@ -79,9 +97,32 @@ build/$(APP).prc: build/$(APP) build/res.stamp
 	python3 tools/check_sections.py $(OBJS)
 	python3 tools/check_ui.py build/res resources/largefont.nfnt $(SRCS)
 	python3 tools/check_source.py resources/$(APP).rcp src/resources.h $(SRCS) src/*.h src/ui/*.h
-	build-prc -o $@ $(APP).def build/$(APP) build/res/*.bin
+	build-prc -v $(VERNUM) -o $@ $(APP).def build/$(APP) build/res/*.bin
+
+rom: build/VMUpdater.prc
+
+# The module's apps are one code segment each.
+build/VMInstaller.prc: $(INSTALLER_SRCS) $(MODULE_DEPS) resources/$(APP).rcp | build
+	rm -rf build/res-installer && mkdir -p build/res-installer
+	$(PILRC) -q -I module module/installer.rcp build/res-installer
+	$(CC) $(CFLAGS) -DVM_ONE_SEGMENT -o build/installer $(INSTALLER_SRCS)
+	python3 tools/check_ui.py build/res-installer resources/largefont.nfnt $(INSTALLER_SRCS)
+	build-prc -v $(VERNUM) -o $@ module/installer.def build/installer build/res-installer/*.bin
+
+build/VMUpdater.prc: build/$(APP).prc build/VMInstaller.prc $(UPDATER_SRCS)
+	rm -rf build/res-updater && mkdir -p build/res-updater
+	$(PILRC) -q -I module module/updater.rcp build/res-updater
+	$(CC) $(CFLAGS) -DVM_ONE_SEGMENT -o build/updater $(UPDATER_SRCS)
+	python3 tools/check_ui.py build/res-updater resources/largefont.nfnt $(UPDATER_SRCS)
+	python3 tools/make_rom.py --version $(VERNUM) --out build/module.bin --chunks build/res-updater build/VMInstaller.prc build/$(APP).prc:VMap
+	build-prc -v $(VERNUM) -o $@ module/updater.def build/updater build/res-updater/*.bin
 
 test: | build
+	python3 -B tests/test_make_rom.py
+	gcc -std=c99 -Wall -Wextra -o build/test_romwrite tests/test_romwrite.c module/rom_write.c src/sb_flash.c
+	build/test_romwrite
+	gcc -std=c99 -Wall -Wextra -o build/test_install tests/test_install.c module/install_core.c
+	build/test_install
 	gcc -std=c99 -Wall -Wextra -o build/test_protocol tests/test_protocol.c src/protocol.c src/sha256.c src/remote_fmt.c
 	build/test_protocol
 	gcc -std=c99 -Wall -Wextra -o build/test_text tests/test_text.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
@@ -129,6 +170,13 @@ install: all
 	@echo "Press the HotSync button on the Visor cradle..."
 	$(PILOT_XFER) -p $(PORT) -i build/$(APP).prc
 
+install-rom: rom
+	@if pgrep -f tools/visor_bridge.py >/dev/null; then \
+	  echo "Stopping visor_bridge.py (it would grab the Visor during HotSync)"; \
+	  pkill -f tools/visor_bridge.py; sleep 1; fi
+	@echo "Press the HotSync button on the Visor cradle..."
+	$(PILOT_XFER) -p $(PORT) -i build/VMUpdater.prc
+
 # Screenshots taken on the Visor (Options > Screenshot) into build/shots/ as PNGs.
 # Press HotSync when asked; the database stays on the Visor (converted ones are skipped).
 shots: | build
@@ -166,4 +214,4 @@ editor: image
 	  -Wno-ignored-attributes -Wno-pragma-once-outside-header > compile_flags.txt
 	find .sdk/sdk-3.5 -type d | sed 's|^|-I|' >> compile_flags.txt
 
-.PHONY: all test image install clean editor map install-map shots
+.PHONY: all rom install-rom test image install clean editor map install-map shots

@@ -11,7 +11,6 @@ static UInt16 Get(UInt32 cs0, UInt32 word) VM_SECT5;
 static void Put(UInt32 cs0, UInt32 word, UInt16 val) VM_SECT5;
 static void Command(UInt32 cs0, UInt16 cmd) VM_SECT5;
 static Boolean Wait(UInt32 cs0, UInt32 word, UInt32 ticks) VM_SECT5;
-static Boolean Program(UInt32 cs0, UInt32 word, UInt16 val) VM_SECT5;
 static Boolean Erase(UInt32 cs0) VM_SECT5;
 static UInt8 SpareState(UInt32 cs0, UInt16 seen, UInt32 *bad) VM_SECT5;
 static UInt8 DataLines(UInt32 cs0, UInt32 *bad) VM_SECT5;
@@ -71,20 +70,25 @@ static Boolean Wait(UInt32 cs0, UInt32 word, UInt32 ticks)
 	}
 }
 
-static Boolean Program(UInt32 cs0, UInt32 word, UInt16 val)
+Boolean SbFlashProgram(UInt32 cs0, UInt32 word, UInt16 val)
 {
 	Command(cs0, CMD_PROGRAM);
 	Put(cs0, word, val);
 	return Wait(cs0, word, PROGRAM_WAIT);
 }
 
-static Boolean Erase(UInt32 cs0)
+Boolean SbFlashErase(UInt32 cs0, UInt32 sector)
 {
 	Command(cs0, CMD_ERASE);
 	Put(cs0, 0x555, 0xAA);
 	Put(cs0, 0x2AA, 0x55);
-	Put(cs0, BASE, CMD_SECTOR);
-	return Wait(cs0, BASE, ERASE_WAIT) && Get(cs0, BASE) == 0xFFFF;
+	Put(cs0, sector, CMD_SECTOR);
+	return Wait(cs0, sector, ERASE_WAIT);
+}
+
+static Boolean Erase(UInt32 cs0)
+{
+	return SbFlashErase(cs0, BASE) && Get(cs0, BASE) == 0xFFFF;
 }
 
 Boolean SbFlashId(UInt32 cs0, UInt16 id[2])
@@ -145,7 +149,7 @@ static UInt8 DataLines(UInt32 cs0, UInt32 *bad)
 
 	for (i = 0; i < 16; i++) {
 		want <<= 1;
-		done = Program(cs0, BASE, want);
+		done = SbFlashProgram(cs0, BASE, want);
 		got = Get(cs0, BASE);
 		if (got != want) {
 			*bad = (UInt16)(got ^ want);
@@ -174,7 +178,7 @@ static UInt8 AddrLines(UInt32 cs0, UInt16 upper, UInt32 *bad)
 			*bad |= 2UL << line;
 			continue;
 		}
-		if (!Program(cs0, word, 0) || Get(cs0, word) != 0)
+		if (!SbFlashProgram(cs0, word, 0) || Get(cs0, word) != 0)
 			return SB_FLASH_PROGRAM;
 	}
 	for (line = SECTOR_BITS; line < upper; line++) {

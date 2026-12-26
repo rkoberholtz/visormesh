@@ -1,0 +1,46 @@
+#include "ids.h"
+
+APPLICATIONICONNAME ID 1000 "VM Updater"
+ICONFAMILY "resources/icon/large1.bmp" "" "resources/icon/large4.bmp" "resources/icon/large8.bmp" TRANSPARENT 255 255 255
+SMALLICONFAMILY "resources/icon/small1.bmp" "" "resources/icon/small4.bmp" "resources/icon/small8.bmp" TRANSPARENT 255 255 255
+
+FORM ID UpdForm AT (0 0 160 160)
+USABLE
+BEGIN
+  TITLE "VisorMesh Module Updater"
+  BUTTON "Write Module" ID UpdWriteButton AT (4 144 AUTO AUTO)
+  BUTTON "Done" ID UpdDoneButton AT (PrevRight+8 PrevTop AUTO AUTO)
+END
+
+ALERT ID UpdConfirmAlert
+CONFIRMATION
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Write Module"
+  MESSAGE "This replaces everything in the module's flash. Leave the module in until it's done.\n\nThe Visor resets at the end."
+  BUTTONS "Write" "Cancel"
+END
+
+ALERT ID UpdStopAlert
+ERROR
+BEGIN
+  TITLE "Write Module"
+  MESSAGE "Nothing was written.\n\n^1"
+  BUTTONS "OK"
+END
+
+ALERT ID UpdOkAlert
+INFORMATION
+BEGIN
+  TITLE "Write Module"
+  MESSAGE "The module is written and checked. The Visor will now reset.\n\nThen take the module out and put it back in: VisorMesh should open."
+  BUTTONS "Reset"
+END
+
+ALERT ID UpdBadAlert
+ERROR
+BEGIN
+  TITLE "Write Module"
+  MESSAGE "Writing failed: ^1 at ^2.\n\nThe module has no software on it now, but can be written again. The Visor will reset."
+  BUTTONS "Reset"
+END

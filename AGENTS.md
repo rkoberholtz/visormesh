@@ -23,6 +23,7 @@ VisorMesh is a MeshCore client for the Handspring Visor Neo (Palm OS 3.5.2H). Th
 cd palm-client
 make          # build/visormesh.prc (in the visormesh-palm Docker image if m68k-palmos-gcc isn't installed)
 make test     # host-side tests (protocol, text layout, scopes, map, SB-LoRa simulation)
+make rom      # build/VMUpdater.prc: the module's flash image and its writer (module/); install-rom is the user's
 make map      # Map basemap PDB (tools/make_map.py); install-map is the user's, like install
 ```
 

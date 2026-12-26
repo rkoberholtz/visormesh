@@ -30,7 +30,8 @@
 #ifndef VM_SECTIONS_H
 #define VM_SECTIONS_H
 
-#if defined(__palmos__) && !defined(__clang__)   /* clang: the editor's checker, which rejects the section name */
+/* VM_ONE_SEGMENT: the module apps (module/), which borrow files from here. */
+#if defined(__palmos__) && !defined(__clang__) && !defined(VM_ONE_SEGMENT)   /* clang: the editor's checker, which rejects the section name */
 #define VM_SECT2 __attribute__ ((section ("vmcode2")))
 #define VM_SECT3 __attribute__ ((section ("vmcode3")))
 #define VM_SECT4 __attribute__ ((section ("vmcode4")))

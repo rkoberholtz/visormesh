@@ -38,6 +38,7 @@ WRAPPERS = {
     ('contact_form.c', 'Status'): 149,           # the 153-wide gadget's bottom row, x + 2
     ('convo_form.c', 'TextWithMentions'): None,  # draws lines text.c has already wrapped
     ('ports.c', 'DrawLine'): None,               # formatted lines, cut at the edge
+    ('updater.c', 'Line'): 152,                  # from x 8
     ('preview_form.c', 'Row'): None,             # sample rows, cut to their columns
 }
 ALERT_X, ALERT_GAP, ALERT_PAD, ALERT_RIGHT = 4, 4, 12, 156

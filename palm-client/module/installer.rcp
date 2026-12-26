@@ -1,0 +1,21 @@
+#include "ids.h"
+
+APPLICATIONICONNAME ID 1000 "VM Module"
+ICONFAMILY "resources/icon/large1.bmp" "" "resources/icon/large4.bmp" "resources/icon/large8.bmp" TRANSPARENT 255 255 255
+SMALLICONFAMILY "resources/icon/small1.bmp" "" "resources/icon/small4.bmp" "resources/icon/small8.bmp" TRANSPARENT 255 255 255
+
+ALERT ID InsFailAlert
+ERROR
+BEGIN
+  TITLE "VisorMesh Module"
+  MESSAGE "VisorMesh couldn't be installed from the module.\n\n^1"
+  BUTTONS "OK"
+END
+
+ALERT ID InsOldAlert
+WARNING
+BEGIN
+  TITLE "VisorMesh Module"
+  MESSAGE "The module has a newer VisorMesh, but it couldn't be installed.\n\n^1\n\nThe one you have will open."
+  BUTTONS "OK"
+END

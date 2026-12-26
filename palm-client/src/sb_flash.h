@@ -49,6 +49,14 @@ Boolean SbFlashId(UInt32 cs0, UInt16 id[2]) VM_SECT5;
  */
 UInt8   SbFlashTest(UInt32 cs0, UInt32 csSize, const UInt16 id[2], UInt32 *bad) VM_SECT5;
 
+/*
+ * For the module updater (module/rom_write.c). word: from csSlot0, in 16-bit
+ * words; sector: a word in the 64 KB sector to erase. False: the chip didn't
+ * finish, and is back to reading. Neither checks what was written.
+ */
+Boolean SbFlashProgram(UInt32 cs0, UInt32 word, UInt16 val) VM_SECT5;
+Boolean SbFlashErase(UInt32 cs0, UInt32 sector) VM_SECT5;
+
 #ifndef __palmos__
 UInt32 SimTicks(void);         /* supplied by the test: 100 a second */
 #endif
