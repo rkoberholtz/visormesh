@@ -171,6 +171,8 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 | Interrupt | "ok": the UART raises one and the Visor's handler runs. If not, the Radio step polls instead | "didn't arrive": the path U2 pin 21 to U4 pin 1, U4 pin 6 to J1 pin 16, or a bridge from J1 pin 16 to 15 or 17. "Didn't raise it": U2 |
 | Radio | DEVICE_INFO from the XIAO | U5, U6, or the XIAO's D6 and D7 joints |
 
+**Known fault: bridge U2 pins 21 and 22.** TI's datasheet gives INTA as pin 21 in its table but pin 22 in the RHB package drawing, and the board used 21. On the first board the UART raised its interrupt and it never left U2 (not yet confirmed by the fix). Pins 21 and 22 are neighbours on U2's right side, 4th and 3rd from the top, so a solder bridge joins them. It's safe: the other pin is INTB, which floats because channel B is never set up. Don't bridge on to 23 (RTSA, an output) or 20 (A1).
+
 Two things only a real board can show: that a message wakes a sleeping Visor (the driver holds IRQ\* with the UART's THR empty interrupt), and what the module draws while the Visor sleeps. The UART has no sleep mode, so expect a few mA against the slot's 100 µA limit, and take the module out when it isn't in use.
 
 A blank flash is expected at first: with no valid header on it, the Visor shouldn't find an app on the module (untested).
