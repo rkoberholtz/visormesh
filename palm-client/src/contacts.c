@@ -13,7 +13,7 @@ static Err UpsertContact(const VmContact *c, void *ctx) VM_SECT4;
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshContacts";
 #define DB_TYPE     'cont'
-#define LIST_TRIES  3      /* downloads, when the link loses bytes (vmErrDamaged) */
+#define LIST_TRIES  5      /* downloads, when the link loses bytes (vmErrDamaged) */
 
 static DmOpenRef gDb = 0;
 static UInt32 gLastMod = 0;    /* newest lastmod of the last download in this run; 0: none yet */

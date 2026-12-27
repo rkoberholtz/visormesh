@@ -598,12 +598,67 @@ static Err NextContact(void *ctx, VmContact *c, Boolean *end)
 	return VmParseContact(gDecoder.payload, gDecoder.len, c) ? errNone : vmErrBadReply;
 }
 
+/*
+ * The list is held in memory until it's all in, then stored: the radio sends
+ * it without a pause, and a database record takes longer to add than a
+ * contact takes to arrive, so the Slot link's buffer filled up and lost some.
+ */
+#define HOLD_BLOCK   64      /* contacts per block, 5.4 KB: easier to find room for than one of 30 KB */
+#define HOLD_BLOCKS  8
+#define HOLD_SPARE   8       /* contacts the radio hears of while it's sending */
+
+typedef struct {
+	VmContact *block[HOLD_BLOCKS];
+	UInt16     n, max;
+} ContactHold;
+
+static void HoldFree(ContactHold *h)
+{
+	UInt16 i;
+
+	for (i = 0; i < HOLD_BLOCKS; i++)
+		if (h->block[i])
+			MemPtrFree(h->block[i]);
+}
+
+/* False, with nothing held, if there isn't the memory. */
+static Boolean HoldInit(ContactHold *h, UInt32 total)
+{
+	MemSet(h, sizeof(*h), 0);
+	total += HOLD_SPARE;
+	if (total > HOLD_BLOCK * HOLD_BLOCKS)
+		return false;
+	while (h->max < total) {
+		VmContact *b = MemPtrNew(sizeof(VmContact) * HOLD_BLOCK);
+
+		if (!b) {
+			HoldFree(h);
+			return false;
+		}
+		h->block[h->max / HOLD_BLOCK] = b;
+		h->max += HOLD_BLOCK;
+	}
+	return true;
+}
+
+static Err HoldContact(const VmContact *c, void *ctx)
+{
+	ContactHold *h = (ContactHold *)ctx;
+
+	if (h->n >= h->max)
+		return vmErrBadReply;      /* far more than the radio said */
+	h->block[h->n / HOLD_BLOCK][h->n % HOLD_BLOCK] = *c;
+	h->n++;
+	return errNone;
+}
+
 Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod)
 {
 	UInt8 frame[VM_HEADER_LEN + 5];
 	VmContactLink link;
-	UInt32 lost;
-	UInt16 len;
+	ContactHold hold;
+	UInt32 lost, expect;
+	UInt16 len, i;
 	Err err;
 
 	if (!gConnected)
@@ -619,7 +674,14 @@ Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *cou
 	link.lost = LinkLost;
 	link.ctx = lastMod;
 	/* the count is of all the contacts, whatever since is */
-	return VmContactsRun(&link, lost, since ? 0 : *count, fn, ctx);
+	expect = since ? 0 : *count;
+	if (!HoldInit(&hold, *count))
+		return VmContactsRun(&link, lost, expect, fn, ctx);     /* short of memory: store as they come */
+	err = VmContactsRun(&link, lost, expect, HoldContact, &hold);
+	for (i = 0; err == errNone && i < hold.n; i++)
+		err = UserWaiting() ? vmErrCancelled : fn(&hold.block[i / HOLD_BLOCK][i % HOLD_BLOCK], ctx);
+	HoldFree(&hold);
+	return err;
 }
 
 Err SessionGetChannel(UInt8 slot, VmChannel *out)
