@@ -32,7 +32,7 @@ openscad -D 'part="cover"' -o sb-lora-case-cover.stl sb_lora_case.scad
 
 1. **Check against a Memplug** the parts the drawing leaves open: how deep the narrower label face is (`lip_h`, 1.6 mm from nkorth's cover), and the outer-end latch features: which face the 3.58 mm grooves 4.70 mm from each side and the 0.90 mm corner recesses are on, and how deep and long they are (`latch_*`, now 1.0 mm deep into the inner face).
 2. **Thin walls:** at the connector end the wall under J1 is about 0.7 mm, and between J1 and each keying slot about 0.7 mm. Print a test of the first 15 mm to check they come out and that J1 fits.
-3. **Measure the radio boards and the LiPo:** the height of the XIAO with its USB-C and of the Wio with its u.FL plug above the carrier (`radio_h`), the pin stubs below it (`under_h`), and the cell when it arrives (`cell`). A cell up to about 41 mm wide and 42 mm long fits; its thickness sets how far the back stands out, and its leads (50 mm on the Jauch) have to reach BT1.
+3. **Measure the radio boards and the LiPo:** the height of the XIAO with its USB-C and of the Wio with its u.FL plug above the carrier (`radio_h`; a XIAO left on its pin header sits about 2 mm higher, which also moves the USB-C opening, `usb_z`), the pin stubs below it (`under_h`), and the cell when it arrives (`cell`). A cell up to about 41 mm wide and 42 mm long fits; its thickness sets how far the back stands out, and its leads (50 mm on the Jauch) have to reach BT1.
 4. **Rails:** print the cover and lid and check the cover slides in. The rails are 1.0 x 0.5 mm with 0.15 mm clearance.
 5. **Check the Visor's top end:** the bump sits against it, so make sure it clears the IR window and the stylus.
 

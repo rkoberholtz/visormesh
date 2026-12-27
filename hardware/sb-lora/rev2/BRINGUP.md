@@ -141,15 +141,19 @@ Then repeat step 2's checks that VSB, GND and 3V3X don't beep to each other.
 
 1. Unplug USB.
 2. Trim the Wio's pins flush underneath, so nothing can pierce or short the cell.
-3. Fill the two oval holes under the XIAO (BAT+ and BAT-) with solder **from the back** of the board. The XIAO's battery contacts are on its underside, right over them, and this is their only connection: there are no jumper wires. Flux, a fine tip held in the hole for a few seconds, and enough solder to wick up to the XIAO's pad and leave the hole full. The holes are 1.9 mm apart, so keep them from joining. The four round holes by the USB end are for reflashing with a probe and can stay empty.
+3. Join the XIAO's BAT+ contact to the board. It's on the XIAO's underside, over the oval hole farther from the USB end, and that hole is its only connection. BAT- needs nothing: it's ground, which the XIAO's GND pin already joins.
+   - **XIAO flat on the board:** fill the BAT+ hole with solder **from the back**. Flux, a fine tip held in the hole for a few seconds, and enough solder to wick up to the XIAO's pad.
+   - **XIAO on its pin header** (the plastic strip leaves a gap of about 2 mm, which solder won't cross): use a wire thinner than 0.8 mm, such as a resistor leg. Tin one end, put it through the hole on to the XIAO's gold pad with flux, and heat the wire until it takes. Then solder it to the hole's rim on the back and trim it flush. Done this way on the first board.
+
+   The BAT- hole is 1.9 mm away, so keep solder and wire off it. The four round holes by the USB end are for reflashing with a probe and can stay empty.
 4. Check that **+** to **-** on the back doesn't beep. (A beep from a hole to its pad only tests the board's own track, not the joint to the XIAO.)
-5. With no cell fitted, plug USB in and measure from **+** to **-**: the XIAO's charger should give about 4 V, perhaps jumping about. 0 V means a hole hasn't reached the XIAO. Unplug USB again.
+5. With no cell fitted, plug USB in and measure from **+** to **-**: the XIAO's charger should give about 4 V, perhaps jumping about. 0 V means the BAT+ joint hasn't reached the XIAO. Unplug USB again.
 6. Check the cell's polarity with a meter. Don't trust the lead colours.
 7. Solder one lead at a time to the **+** and **-** pads on the back, with the other lead's end covered.
 
 | Check | Expect | If not |
 |---|---|---|
-| 3V3X with USB unplugged | About 3.3 V | The BAT+ or BAT- hole isn't filled up to the XIAO's pad, or the cell is flat or its protection has tripped (plug USB in for a minute) |
+| 3V3X with USB unplugged | About 3.3 V | The BAT+ joint hasn't reached the XIAO's pad, or the cell is flat or its protection has tripped (plug USB in for a minute) |
 | `companion_query.py ... 38 00` with USB plugged in | Bytes 3 and 4 of the reply (after `18 00`), low byte first, are the cell's voltage in mV: within about 0.1 V of the meter | With no cell the reading is meaningless, so check the joints |
 
 Optional: average current with a meter in series with the cell's + lead, USB unplugged. REV2.md estimates 7 to 10 mA, about two days from 600 mAh.
