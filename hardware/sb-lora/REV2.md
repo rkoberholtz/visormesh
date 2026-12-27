@@ -128,7 +128,7 @@ If JLC's review asks about copper at the board edge, or about the two small tabs
 
 **5. After ordering.** Tag the commit (`git tag hw-v0.2.1`) and add the order to `docs/progress.md`.
 
-**Fitted by hand** (`hand_fit_parts.csv`): J1 (pushed on with the board's tabs in its ear holes, then both rows soldered), the XIAO (flat on its castellated pads; on its pin header it sits about 2 mm up, so BAT+ needs a wire, see BRINGUP.md step 5, and the draft case needs more height), the Wio (pins through, cut flush), the LiPo, and the test points. JP2 is bridged and JP1 open from the factory.
+**Fitted by hand** (`hand_fit_parts.csv`): J1 (pushed on with the board's tabs in its ear holes, then both rows soldered), the XIAO (flat on its castellated pads; on its pin header it sits about 2 mm up, so BAT+ needs a wire, see BRINGUP.md step 5; the draft case allows for it), the Wio (pins through, cut flush), the LiPo, and the test points. JP2 is bridged and JP1 open from the factory.
 
 ## Ordering (PCBWay)
 

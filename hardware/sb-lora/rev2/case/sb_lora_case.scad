@@ -63,7 +63,10 @@ conn_z = end_step + 2.80;       // [3] contact centre line, 2.80 from the recess
                                 // The straddle J1 centres its contacts on the board's mid-plane.
 part_h = 1.25;      // tallest in-slot part (README: all 1.25 mm or less)
 parts_y = 14;       // in-slot parts start this far from the connector face (C1 at about 15 mm)
-radio_h = 5.0;      // MEASURE: tallest of the XIAO (with USB-C) and the Wio (with u.FL plug) above the board
+xiao_lift = 2.5;    // MEASURE: gap under the XIAO: 0 flat on the board, 2.5 on its pin header (the first board)
+xiao_h = 4.4;       // MEASURE: the XIAO itself, from its underside to the top of its USB-C
+wio_h = 5.0;        // MEASURE: the Wio with its u.FL plug, above the board
+radio_h = max(xiao_lift + xiao_h, wio_h);
 under_h = 1.5;      // MEASURE: XIAO pads / Wio pin stubs below the board
 wall = 1.6;         // bump walls and floors (4 perimeters at 0.4 mm)
 
@@ -80,12 +83,18 @@ back_y0 = end_l + 1.0;                          // tray's connector end, clear o
 cell_y0 = back_y0 + 1.2;
 cell_y1 = cell_y0 + cell[1] + 0.6;
 cell_x0 = (slot_w - cell[0]) / 2 - 0.3;
-cell_floor = parts_z - 0.8;                     // 0.8 floor over the parts
-cell_z0 = cell_floor - cell[2] - 0.3;           // cell's outer face; the cover sits on it
+ant = [42, 10, 0.5];                            // flex 915 MHz FPC antenna, in the lid's ceiling (MEASURE the one bought)
+rail = [1.0, 0.5];                              // the cover's rails: into the tray walls, and thickness
+rail_gap = 0.15;                                // clearance around them in the lid's grooves
+radio_z0 = pcb_top - radio_h - 0.6;             // radio cavity's ceiling
+// Cell's outer face; the cover sits on it, and slides in over the radio boards. So it's set by whichever
+// stands out further: the cell on 0.8 of floor over the parts, or the lid over the antenna, with 0.4 left
+// where the rail grooves cross it.
+cell_z0 = min(parts_z - 0.8 - cell[2] - 0.3, radio_z0 - ant[2] - (rail[1] + 2 * rail_gap) - 0.4);
+cell_floor = cell_z0 + cell[2] + 0.3;
 back_z = cell_z0 - 0.8;                         // cover's outer face: the module's back
 radio_y0 = slot_l + 1.0;                        // radio cavity start: 1.4 mm for the LiPo leads before the boards
-rail = [1.0, 0.5];                              // the cover's rails: into the tray walls, and thickness
-assert(cell_floor >= 0.8, "conn_z leaves no room for the in-slot parts and the tray floor");
+assert(parts_z - cell_floor >= 0.8 - e, "less than 0.8 mm of floor between the in-slot parts and the cell");
 assert(parts_y >= back_y0, "in-slot parts start under the tray's connector end");
 assert(cell_y1 + 0.8 <= radio_y0, "the cell reaches the radio boards");
 assert(cell[0] + 0.6 + 2 * (rail[0] + 1.6) <= back_w, "tray walls too thin for the rails");
@@ -100,17 +109,25 @@ j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: t
 
 // ---- extension bump ----
 bump_y1 = pcb_y1 + clr + 4.5;                       // room for the screw bosses past the board end
-radio_z0 = pcb_top - radio_h - 0.6;                 // radio cavity's ceiling
 bump_top = min(back_z, radio_z0 - wall);            // outermost z (negative: stands proud of the Visor)
 bump_bot = pcb_bot + under_h + 0.5 + wall;
 // USB-C on the XIAO, in the board end wall (x from the board, z from the XIAO's height)
 usb_x = 14.58;
-usb_z = pcb_top - 2.8;
+usb_z = pcb_top - xiao_lift - (xiao_h - 1.6);
 usb_open = [12.6, 6.8];                             // plug overmould clearance
-// M2 x 10 screws through the cover and the lid into the base, at the bump's far corners
+usb_z1 = usb_z + usb_open[1] / 2 + (xiao_lift > 0 ? 0.5 : 0);   // a header strip can be 0.5 thinner
+usb_top = usb_z - usb_open[1] / 2;
+usb_z0 = usb_top - cell_z0 < 0.8 ? cell_z0 - e : usb_top;       // no sliver of lid over it: the cover closes it
+assert(usb_top >= cell_z0, "the USB-C opening runs into the cover");
+assert(pcb_top - usb_z1 >= 0.8 || xiao_lift == 0, "too little lid under the USB-C opening");
+// M2 x 12 screws (x 10 with the XIAO flat) through the cover and the lid into the base, at the bump's far corners
 screw_xy = [[3.6, bump_y1 - 3.0], [slot_w - 3.6, bump_y1 - 3.0]];
-// flex 915 MHz FPC antenna, stuck to the lid's ceiling over the radio boards (MEASURE the one bought)
-ant = [42, 10, 0.5];
+screw_l = 12;
+screw_head = 1.2;                                   // counterbore
+screw_pilot = bump_bot - 0.5;                       // the pilot hole's end
+assert(bump_top + screw_head + screw_l <= screw_pilot, "the screws are too long");
+assert(bump_top + screw_head + screw_l >= pcb_top + 2.5, "the screws are too short");
+// the antenna, over the radio boards
 ant_xy = [(slot_w - 42) / 2, pcb_y1 - 12];
 
 module taper(w0, w1, z0, z1) {   // a slab across the slot, w0 wide at y = 0 and w1 at slot_l, centred
@@ -192,18 +209,18 @@ module cavities() {
 	// J1 body and tails at the connector end, open to the Visor's connector
 	translate([(slot_w - j1_w) / 2, -1, conn_z - j1_h / 2]) cube([j1_w, pcb_y0 + j1_tail + clr + 1, j1_h]);
 	// USB-C opening in the far wall
-	translate([usb_x - usb_open[0] / 2, pcb_y1, usb_z - usb_open[1] / 2]) cube([usb_open[0], bump_y1 - pcb_y1 + 1, usb_open[1]]);
+	translate([usb_x - usb_open[0] / 2, pcb_y1, usb_z0]) cube([usb_open[0], bump_y1 - pcb_y1 + 1, usb_z1 - usb_z0]);
 	// antenna pocket in the lid's ceiling
 	translate([ant_xy[0], ant_xy[1], radio_z0 - ant[2]]) cube([ant[0], ant[1], ant[2] + e]);
 }
 
-module screws(top) {          // M2 x 10 self-tappers: clearance in the cover and lid, pilot in the base
+module screws(top) {          // M2 self-tappers: clearance in the cover and lid, pilot in the base
 	for (p = screw_xy) translate([p[0], p[1], 0]) {
 		if (top) {
 			translate([0, 0, bump_top - e]) cylinder(d = 2.3, h = pcb_top - bump_top + 2 * e);
-			translate([0, 0, bump_top - e]) cylinder(d = 4.0, h = 1.2 + e);   // head counterbore
+			translate([0, 0, bump_top - e]) cylinder(d = 4.0, h = screw_head + e);   // head counterbore
 		} else
-			translate([0, 0, pcb_top - e]) cylinder(d = 1.7, h = bump_bot - 0.8 - pcb_top);
+			translate([0, 0, pcb_top - e]) cylinder(d = 1.7, h = screw_pilot - pcb_top + e);
 	}
 }
 
@@ -231,7 +248,7 @@ module piece(n) {             // 0 base, 1 lid, 2 cover
 	if (n == 2) rails(0);
 }
 
-module lid() { difference() { piece(1); rails(0.15); } }
+module lid() { difference() { piece(1); rails(rail_gap); } }
 
 if (part == "base") piece(0);
 else if (part == "lid") lid();
