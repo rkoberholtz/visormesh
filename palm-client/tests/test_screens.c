@@ -181,10 +181,37 @@ static void test_flash(void)
 	CHECK(wrapped(s, 154) <= 2);
 }
 
+/* Home: the unread count stays clear of the age and the name ("1" by "25m" read as 125m in the large font). */
+static void test_home(void)
+{
+	static const UInt32 ages[] = { 5, 300, 1500, 3599, 3600, 82800UL, 86400UL * 28, 86400UL * 364, 31536000UL * 2 };
+	static const unsigned counts[] = { 1, 2, 12, 99, 999 };
+	Char age[12], badge[8];
+	Int16 badgeR, nameW, ageW, badgeW;
+	UInt16 i, j;
+
+	for (i = 0; i < sizeof(ages) / sizeof(ages[0]); i++) {
+		TxtFormatAge(age, ages[i]);
+		ageW = TxtWidth(age, (UInt16)strlen(age), TxtSmallWidth);
+		for (j = 0; j < sizeof(counts) / sizeof(counts[0]); j++) {
+			sprintf(badge, "%c%u", GLYPH_COMPANION, counts[j]);
+			badgeW = TxtWidth(badge, (UInt16)strlen(badge), TxtSmallWidth);
+			ScrHomeRow(ageW, badgeW, &badgeR, &nameW);
+			CHECK(SCR_HOME_AGE_R - ageW - badgeR >= SCR_HOME_GAP);
+			CHECK(SCR_HOME_NAME_X + nameW + 2 <= badgeR - badgeW);
+			CHECK(nameW >= 35);     /* still shows some of the name */
+		}
+		ScrHomeRow(ageW, 0, &badgeR, &nameW);
+		CHECK(nameW == SCR_HOME_NAME_W);
+	}
+}
+
 int main(void)
 {
 	test_flash();
+	test_home();
 	gTxtLarge = 1;
+	test_home();
 	test_secs();
 	test_stats();
 	test_node();

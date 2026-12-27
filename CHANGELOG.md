@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - The Slot link and Options > SB-LoRa Test are for the SB-LoRa rev 2 board (a TL16C2550 UART on the slot's bus), and no longer work with rev 1. Boards marked v0.2 need U2 pins 21 and 22 bridged.
 - The SB-LoRa Test also reads the module's flash IDs and checks that every data and address line reaches the flash, naming the ones that don't.
 
+### Fixed
+
+- Home, large text: the unread count sat right against the age, so 1 unread message from 25 minutes ago read as "125m". They're now kept apart, and a long name is cut to fit.
+
 ## [0.2] - 2026-12-07
 
 ### Added

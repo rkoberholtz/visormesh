@@ -14,6 +14,7 @@
 #include "ui/text.h"
 #include "ui/rowlist.h"
 #include "ui/title.h"
+#include "screen_fmt.h"
 #include "home_form.h"
 #include "mutes.h"
 #include "scopes.h"
@@ -34,10 +35,6 @@ static Boolean HoldDirect(const VmConvRow *r, const RectangleType *b) VM_SECT2;
 static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 
 #define HOME_MAX_ROWS 64
-#define NAME_X     8
-#define NAME_W     56
-#define BADGE_R    84
-#define AGE_R      100
 #define PREVIEW_X  103
 
 static VmConvRow *gRows = NULL;
@@ -49,7 +46,8 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	const VmConvRow *r = &gRows[row];
 	FontID old = FntSetFont(vmSmallFont);
 	Coord x = b->topLeft.x, y = b->topLeft.y, right = x + b->extent.x;
-	Char buf[12];
+	Char badge[8], age[12];
+	Int16 badgeR, nameW;
 
 	if (r->kind == VM_ROW_SECTION) {
 		FntSetFont(old);
@@ -57,21 +55,24 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		return;
 	}
 	WinDrawChars(&r->marker, 1, x + 1, y);
-	DrawCut(r->name, x + NAME_X, y, NAME_W);
+	badge[0] = age[0] = 0;
 	if (r->failed) {
-		buf[0] = GLYPH_FAILED;
-		buf[1] = 0;
-		DrawRight(buf, x + BADGE_R, y);
+		badge[0] = GLYPH_FAILED;
+		badge[1] = 0;
 	} else if (r->unread) {
 		/* open circle: a muted channel's unread */
-		StrPrintF(buf, "%c%u", r->muted ? GLYPH_UNKNOWN : GLYPH_COMPANION, r->unread);
-		DrawRight(buf, x + BADGE_R, y);
+		StrPrintF(badge, "%c%u", r->muted ? GLYPH_UNKNOWN : GLYPH_COMPANION, r->unread);
 	}
 	if (r->last) {
 		UInt32 now = SessionNow();
 
-		TxtFormatAge(buf, now > r->last ? now - r->last : 0);
-		DrawRight(buf, x + AGE_R, y);
+		TxtFormatAge(age, now > r->last ? now - r->last : 0);
+	}
+	ScrHomeRow(FntCharsWidth(age, StrLen(age)), FntCharsWidth(badge, StrLen(badge)), &badgeR, &nameW);
+	DrawCut(r->name, x + SCR_HOME_NAME_X, y, nameW);
+	DrawRight(badge, x + badgeR, y);
+	if (r->last) {
+		DrawRight(age, x + SCR_HOME_AGE_R, y);
 		DrawCut(r->preview, x + PREVIEW_X, y, right - (x + PREVIEW_X));
 	}
 	FntSetFont(old);

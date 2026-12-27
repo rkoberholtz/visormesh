@@ -23,6 +23,15 @@ void   ScrSecs(Char *out, UInt32 secs) VM_SECT5;
 #define SCR_STATS_LINES 9
 UInt16 ScrStatsLines(const VmStats *st, const VmBattery *batt, Boolean hasBatt, Char lines[][SCR_LINE]) VM_SECT5;
 
+/* Home's row columns, from the row's left edge. */
+#define SCR_HOME_NAME_X   8
+#define SCR_HOME_NAME_W   56
+#define SCR_HOME_BADGE_R  84
+#define SCR_HOME_AGE_R    100
+#define SCR_HOME_GAP      4     /* between the badge and the age: closer, "1" and "25m" read as 125m */
+/* Where a Home row's badge ends and how wide its name can be, given the widths of its age and badge (0 = none). */
+void   ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW) VM_SECT5;
+
 /* Node: "Visor 11/8 14:02 (UTC-5:00)" */
 void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
 /* Node: "Radio 11/8 19:02 UTC, sys 300", or "... UTC: MISMATCH"; radio NULL while it's unknown. */

@@ -280,3 +280,16 @@ void ScrFlashLines(Char *out, Char kind, UInt32 lines)
 		PutNum(out, &i, more, 1);
 	}
 }
+
+void ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW)
+{
+	Int16 room;
+
+	*badgeR = SCR_HOME_AGE_R - ageW - SCR_HOME_GAP;
+	if (*badgeR > SCR_HOME_BADGE_R)
+		*badgeR = SCR_HOME_BADGE_R;
+	*nameW = SCR_HOME_NAME_W;
+	room = *badgeR - badgeW - 2 - SCR_HOME_NAME_X;
+	if (badgeW && *nameW > room)
+		*nameW = room;
+}
