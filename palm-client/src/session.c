@@ -572,6 +572,13 @@ Err SessionCommand(const UInt8 *frame, UInt16 len)
 	return Request(frame, len, VM_RESP_OK, 2);
 }
 
+static UInt16 gListLost[4];    /* the last damaged list: see SessionListLost */
+
+void SessionListLost(Char *out)
+{
+	StrPrintF(out, "List damaged (U%u R%u, %u/%u).", gListLost[0], gListLost[1], gListLost[2], gListLost[3]);
+}
+
 static UInt32 LinkLost(void *ctx)
 {
 	UInt16 uart, ring;
@@ -657,7 +664,7 @@ Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *cou
 	UInt8 frame[VM_HEADER_LEN + 5];
 	VmContactLink link;
 	ContactHold hold;
-	UInt32 lost, expect;
+	UInt32 lost;
 	UInt16 len, i;
 	Err err;
 
@@ -674,10 +681,17 @@ Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *cou
 	link.lost = LinkLost;
 	link.ctx = lastMod;
 	/* the count is of all the contacts, whatever since is */
-	expect = since ? 0 : *count;
 	if (!HoldInit(&hold, *count))
-		return VmContactsRun(&link, lost, expect, fn, ctx);     /* short of memory: store as they come */
-	err = VmContactsRun(&link, lost, expect, HoldContact, &hold);
+		return VmContactsRun(&link, lost, fn, ctx);     /* short of memory: store as they come */
+	err = VmContactsRun(&link, lost, HoldContact, &hold);
+	if (err == vmErrDamaged) {
+		UInt32 now = LinkLost(NULL);
+
+		gListLost[0] = (UInt16)(now >> 16) - (UInt16)(lost >> 16);
+		gListLost[1] = (UInt16)now - (UInt16)lost;
+		gListLost[2] = hold.n;
+		gListLost[3] = (UInt16)*count;
+	}
 	for (i = 0; err == errNone && i < hold.n; i++)
 		err = UserWaiting() ? vmErrCancelled : fn(&hold.block[i / HOLD_BLOCK][i % HOLD_BLOCK], ctx);
 	HoldFree(&hold);

@@ -26,11 +26,10 @@ Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone)
 	return err;
 }
 
-Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore, UInt32 expect,
+Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore,
                   Err (*add)(const VmContact *c, void *ctx), void *addCtx)
 {
 	VmContact c;
-	UInt32 got = 0;
 	Boolean end, damaged;
 	Err err;
 
@@ -45,12 +44,11 @@ Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore, UInt32 expect,
 		if (err != errNone)
 			return err;
 		if (end)
-			return damaged || got < expect ? vmErrDamaged : errNone;
+			return damaged ? vmErrDamaged : errNone;
 		if (damaged)
 			continue;
 		err = add(&c, addCtx);
 		if (err != errNone)
 			return err;
-		got++;
 	}
 }

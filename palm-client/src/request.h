@@ -73,12 +73,13 @@ typedef struct {
 
 /*
  * Reads the list, passing each contact to add. lostBefore is lost() from
- * before the request went out. expect is how many should come (0: unknown).
+ * before the request went out. The number of contacts can't be checked: the
+ * radio's count includes any with no last-modified time, which it never sends.
  * Once bytes are lost nothing more is passed on, since a frame with a gap can
  * still parse, but the list is read to its end: the radio refuses to start
- * another before that. Then, or if contacts are missing, it's vmErrDamaged.
+ * another before that. Then it's vmErrDamaged.
  */
-Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore, UInt32 expect,
+Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore,
                   Err (*add)(const VmContact *c, void *ctx), void *addCtx);
 
 #endif

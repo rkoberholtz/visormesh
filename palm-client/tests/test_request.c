@@ -139,7 +139,7 @@ static Err Take(const VmContact *c, void *ctx)
 	return errNone;
 }
 
-static Err List(int at, int len, UInt32 expect, int counted)
+static Err List(int at, int len)
 {
 	VmContactLink l;
 
@@ -150,8 +150,7 @@ static Err List(int at, int len, UInt32 expect, int counted)
 	gapAt = at;
 	gapLen = len;
 	VmDecoderReset(&dec);
-	lostCount = counted ? 0 : 1000;
-	return VmContactsRun(&l, lostCount, expect, Take, 0);
+	return VmContactsRun(&l, lostCount, Take, 0);
 }
 
 static void test_contacts(void)
@@ -159,19 +158,19 @@ static void test_contacts(void)
 	int at, len;
 
 	BuildList();
-	CHECK(List(-1, 0, LIST_N, 1) == errNone && taken == LIST_N && !blank);
-	CHECK(List(-1, 0, 0, 1) == errNone && taken == LIST_N);          /* since a time: count unknown */
-	CHECK(List(-1, 0, LIST_N + 1, 1) == vmErrDamaged);              /* one never came, with nothing counted lost */
+	CHECK(List(-1, 0) == errNone && taken == LIST_N && !blank);
+	lostCount = 1000;                                       /* lost before the request: not this list's */
+	CHECK(List(-1, 0) == errNone && taken == LIST_N);
 
 	/* any gap, anywhere: reported, and nothing wrong passed on */
 	for (at = 0; at < streamLen; at++)
 		for (len = 1; len <= 40 && at + len <= streamLen; len += 3) {
-			CHECK(List(at, len, LIST_N, 1) == vmErrDamaged);
+			CHECK(List(at, len) == vmErrDamaged);
 			CHECK(!blank);
 		}
 	/* a silent radio, with nothing lost, is still no reply */
 	streamLen = 151 * 2;
-	CHECK(List(-1, 0, LIST_N, 1) == vmErrNoReply && taken == 2);
+	CHECK(List(-1, 0) == vmErrNoReply && taken == 2);
 }
 
 int main(void)

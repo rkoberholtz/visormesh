@@ -108,6 +108,12 @@ Err     SessionRefresh(void);
  * download (the rest of the list is left in the radio's output).
  */
 typedef Err (*SessionContactFn)(const VmContact *c, void *ctx);
+/*
+ * After vmErrDamaged: what that one download lost, up to 38 characters: UART
+ * overruns (U), bytes dropped with the ring full (R), and how many contacts
+ * had come of the radio's total before the first loss.
+ */
+void    SessionListLost(Char *out);
 Err     SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod);
 
 /* Now as Unix seconds (UTC), from the Visor's local clock and the UTC offset. */
