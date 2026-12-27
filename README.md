@@ -10,17 +10,17 @@ See [docs/design.md](docs/design.md) for the architecture and the reasons behind
 
 ![SB-LoRa milestones](docs/images/progress.svg)
 
-The Palm app works today over the Visor's USB cradle, through a bridge on a Mac to the radio's UART. The SB-LoRa module puts the radio in the Springboard slot instead. Its milestones:
+The Palm app works over the Visor's USB cradle, through a bridge on a Mac to the radio's UART, and now with the radio in the Springboard slot, on the first SB-LoRa rev 2 board. The module's milestones:
 
 1. **Palm app over USB:** conversations, channels, contacts, node settings and a map, running on a Visor Neo.
 2. **Radio firmware:** MeshCore's companion firmware patched to also talk on the XIAO's D6/D7 UART.
 3. **Rev 1 built:** boards made by JLCPCB (`hw-v0.1`). Its connector part went obsolete and the 1.6 mm board is too thick for the replacement, so it stays a test board.
 4. **Rev 2 designed:** 4 layers, 0.8 mm, around the measured MCS-068SMA1 connector, with flash so the app loads when the module goes in. DRC clean.
-5. **Rev 2 ordered** (in progress): fab files for JLCPCB and PCBWay, see [REV2.md](hardware/sb-lora/REV2.md#ordering-pcbway).
+5. **Rev 2 ordered:** fab files for JLCPCB and PCBWay, see [REV2.md](hardware/sb-lora/REV2.md#ordering-pcbway).
 6. **Rev 2 assembled:** connector, XIAO, Wio and LiPo fitted by hand.
 7. **Visor sees the module:** the slot reports the card and the flash ID reads back.
-8. **App loads from the module's flash** on insertion.
-9. **Radio over the slot:** a companion query round trip through the Springboard UART.
+8. **App loads from the module's flash** on insertion (in progress): written, not tried on the Visor yet.
+9. **Radio over the slot:** it connects, loads contacts and receives messages through the Springboard UART.
 10. **Case and daily use:** the 3D-printed case fitted, and the module in everyday use.
 
 The dated log is in [docs/progress.md](docs/progress.md).
