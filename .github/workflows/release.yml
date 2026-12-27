@@ -1,6 +1,7 @@
 # GitHub version of .gitea/workflows/release.yml: a v* tag (hardware tags are
 # hw-v*, so they don't match) builds and tests the Palm app and publishes
-# visormesh-<tag>.prc with SHA256SUMS as a GitHub release. The tag must match
+# visormesh-<tag>.prc and VMUpdater-<tag>.prc (puts it on an SB-LoRa module)
+# with SHA256SUMS as a GitHub release. The tag must match
 # the VERSION resource in palm-client/resources/visormesh.rcp, and CHANGELOG.md
 # must have an entry for it, which becomes the release notes.
 name: release
@@ -33,12 +34,13 @@ jobs:
 
       - name: Build and test
         working-directory: palm-client
-        run: make && make test
+        run: make && make rom && make test
 
       - name: Package
         run: |
           mkdir -p dist notes
           cp palm-client/build/visormesh.prc "dist/visormesh-$GITHUB_REF_NAME.prc"
+          cp palm-client/build/VMUpdater.prc "dist/VMUpdater-$GITHUB_REF_NAME.prc"
           (cd dist && sha256sum *.prc > SHA256SUMS)
           mv notes.txt notes/
 

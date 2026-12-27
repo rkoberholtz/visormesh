@@ -1,6 +1,6 @@
 # Builds and tests the Palm app on GitHub (the mirror of the Gitea repo) for
-# every push to main and every pull request. The .prc is kept as a workflow
-# artifact. Gitea ignores .github/workflows because .gitea/workflows exists.
+# every push to main and every pull request. The app and VM Updater are kept
+# as a workflow artifact. Gitea ignores .github/workflows because .gitea/workflows exists.
 name: build
 
 on:
@@ -22,10 +22,12 @@ jobs:
 
       - name: Build and test
         working-directory: palm-client
-        run: make && make test
+        run: make && make rom && make test
 
       - uses: actions/upload-artifact@v4
         with:
           name: visormesh-${{ github.sha }}
-          path: palm-client/build/visormesh.prc
+          path: |
+            palm-client/build/visormesh.prc
+            palm-client/build/VMUpdater.prc
           if-no-files-found: error

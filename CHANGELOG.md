@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- Releases include VM Updater (`VMUpdater-<version>.prc`), which writes VisorMesh to an SB-LoRa rev 2 module's flash. Until now it had to be built.
+
 ## [0.3] - 2026-12-27
 
 ### Added

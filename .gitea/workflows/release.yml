@@ -1,4 +1,5 @@
-# Builds the Palm app and publishes it as a release when a v* tag is pushed
+# Builds the Palm app, and VM Updater to put it on an SB-LoRa module, and
+# publishes both as a release when a v* tag is pushed
 # (hardware tags are hw-v*, so they don't match). The tag must match the
 # VERSION resource in palm-client/resources/visormesh.rcp, e.g. v0.2 for "0.2",
 # and CHANGELOG.md must have an entry for it, which becomes the release notes.
@@ -33,7 +34,7 @@ jobs:
 
       - name: Build and test
         working-directory: palm-client
-        run: make && make test
+        run: make && make rom && make test
 
       - name: Release
         env:
@@ -44,6 +45,7 @@ jobs:
           api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY"
           mkdir -p dist
           cp palm-client/build/visormesh.prc "dist/visormesh-$tag.prc"
+          cp palm-client/build/VMUpdater.prc "dist/VMUpdater-$tag.prc"
           (cd dist && sha256sum *.prc > SHA256SUMS)
 
           body=$(python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))' < notes.txt)
