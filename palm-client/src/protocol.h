@@ -236,6 +236,8 @@ Boolean VmParseHex(const Char *s, UInt8 *out, UInt16 n) VM_SECT2;
 UInt16  VmEncodeFrame(UInt8 *out, UInt16 outSize, const UInt8 *payload, UInt16 len) VM_SECT2;
 void    VmDecoderReset(VmFrameDecoder *d) VM_SECT2;
 Boolean VmDecoderFeed(VmFrameDecoder *d, UInt8 byte) VM_SECT2;
+/* Gives up on the frame coming in and makes what there is of it the payload; false if none of it came. */
+Boolean VmDecoderPartial(VmFrameDecoder *d) VM_SECT2;
 /* Takes what it can of a frame's payload in one go, never its last byte; returns how many. The rest go to VmDecoderFeed. */
 UInt16  VmDecoderTake(VmFrameDecoder *d, const UInt8 *p, UInt16 n) VM_SECT2;
 
@@ -285,6 +287,16 @@ Boolean VmParseContactsStart(const UInt8 *p, UInt16 len, UInt32 *count) VM_SECT2
 Boolean VmParseContact(const UInt8 *p, UInt16 len, VmContact *out) VM_SECT2;
 Boolean VmParseEndOfContacts(const UInt8 *p, UInt16 len, UInt32 *lastMod) VM_SECT2;
 Boolean VmParseMessage(const UInt8 *p, UInt16 len, VmMessage *out) VM_SECT2;
+/*
+ * Parses a message that came while the link was losing bytes, which the radio
+ * can't send again. partial: from VmDecoderPartial. A frame that lost some
+ * takes as many from the start of the next one, so without those it's whole.
+ * Otherwise *cut is set, out->text stops at the next frame, and it's false
+ * unless the time sent is within VM_SALVAGE_SECS of now: with bytes missing
+ * before it, the conversation would be wrong as well.
+ */
+#define VM_SALVAGE_SECS (60UL * 86400UL)
+Boolean VmSalvageMessage(const UInt8 *p, UInt16 len, Boolean partial, UInt32 now, VmMessage *out, Boolean *cut) VM_SECT2;
 Boolean VmParseChannelInfo(const UInt8 *p, UInt16 len, VmChannel *out) VM_SECT2;
 Boolean VmParseSent(const UInt8 *p, UInt16 len, VmSent *out) VM_SECT2;
 Boolean VmParseSendConfirmed(const UInt8 *p, UInt16 len, UInt32 *ack, UInt32 *tripMs) VM_SECT2;

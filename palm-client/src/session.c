@@ -42,6 +42,7 @@
 static VmFrameDecoder gDecoder;
 static Boolean gConnected = false;
 static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture or song as text (DataMessage) */
+static Boolean gMsgLost = false;      /* a message came too damaged to read: see SessionTakeMsgLost */
 static Boolean gLost = false;         /* the radio stopped answering: see SessionTakeLost */
 static UInt32  gHeardAt = 0;          /* ticks when the radio last sent anything */
 static Boolean gMsgWaiting = false;
@@ -217,7 +218,17 @@ static void DrainInput(void)
 typedef struct {
 	const UInt8 *frame, *codes;
 	UInt16 len, n;
+	Boolean repeat;             /* safe to send again: tries > 1 */
+	UInt16 uart, ring;          /* the link's loss counters as it went out */
 } ReqCtx;
+
+/* What to do when the link loses bytes during a request: a reply with a gap still parses. */
+#define LOSS_REPEAT  0    /* ask again, if the request is safe to repeat */
+#define LOSS_ALLOW   1    /* the caller checks (the contact list) */
+#define LOSS_KEEP    2    /* it can't be asked for again (a message): take what came, and set gDamaged */
+static UInt8   gOnLoss = LOSS_REPEAT;
+static Boolean gDamaged = false;
+static Boolean gPartial = false;     /* with gDamaged: the end of the frame never came */
 
 static Boolean ReqCancelled(void *ctx)
 {
@@ -235,6 +246,7 @@ static Err ReqSend(void *ctx)
 {
 	ReqCtx *c = (ReqCtx *)ctx;
 
+	TransportLost(&c->uart, &c->ring);
 	return TransportSend(c->frame, c->len);
 }
 
@@ -242,7 +254,22 @@ static Err ReqWait(void *ctx)
 {
 	ReqCtx *c = (ReqCtx *)ctx;
 
-	return WaitForAny(c->codes, c->n, VM_REPLY_TIMEOUT);
+	Err err = WaitForAny(c->codes, c->n, VM_REPLY_TIMEOUT);
+	UInt16 uart, ring, i;
+
+	TransportLost(&uart, &ring);
+	if ((uart == c->uart && ring == c->ring) || err == vmErrCancelled || gOnLoss == LOSS_ALLOW)
+		return err;
+	if (gOnLoss == LOSS_REPEAT)
+		return c->repeat ? vmErrNoReply : err;
+	gDamaged = true;
+	if (err == vmErrNoReply && VmDecoderPartial(&gDecoder))
+		for (i = 0; i < c->n; i++)
+			if (gDecoder.payload[0] == c->codes[i]) {
+				gPartial = true;
+				return errNone;
+			}
+	return err == errNone ? errNone : vmErrDamaged;
 }
 
 /*
@@ -261,6 +288,7 @@ static Err RequestAny(const UInt8 *frame, UInt16 len, const UInt8 *codes, UInt16
 	c.len = len;
 	c.codes = codes;
 	c.n = n;
+	c.repeat = tries > 1;
 	link.cancelled = ReqCancelled;
 	link.drain = ReqDrain;
 	link.send = ReqSend;
@@ -601,8 +629,12 @@ static Err ListStart(void *ctx, UInt32 *total)
 	ContactHold *h = (ContactHold *)ctx;
 	UInt8 frame[VM_HEADER_LEN + 5];
 	UInt16 len = VmBuildGetContacts(frame, sizeof(frame), h->since);
-	Err err = Request(frame, len, VM_RESP_CONTACTS_START, 2);
+	Err err;
 
+	/* a repeat would be refused: the radio is already sending the list */
+	gOnLoss = LOSS_ALLOW;
+	err = Request(frame, len, VM_RESP_CONTACTS_START, 2);
+	gOnLoss = LOSS_REPEAT;
 	if (err != errNone)
 		return err;
 	if (!VmParseContactsStart(gDecoder.payload, gDecoder.len, total))
@@ -825,6 +857,22 @@ static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m)
 	return true;
 }
 
+/* A message that lost bytes: parses what's left, with a note in the text. */
+static Boolean DamagedMessage(VmMessage *m, Boolean *cut)
+{
+	static Char note[] = " [part lost]";
+
+	if (!VmSalvageMessage(gDecoder.payload, gDecoder.len, gPartial, SessionNow(), m, cut))
+		return false;
+	if (*cut) {
+		MemMove(gDataText, m->text, m->textLen);
+		MemMove(gDataText + m->textLen, note, sizeof(note) - 1);
+		m->text = (const UInt8 *)gDataText;
+		m->textLen += sizeof(note) - 1;
+	}
+	return true;
+}
+
 Err SessionSyncMessages(void)
 {
 	/* every kind of frame the radio's queue holds, or one would time out and drop the link */
@@ -835,6 +883,7 @@ Err SessionSyncMessages(void)
 	UInt16 n;
 	VmMessage m;
 	VmMsgExtra ex;
+	Boolean cut;
 	Err err;
 
 	if (!gConnected)
@@ -842,14 +891,28 @@ Err SessionSyncMessages(void)
 	gMsgWaiting = false;
 	for (n = 0; n < VM_SYNC_MAX; n++) {
 		/* one try: a repeated SYNC_NEXT_MESSAGE would skip a message */
+		gOnLoss = LOSS_KEEP;
+		gDamaged = gPartial = cut = false;
 		err = RequestAny(frame, len, codes, sizeof(codes), 1);
+		gOnLoss = LOSS_REPEAT;
+		if (err == vmErrDamaged) {
+			gMsgLost = true;
+			continue;           /* there may be more behind it */
+		}
 		if (err != errNone)
 			return err;
 		if (gDecoder.payload[0] == VM_RESP_NO_MORE_MESSAGES)
 			return errNone;
 		if (gDecoder.payload[0] == VM_RESP_CHANNEL_DATA) {
-			if (!DataMessage(gDecoder.payload, gDecoder.len, &m))
+			if (gPartial || !DataMessage(gDecoder.payload, gDecoder.len, &m)) {
+				gMsgLost |= gDamaged;
 				continue;
+			}
+		} else if (gDamaged) {
+			if (!DamagedMessage(&m, &cut)) {
+				gMsgLost = true;
+				continue;
+			}
 		} else if (!VmParseMessage(gDecoder.payload, gDecoder.len, &m)) {
 			continue;
 		}
@@ -861,7 +924,7 @@ Err SessionSyncMessages(void)
 		}
 		if (BlocksMessage(&m))
 			continue;           /* blocked (blocks.h): dropped, reactions too */
-		if (ReactionsTake(&m, SessionNow())) {
+		if (!cut && ReactionsTake(&m, SessionNow())) {
 			gChanged |= VM_CHANGED_MESSAGES;
 			continue;
 		}
@@ -1470,6 +1533,14 @@ void SessionDisconnect(void)
 Boolean SessionIsConnected(void)
 {
 	return gConnected;
+}
+
+Boolean SessionTakeMsgLost(void)
+{
+	Boolean lost = gMsgLost;
+
+	gMsgLost = false;
+	return lost;
 }
 
 Boolean SessionTakeLost(void)

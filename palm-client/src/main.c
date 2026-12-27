@@ -358,6 +358,8 @@ static void AppEventLoop(void)
 	Err err;
 
 	do {
+		if (SessionTakeMsgLost())
+			FrmCustomAlert(SettingsErrorAlert, "The radio sent something that arrived damaged. A message may have been lost.", "", "");
 		if (SessionTakeLost()) {
 			/* the radio stopped answering: show offline and keep trying, as after a wake */
 			gWantConnection = true;

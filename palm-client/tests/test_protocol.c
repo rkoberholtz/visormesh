@@ -590,6 +590,61 @@ static void test_parse_messages(void)
 	CHECK(!VmParseMessage(d.payload, 17, &m));
 }
 
+/* A message with a gap anywhere, with another frame behind it or nothing: whole, marked, or refused, never wrong. */
+static void test_salvage(void)
+{
+	static const char text[] = "Ann: meet at the > gate at 5, bring the radio";
+	enum { HDR = 11, TEXT = sizeof(text) - 1, LEN = HDR + TEXT };
+	const UInt32 now = 1766880000UL;
+	UInt8 s[256], g[256];
+	VmFrameDecoder d;
+	VmMessage m;
+	char want[128];
+	int at, n, i, follow, total, wantLen, refused = 0, marked = 0;
+	Boolean cut, whole, partial;
+
+	memset(s, 0, sizeof(s));
+	s[0] = 0x3e; s[1] = LEN; s[3] = VM_RESP_CHANNEL_MSG_V3; s[4] = 20;
+	s[7] = 2; s[8] = 1; s[9] = 0;
+	for (i = 0; i < 4; i++)
+		s[10 + i] = (UInt8)((now - 100) >> (8 * i));
+	memcpy(s + 3 + HDR, text, TEXT);
+	memcpy(s + 3 + LEN, "\x3e\x50\x00\x88\x14\xa0", 6);
+	for (i = 6; i < 83; i++)
+		s[3 + LEN + i] = (UInt8)(i * 29);
+
+	for (follow = 0; follow < 2; follow++)
+		for (n = 0; n <= 30; n++)
+			for (at = 4; at + n <= 3 + LEN; at++) {
+				total = 3 + LEN + (follow ? 83 : 0) - n;
+				memcpy(g, s, at);
+				memcpy(g + at, s + at + n, total - at);
+				VmDecoderReset(&d);
+				for (i = 0, whole = 0; i < total && !whole; i++)
+					whole = VmDecoderFeed(&d, g[i]);
+				partial = !whole;
+				if (partial && !VmDecoderPartial(&d)) {
+					refused++;
+					continue;
+				}
+				if (!VmSalvageMessage(d.payload, d.len, partial, now, &m, &cut)) {
+					refused++;
+					CHECK(n > 0 && at < 3 + HDR);
+					continue;
+				}
+				CHECK(cut == (n > 0));
+				marked += cut;
+				CHECK(m.isChannel && m.channelIdx == 2 && m.timestamp == now - 100);
+				if (at < 3 + HDR)
+					continue;
+				memcpy(want, text, at - 3 - HDR);
+				wantLen = TEXT - n;
+				memcpy(want + at - 3 - HDR, text + (at - 3 - HDR + n), wantLen - (at - 3 - HDR));
+				CHECK(m.textLen == wantLen && memcmp(m.text, want, wantLen) == 0);
+			}
+	CHECK(refused > 0 && marked > 0);
+}
+
 int main(void)
 {
 	test_encode_device_query();
@@ -611,6 +666,7 @@ int main(void)
 	test_parse_contacts();
 	test_telemetry_sharing();
 	test_parse_messages();
+	test_salvage();
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;

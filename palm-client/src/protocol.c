@@ -163,6 +163,15 @@ void VmDecoderReset(VmFrameDecoder *d)
 	d->pos = 0;
 }
 
+Boolean VmDecoderPartial(VmFrameDecoder *d)
+{
+	if (d->state != ST_PAYLOAD || d->pos == 0)
+		return 0;
+	d->len = d->pos;
+	d->state = ST_SYNC;
+	return 1;
+}
+
 UInt16 VmDecoderTake(VmFrameDecoder *d, const UInt8 *p, UInt16 n)
 {
 	UInt16 left;
@@ -625,6 +634,31 @@ Boolean VmParseMessage(const UInt8 *p, UInt16 len, VmMessage *out)
 	out->text = p + i;
 	out->textLen = (UInt16)(len - i);
 	return 1;
+}
+
+Boolean VmSalvageMessage(const UInt8 *p, UInt16 len, Boolean partial, UInt32 now, VmMessage *out, Boolean *cut)
+{
+	const UInt8 *t;
+	UInt16 i, left;
+
+	*cut = partial;
+	if (!VmParseMessage(p, len, out))
+		return 0;
+	/* the next frame's start: '>', its length (the high byte always 0, which text never holds) */
+	t = out->text;
+	for (i = 0; i < out->textLen; i++) {
+		left = (UInt16)(out->textLen - i);
+		if (t[i] == VM_FRAME_FROM_RADIO && (left <= 2 || t[i + 2] == 0)) {
+			if (!partial || left > 2) {
+				out->textLen = i;
+				*cut = 1;
+			}
+			break;
+		}
+	}
+	if (!*cut)
+		return 1;
+	return out->timestamp < now + VM_SALVAGE_SECS && out->timestamp + VM_SALVAGE_SECS > now;
 }
 
 /* CHANNEL_INFO: code, idx, name[32], secret[16]. */

@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Fixed
 
 - Contacts with blank or garbled names over the Slot link: when the link lost bytes, a damaged contact was saved as if it were fine. Now only contacts that arrived whole are kept, and the list is loaded again to fill in the rest; if that can't be done, the old list stays. The link also loses far less: receiving is faster, its buffer is eight times larger, and the list is saved once it has all arrived.
+- Messages that lose bytes over the Slot link: the part that arrived is shown, ending in "[part lost]", where it could be garbled, filed under the wrong conversation or dropped along with the connection. If nothing can be shown, an alert says so. Channels and settings that arrive damaged are asked for again.
 - Home, large text: the unread count sat right against the age, so 1 unread message from 25 minutes ago read as "125m". They're now kept apart, and a long name is cut to fit.
 
 ## [0.2] - 2026-12-07
