@@ -181,7 +181,7 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 
 ## 7. VisorMesh on the module
 
-Not tried on a board yet. `make rom` in `palm-client/` builds `build/VMUpdater.prc`; `make install-rom` HotSyncs it.
+Works on the first board (2026-12-27). `make rom` in `palm-client/` builds `build/VMUpdater.prc`; `make install-rom` HotSyncs it.
 
 1. Quit VisorMesh, put the module in, and open VM Updater. It should say "On the module: nothing".
 2. Tap Write Module. It takes well under a minute, and the Visor resets.

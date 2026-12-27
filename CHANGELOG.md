@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 - sq1 songs (meshseq), sent as `sq1:` text or as channel data: a message that is just a song shows as one line, "[song 0:12]" and the song's own message, and a tap (or Message Actions > Play Song) plays it on the Visor's speaker, the first voice as beeps. Songs that ask to loop repeat for up to three minutes, and a second tap stops one. A song inside other text stays as text, and Play Song still plays it. The home screen and replies say "[song]".
 
-- VisorMesh can live on the SB-LoRa rev 2 module: `make rom` builds VM Updater, which writes it to the module's flash. When the module goes in, VisorMesh is installed if it's missing or older, and opens. Not yet tried on a board.
+- VisorMesh can live on the SB-LoRa rev 2 module: `make rom` builds VM Updater, which writes it to the module's flash. When the module goes in, VisorMesh is installed if it's missing or older, and opens.
 
 ### Changed
 

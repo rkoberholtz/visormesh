@@ -19,7 +19,7 @@ The Palm app works over the Visor's USB cradle, through a bridge on a Mac to the
 5. **Rev 2 ordered:** fab files for JLCPCB and PCBWay, see [REV2.md](hardware/sb-lora/REV2.md#ordering-pcbway).
 6. **Rev 2 assembled:** connector, XIAO, Wio and LiPo fitted by hand.
 7. **Visor sees the module:** the slot reports the card and the flash ID reads back.
-8. **App loads from the module's flash** on insertion (in progress): written, not tried on the Visor yet.
+8. **App loads from the module's flash** on insertion: VM Updater writes it there, and it opens when the module goes in.
 9. **Radio over the slot:** it connects, loads contacts and receives messages through the Springboard UART.
 10. **Case and daily use:** the 3D-printed case fitted, and the module in everyday use.
 
