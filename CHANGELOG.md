@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Fixed
 
+- Contacts with blank or garbled names over the Slot link: when the link lost bytes, a damaged contact was saved as if it were fine. The app now notices, loads the list again (up to three times) and otherwise keeps the old one, and its receive buffer is four times larger. If the list still doesn't come through, the message counts what was lost.
 - Home, large text: the unread count sat right against the age, so 1 unread message from 25 minutes ago read as "125m". They're now kept apart, and a long name is cut to fit.
 
 ## [0.2] - 2026-12-07

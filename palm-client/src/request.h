@@ -36,6 +36,16 @@ typedef UInt16 Err;
 #define vmErrPartSent  (appErrorClass | 9)
 #endif
 
+#ifndef vmErrDamaged
+#define vmErrDamaged   (appErrorClass | 10)
+#endif
+#ifndef vmErrRadio
+#define vmErrRadio     (appErrorClass | 2)
+#endif
+#ifndef vmErrBadReply
+#define vmErrBadReply  (appErrorClass | 3)
+#endif
+
 #define VM_UNSENT_TRIES 4    /* sends that didn't go, about a second each (transport_srm.c) */
 
 typedef struct {
@@ -52,5 +62,23 @@ typedef struct {
  * serErrTimeOut and vmErrPartSent come back as vmErrNoReply.
  */
 Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone);
+
+/* The contact list as it comes in, one frame at a time. */
+typedef struct {
+	/* the next frame: a contact in *c, or *end set; or vmErrNoReply, vmErrBadReply, vmErrRadio, vmErrCancelled */
+	Err     (*next)(void *ctx, VmContact *c, Boolean *end);
+	UInt32  (*lost)(void *ctx);        /* changes whenever the link loses bytes */
+	void     *ctx;
+} VmContactLink;
+
+/*
+ * Reads the list, passing each contact to add. lostBefore is lost() from
+ * before the request went out. expect is how many should come (0: unknown).
+ * Once bytes are lost nothing more is passed on, since a frame with a gap can
+ * still parse, but the list is read to its end: the radio refuses to start
+ * another before that. Then, or if contacts are missing, it's vmErrDamaged.
+ */
+Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore, UInt32 expect,
+                  Err (*add)(const VmContact *c, void *ctx), void *addCtx);
 
 #endif

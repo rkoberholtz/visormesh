@@ -96,12 +96,13 @@ typedef uintptr_t SbParam;
  * app. head is only written by the handler and tail only by the app, so the
  * two need no locking (16-bit writes are atomic on the 68k).
  */
-#define SB_RING_SIZE 1024   /* a power of two */
+#define SB_RING_SIZE 4096   /* a power of two: about 350 ms at 115200, since nothing can pause the radio */
 typedef struct {
 	UInt32           uart;      /* the UART's address (a copy, so the handler needs no globals) */
 	volatile UInt16  head;
 	volatile UInt16  tail;
-	volatile Boolean overflow;  /* bytes were lost, here or in the UART */
+	volatile UInt16  lostUart;  /* times the UART overran: the handler ran too late */
+	volatile UInt16  lostRing;  /* bytes dropped with buf full: the app read too late */
 	/* Waking for a new message (SbIrq) */
 	UInt8            ier;       /* the IER to keep: SB_IER_RX, or 0 after a low-voltage shutdown */
 	UInt8            match;     /* bytes of a PUSH_MSG_WAITING frame seen so far */

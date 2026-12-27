@@ -77,7 +77,12 @@ void AppErrorText(Err err, Char *out)
 		StrCopy(out, "Message too long.");
 	else if (err == serErrNotOpen)
 		StrCopy(out, "Not connected.");
-	else if (err == vmErrNoModule)
+	else if (err == vmErrDamaged) {
+		UInt16 uart, ring;
+
+		TransportLost(&uart, &ring);      /* which kind says what to fix */
+		StrPrintF(out, "Contacts came damaged (U%u R%u).", uart, ring);
+	} else if (err == vmErrNoModule)
 		StrCopy(out, "No module in the slot.");
 	else if (err == vmErrCancelled)
 		StrCopy(out, "Connect stopped.");

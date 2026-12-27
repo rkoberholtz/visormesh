@@ -36,11 +36,18 @@ Err    TransportSendOnce(const UInt8 *buf, UInt16 len);
  * up to max bytes. Returns 0 on timeout.
  */
 UInt16 TransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP);
+/*
+ * What the Slot link has lost since it was opened: UART overruns, and bytes
+ * dropped with the buffer full. Frames have no checksum, so a change means
+ * whatever arrived meanwhile can't be trusted. Always 0 on the other ports.
+ */
+void   TransportLost(UInt16 *uart, UInt16 *ring);
 
 Err    SbTransportOpen(void);
 void   SbTransportClose(void);
 Err    SbTransportSend(const UInt8 *buf, UInt16 len);
 UInt16 SbTransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP);
+void   SbTransportLost(UInt16 *uart, UInt16 *ring);
 /* Whether receiving is interrupt-driven (the slot handler installed) rather than polled. */
 Boolean SbTransportIrq(void);
 /*

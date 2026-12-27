@@ -18,6 +18,7 @@
 #define vmErrLoginFailed (appErrorClass | 5) /* a room/repeater refused the password */
 #define vmErrCancelled (appErrorClass | 7)   /* the user tapped or pressed a key during a connect */
 #define vmErrPending   (appErrorClass | 8)   /* SessionConnectStep: still connecting */
+#define vmErrDamaged   (appErrorClass | 10)  /* bytes were lost on the link while a list came in */
 
 /* What SessionPoll found changed, so the screen on show can redraw. */
 #define VM_CHANGED_MESSAGES  0x0001

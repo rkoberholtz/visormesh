@@ -572,37 +572,54 @@ Err SessionCommand(const UInt8 *frame, UInt16 len)
 	return Request(frame, len, VM_RESP_OK, 2);
 }
 
-Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod)
+static UInt32 LinkLost(void *ctx)
+{
+	UInt16 uart, ring;
+
+	TransportLost(&uart, &ring);
+	return (UInt32)uart << 16 | ring;
+}
+
+/* ctx: where the list's last-modified time goes */
+static Err NextContact(void *ctx, VmContact *c, Boolean *end)
 {
 	static const UInt8 codes[] = { VM_RESP_CONTACT, VM_RESP_END_OF_CONTACTS };
+	Err err;
+
+	if (UserWaiting())
+		return vmErrCancelled;    /* the rest of the list arrives and is drained */
+	err = WaitForAny(codes, 2, VM_REPLY_TIMEOUT);
+	if (err != errNone)
+		return err;
+	if (gDecoder.payload[0] == VM_RESP_END_OF_CONTACTS) {
+		*end = true;
+		return VmParseEndOfContacts(gDecoder.payload, gDecoder.len, (UInt32 *)ctx) ? errNone : vmErrBadReply;
+	}
+	return VmParseContact(gDecoder.payload, gDecoder.len, c) ? errNone : vmErrBadReply;
+}
+
+Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod)
+{
 	UInt8 frame[VM_HEADER_LEN + 5];
+	VmContactLink link;
+	UInt32 lost;
 	UInt16 len;
-	VmContact c;
 	Err err;
 
 	if (!gConnected)
 		return serErrNotOpen;
+	lost = LinkLost(NULL);
 	len = VmBuildGetContacts(frame, sizeof(frame), since);
 	err = Request(frame, len, VM_RESP_CONTACTS_START, 2);
 	if (err != errNone)
 		return err;
 	if (!VmParseContactsStart(gDecoder.payload, gDecoder.len, count))
 		return vmErrBadReply;
-
-	for (;;) {
-		if (UserWaiting())
-			return vmErrCancelled;    /* the rest of the list arrives and is drained */
-		err = WaitForAny(codes, 2, VM_REPLY_TIMEOUT);
-		if (err != errNone)
-			return err;
-		if (gDecoder.payload[0] == VM_RESP_END_OF_CONTACTS)
-			return VmParseEndOfContacts(gDecoder.payload, gDecoder.len, lastMod) ? errNone : vmErrBadReply;
-		if (!VmParseContact(gDecoder.payload, gDecoder.len, &c))
-			return vmErrBadReply;
-		err = fn(&c, ctx);
-		if (err != errNone)
-			return err;
-	}
+	link.next = NextContact;
+	link.lost = LinkLost;
+	link.ctx = lastMod;
+	/* the count is of all the contacts, whatever since is */
+	return VmContactsRun(&link, lost, since ? 0 : *count, fn, ctx);
 }
 
 Err SessionGetChannel(UInt8 slot, VmChannel *out)

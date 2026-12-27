@@ -67,13 +67,13 @@ void SbDrainRx(SbRing *r)
 		if (lsr == SB_LSR_NONE)
 			break;
 		if (lsr & SB_LSR_OE)
-			r->overflow = true;    /* reading LSR cleared it */
+			r->lostUart++;         /* reading LSR cleared it */
 		if (!(lsr & SB_LSR_DR))
 			break;
 		c = GetReg(r->uart, SB_RBR);
 		Scan(r, &c, 1);
 		if ((UInt16)(head - r->tail) >= SB_RING_SIZE) {
-			r->overflow = true;
+			r->lostRing++;
 			continue;
 		}
 		r->buf[head & (SB_RING_SIZE - 1)] = c;

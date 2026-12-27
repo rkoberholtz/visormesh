@@ -330,23 +330,23 @@ static void test_drain(void)
 	Quiet();
 	CHECK(Irq());
 	SbDrainRx(&r);
-	CHECK(!Irq() && rxn == 0 && r.head == 3 && r.tail == 0 && !r.overflow);
+	CHECK(!Irq() && rxn == 0 && r.head == 3 && r.tail == 0 && !r.lostUart && !r.lostRing);
 
 	/* a full FIFO */
 	Inject(16, 0x13);
 	CHECK(Irq());
 	SbDrainRx(&r);
-	CHECK(!Irq() && rxn == 0 && r.head == 19 && !r.overflow);
+	CHECK(!Irq() && rxn == 0 && r.head == 19 && !r.lostUart && !r.lostRing);
 	for (i = 0; i < 19; i++)
 		CHECK(r.buf[i] == (UInt8)(0x10 + i));
 
-	/* the UART losing bytes shows as an overflow */
+	/* the UART losing bytes is counted */
 	Inject(17, 0x40);
 	SbDrainRx(&r);
-	CHECK(r.head == 35 && r.overflow);
+	CHECK(r.head == 35 && r.lostUart == 1 && !r.lostRing);
 
 	/* wraps at the end of the ring, and the counters at 64K */
-	r.overflow = false;
+	r.lostUart = 0;
 	r.head = r.tail = SB_RING_SIZE - 6;
 	Inject(16, 0x60);
 	SbDrainRx(&r);
@@ -356,7 +356,7 @@ static void test_drain(void)
 	r.head = r.tail = 0xFFFE;
 	Inject(4, 0x60);
 	SbDrainRx(&r);
-	CHECK(r.head == 2 && (UInt16)(r.head - r.tail) == 4 && !r.overflow);
+	CHECK(r.head == 2 && (UInt16)(r.head - r.tail) == 4 && !r.lostUart && !r.lostRing);
 
 	/* a full ring keeps what fits, drops the rest, and still empties the FIFO */
 	r.tail = 0;
@@ -365,7 +365,7 @@ static void test_drain(void)
 	Inject(16, 0x80);
 	SbDrainRx(&r);
 	CHECK(rxn == 0 && !Irq());
-	CHECK(r.head == SB_RING_SIZE && r.overflow);
+	CHECK(r.head == SB_RING_SIZE && r.lostRing == 11 && !r.lostUart);
 	CHECK(r.buf[SB_RING_SIZE - 5] == 0x80 && r.buf[SB_RING_SIZE - 1] == 0x84);
 	CHECK(r.buf[0] == 0xEE);
 }

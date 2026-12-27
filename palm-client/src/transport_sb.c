@@ -204,6 +204,13 @@ Err SbTransportSend(const UInt8 *buf, UInt16 len)
 	return errNone;
 }
 
+/* Bytes dropped can leave a frame that still parses, with fields from the wrong place: callers must check. */
+void SbTransportLost(UInt16 *uart, UInt16 *ring)
+{
+	*uart = gRing.lostUart;
+	*ring = gRing.lostRing;
+}
+
 static UInt16 RingRead(UInt8 *buf, UInt16 max)
 {
 	UInt16 head = gRing.head;
@@ -213,8 +220,6 @@ static UInt16 RingRead(UInt8 *buf, UInt16 max)
 		buf[n++] = gRing.buf[gRing.tail & (SB_RING_SIZE - 1)];
 		gRing.tail++;
 	}
-	/* a dropped stretch shows up as a bad frame, which the decoder skips */
-	gRing.overflow = false;
 	return n;
 }
 

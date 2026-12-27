@@ -110,6 +110,13 @@ Err TransportSendOnce(const UInt8 *buf, UInt16 len)
 	return err != errNone ? err : serErrTimeOut;
 }
 
+void TransportLost(UInt16 *uart, UInt16 *ring)
+{
+	*uart = *ring = 0;
+	if (gPort == VM_PORT_SBLORA)
+		SbTransportLost(uart, ring);
+}
+
 UInt16 TransportRecv(UInt8 *buf, UInt16 max, Int32 timeoutTicks, Err *errP)
 {
 	UInt32 avail = 0;

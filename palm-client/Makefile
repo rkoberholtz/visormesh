@@ -133,7 +133,7 @@ test: | build
 	build/test_sbflash
 	gcc -std=c99 -Wall -Wextra -o build/test_entropy tests/test_entropy.c src/entropy.c src/sha256.c
 	build/test_entropy
-	gcc -std=c99 -Wall -Wextra -o build/test_request tests/test_request.c src/request.c
+	gcc -std=c99 -Wall -Wextra -o build/test_request tests/test_request.c src/request.c src/protocol.c
 	build/test_request
 	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
 	build/test_screens
