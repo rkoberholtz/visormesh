@@ -115,6 +115,7 @@ typedef char     Char;
 
 typedef struct {
 	UInt8  state;
+	Boolean skipped;         /* set when bytes between frames were dropped: something was lost. The caller clears it */
 	UInt16 len;
 	UInt16 pos;
 	UInt8  payload[VM_MAX_FRAME];
@@ -235,6 +236,8 @@ Boolean VmParseHex(const Char *s, UInt8 *out, UInt16 n) VM_SECT2;
 UInt16  VmEncodeFrame(UInt8 *out, UInt16 outSize, const UInt8 *payload, UInt16 len) VM_SECT2;
 void    VmDecoderReset(VmFrameDecoder *d) VM_SECT2;
 Boolean VmDecoderFeed(VmFrameDecoder *d, UInt8 byte) VM_SECT2;
+/* Takes what it can of a frame's payload in one go, never its last byte; returns how many. The rest go to VmDecoderFeed. */
+UInt16  VmDecoderTake(VmFrameDecoder *d, const UInt8 *p, UInt16 n) VM_SECT2;
 
 /* Command builders: each writes a complete '<' frame and returns its length, or 0 if it won't fit. */
 UInt16 VmBuildDeviceQuery(UInt8 *out, UInt16 outSize) VM_SECT2;

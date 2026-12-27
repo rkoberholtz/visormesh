@@ -59,26 +59,29 @@ static void Scan(SbRing *r, const UInt8 *p, UInt16 n)
  */
 void SbDrainRx(SbRing *r)
 {
-	UInt16 head = r->head, n;
+	/* the radio can't be paused and this runs for every few bytes: keep it short */
+	UInt32 lsrAt = r->uart + ((UInt32)SB_LSR << 1), rbrAt = r->uart + ((UInt32)SB_RBR << 1);
+	UInt16 head = r->head, tail = r->tail, n;
 	UInt8 lsr, c;
 
-	for (n = 0; n < SB_DRAIN_MAX; n++) {
-		lsr = GetReg(r->uart, SB_LSR);
+	for (n = SB_DRAIN_MAX; n; n--) {
+		lsr = (UInt8)SB_BUS_READ(lsrAt);
 		if (lsr == SB_LSR_NONE)
 			break;
 		if (lsr & SB_LSR_OE)
 			r->lostUart++;         /* reading LSR cleared it */
 		if (!(lsr & SB_LSR_DR))
 			break;
-		c = GetReg(r->uart, SB_RBR);
-		Scan(r, &c, 1);
-		if ((UInt16)(head - r->tail) >= SB_RING_SIZE) {
+		c = (UInt8)SB_BUS_READ(rbrAt);
+		if (c == 0x3E || r->match)
+			Scan(r, &c, 1);
+		if ((UInt16)(head - tail) >= SB_RING_SIZE) {
 			r->lostRing++;
 			continue;
 		}
-		r->buf[head & (SB_RING_SIZE - 1)] = c;
-		r->head = ++head;
+		r->buf[head++ & (SB_RING_SIZE - 1)] = c;
 	}
+	r->head = head;
 }
 
 void SbIrq(SbParam cardParam, Boolean *sysAwakeP)

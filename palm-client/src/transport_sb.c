@@ -213,13 +213,13 @@ void SbTransportLost(UInt16 *uart, UInt16 *ring)
 
 static UInt16 RingRead(UInt8 *buf, UInt16 max)
 {
-	UInt16 head = gRing.head;
-	UInt16 n = 0;
+	UInt16 tail = gRing.tail, n = (UInt16)(gRing.head - tail), i;
 
-	while (gRing.tail != head && n < max) {
-		buf[n++] = gRing.buf[gRing.tail & (SB_RING_SIZE - 1)];
-		gRing.tail++;
-	}
+	if (n > max)
+		n = max;
+	for (i = n; i; i--)
+		*buf++ = gRing.buf[tail++ & (SB_RING_SIZE - 1)];
+	gRing.tail = tail;
 	return n;
 }
 

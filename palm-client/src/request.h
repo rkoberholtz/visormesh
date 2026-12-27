@@ -63,23 +63,41 @@ typedef struct {
  */
 Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone);
 
-/* The contact list as it comes in, one frame at a time. */
+/*
+ * Downloading the contact list. Frames have no checksum, so one that lost
+ * bytes on the way still parses, with a blank or wrong name.
+ */
 typedef struct {
-	/* the next frame: a contact in *c, or *end set; or vmErrNoReply, vmErrBadReply, vmErrRadio, vmErrCancelled */
-	Err     (*next)(void *ctx, VmContact *c, Boolean *end);
-	UInt32  (*lost)(void *ctx);        /* changes whenever the link loses bytes */
+	/* asks for the list; total: the radio's count */
+	Err     (*start)(void *ctx, UInt32 *total);
+	/*
+	 * The next frame: a contact in *c, or *end set; or vmErrNoReply, vmErrBadReply,
+	 * vmErrRadio, vmErrCancelled. *gap: stray bytes came between it and the one before.
+	 */
+	Err     (*next)(void *ctx, VmContact *c, Boolean *end, Boolean *gap);
+	/* counters that change when the link loses bytes: at the UART (a few), or in the ring (any number) */
+	void    (*lost)(void *ctx, UInt16 *uart, UInt16 *ring);
+	/* keeps a good contact, replacing one with the same key; *isNew if there wasn't one */
+	Err     (*keep)(void *ctx, const VmContact *c, Boolean *isNew);
 	void     *ctx;
 } VmContactLink;
 
+#define VM_LIST_TRIES 8
+
 /*
- * Reads the list, passing each contact to add. lostBefore is lost() from
- * before the request went out. The number of contacts can't be checked: the
- * radio's count includes any with no last-modified time, which it never sends.
- * Once bytes are lost nothing more is passed on, since a frame with a gap can
- * still parse, but the list is read to its end: the radio refuses to start
- * another before that. Then it's vmErrDamaged.
+ * A contact is kept only once the next frame starts right behind it: one that
+ * lost bytes takes them from the frame after, so stray bytes follow. After
+ * the ring drops some, nothing more is kept from that download, since any
+ * number may be gone and a whole frame's worth wouldn't show.
+ *
+ * With losses, the list is read to its end (the radio won't start another
+ * before that) and downloaded again, adding what was missed. It's done when a
+ * download loses nothing, when as many are held as the radio counts, or when
+ * two in a row that lost only a few bytes bring nothing new: the count alone
+ * can't decide, since it includes contacts with no last-modified time, which
+ * are never sent. vmErrDamaged if none of that happens in VM_LIST_TRIES.
+ * all: the whole list, not just what changed.
  */
-Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore,
-                  Err (*add)(const VmContact *c, void *ctx), void *addCtx);
+Err VmContactsRun(const VmContactLink *l, Boolean all);
 
 #endif

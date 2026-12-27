@@ -26,29 +26,70 @@ Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone)
 	return err;
 }
 
-Err VmContactsRun(const VmContactLink *l, UInt32 lostBefore,
-                  Err (*add)(const VmContact *c, void *ctx), void *addCtx)
+/* One download. *clean: nothing lost. *whole: got to the end, with nothing dropped by the ring. */
+static Err ListOnce(const VmContactLink *l, UInt32 *total, UInt16 *added, Boolean *clean, Boolean *whole)
 {
-	VmContact c;
-	Boolean end, damaged;
+	VmContact c[2];         /* the one to keep if the next frame follows it, and the next */
+	UInt16 uart0, ring0, uart, ring;
+	Boolean end, gap, isNew, pending = 0;
+	UInt8 at = 0;
+	Err err, keepErr;
+
+	*added = 0;
+	*clean = 1;
+	*whole = 0;
+	l->lost(l->ctx, &uart0, &ring0);
+	err = l->start(l->ctx, total);
+	if (err != errNone)
+		return err;
+	for (;;) {
+		end = gap = 0;
+		err = l->next(l->ctx, &c[at], &end, &gap);
+		l->lost(l->ctx, &uart, &ring);
+		if (gap || uart != uart0 || ring != ring0)
+			*clean = 0;
+		if (err != errNone && (*clean || (err != vmErrNoReply && err != vmErrBadReply && err != vmErrRadio)))
+			return err;
+		if (err == vmErrNoReply)
+			return errNone;          /* a gap took the end of the list */
+		if (pending && !gap && ring == ring0) {
+			isNew = 0;
+			keepErr = l->keep(l->ctx, &c[1 - at], &isNew);
+			if (keepErr != errNone)
+				return keepErr;
+			if (isNew)
+				(*added)++;
+		}
+		pending = 0;
+		if (err != errNone)
+			continue;
+		if (end) {
+			*whole = ring == ring0;
+			return errNone;
+		}
+		pending = 1;
+		at = 1 - at;
+	}
+}
+
+Err VmContactsRun(const VmContactLink *l, Boolean all)
+{
+	UInt32 total, held = 0;
+	UInt16 t, added, idle = 0;
+	Boolean clean, whole;
 	Err err;
 
-	for (;;) {
-		end = 0;
-		err = l->next(l->ctx, &c, &end);
-		damaged = l->lost(l->ctx) != lostBefore;
-		if (damaged && (err == vmErrBadReply || err == vmErrRadio))
-			continue;
-		if (damaged && err == vmErrNoReply)
-			return vmErrDamaged;     /* the gap took the end of the list */
+	for (t = 0; t < VM_LIST_TRIES; t++) {
+		err = ListOnce(l, &total, &added, &clean, &whole);
 		if (err != errNone)
 			return err;
-		if (end)
-			return damaged ? vmErrDamaged : errNone;
-		if (damaged)
-			continue;
-		err = add(&c, addCtx);
-		if (err != errNone)
-			return err;
+		held += added;
+		if (clean || (all && held == total))
+			return errNone;
+		if (added)
+			idle = 0;
+		else if (whole && ++idle == 2)
+			return errNone;
 	}
+	return vmErrDamaged;
 }

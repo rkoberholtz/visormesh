@@ -79,6 +79,8 @@ void AppErrorText(Err err, Char *out)
 		StrCopy(out, "Not connected.");
 	else if (err == vmErrDamaged)
 		SessionListLost(out);
+	else if (err == memErrNotEnoughSpace)
+		StrCopy(out, "Not enough memory.");
 	else if (err == vmErrNoModule)
 		StrCopy(out, "No module in the slot.");
 	else if (err == vmErrCancelled)

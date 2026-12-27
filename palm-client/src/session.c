@@ -54,7 +54,7 @@ static VmSelfInfo gSelf;
  * read can hold the end of one frame and the start of the next (the contact
  * list arrives as back-to-back frames).
  */
-static UInt8  gRx[64];
+static UInt8  gRx[256];
 static UInt16 gRxPos, gRxLen;
 
 /*
@@ -158,6 +158,9 @@ static Err WaitForAny(const UInt8 *codes, UInt16 n, Int32 timeout)
 		while (gRxPos < gRxLen) {
 			UInt8 got;
 
+			gRxPos += VmDecoderTake(&gDecoder, gRx + gRxPos, gRxLen - gRxPos);
+			if (gRxPos == gRxLen)
+				break;
 			if (!VmDecoderFeed(&gDecoder, gRx[gRxPos++]) || gDecoder.len == 0)
 				continue;
 			got = gDecoder.payload[0];
@@ -579,122 +582,126 @@ void SessionListLost(Char *out)
 	StrPrintF(out, "List damaged (U%u R%u, %u/%u).", gListLost[0], gListLost[1], gListLost[2], gListLost[3]);
 }
 
-static UInt32 LinkLost(void *ctx)
-{
-	UInt16 uart, ring;
+/*
+ * The list is held in memory until it's all in, then stored: the radio sends
+ * it without a pause, and a database record takes longer to add than a
+ * contact takes to arrive.
+ */
+#define HOLD_BLOCK   64      /* contacts per block, 5.4 KB: easier to find room for than one of 30 KB */
+#define HOLD_BLOCKS  8
 
-	TransportLost(&uart, &ring);
-	return (UInt32)uart << 16 | ring;
+typedef struct {
+	VmContact *block[HOLD_BLOCKS];
+	UInt16     n;
+	UInt32     since, total, lastMod;
+} ContactHold;
+
+static Err ListStart(void *ctx, UInt32 *total)
+{
+	ContactHold *h = (ContactHold *)ctx;
+	UInt8 frame[VM_HEADER_LEN + 5];
+	UInt16 len = VmBuildGetContacts(frame, sizeof(frame), h->since);
+	Err err = Request(frame, len, VM_RESP_CONTACTS_START, 2);
+
+	if (err != errNone)
+		return err;
+	if (!VmParseContactsStart(gDecoder.payload, gDecoder.len, total))
+		return vmErrBadReply;
+	h->total = *total;
+	gDecoder.skipped = false;
+	return errNone;
 }
 
-/* ctx: where the list's last-modified time goes */
-static Err NextContact(void *ctx, VmContact *c, Boolean *end)
+static Err ListNext(void *ctx, VmContact *c, Boolean *end, Boolean *gap)
 {
 	static const UInt8 codes[] = { VM_RESP_CONTACT, VM_RESP_END_OF_CONTACTS };
+	UInt32 lastMod;
 	Err err;
 
 	if (UserWaiting())
 		return vmErrCancelled;    /* the rest of the list arrives and is drained */
 	err = WaitForAny(codes, 2, VM_REPLY_TIMEOUT);
+	*gap = gDecoder.skipped;
+	gDecoder.skipped = false;
 	if (err != errNone)
 		return err;
 	if (gDecoder.payload[0] == VM_RESP_END_OF_CONTACTS) {
 		*end = true;
-		return VmParseEndOfContacts(gDecoder.payload, gDecoder.len, (UInt32 *)ctx) ? errNone : vmErrBadReply;
+		return VmParseEndOfContacts(gDecoder.payload, gDecoder.len, &lastMod) ? errNone : vmErrBadReply;
 	}
 	return VmParseContact(gDecoder.payload, gDecoder.len, c) ? errNone : vmErrBadReply;
 }
 
-/*
- * The list is held in memory until it's all in, then stored: the radio sends
- * it without a pause, and a database record takes longer to add than a
- * contact takes to arrive, so the Slot link's buffer filled up and lost some.
- */
-#define HOLD_BLOCK   64      /* contacts per block, 5.4 KB: easier to find room for than one of 30 KB */
-#define HOLD_BLOCKS  8
-#define HOLD_SPARE   8       /* contacts the radio hears of while it's sending */
-
-typedef struct {
-	VmContact *block[HOLD_BLOCKS];
-	UInt16     n, max;
-} ContactHold;
-
-static void HoldFree(ContactHold *h)
+static void ListLost(void *ctx, UInt16 *uart, UInt16 *ring)
 {
-	UInt16 i;
-
-	for (i = 0; i < HOLD_BLOCKS; i++)
-		if (h->block[i])
-			MemPtrFree(h->block[i]);
+	TransportLost(uart, ring);
 }
 
-/* False, with nothing held, if there isn't the memory. */
-static Boolean HoldInit(ContactHold *h, UInt32 total)
-{
-	MemSet(h, sizeof(*h), 0);
-	total += HOLD_SPARE;
-	if (total > HOLD_BLOCK * HOLD_BLOCKS)
-		return false;
-	while (h->max < total) {
-		VmContact *b = MemPtrNew(sizeof(VmContact) * HOLD_BLOCK);
-
-		if (!b) {
-			HoldFree(h);
-			return false;
-		}
-		h->block[h->max / HOLD_BLOCK] = b;
-		h->max += HOLD_BLOCK;
-	}
-	return true;
-}
-
-static Err HoldContact(const VmContact *c, void *ctx)
+static Err ListKeep(void *ctx, const VmContact *c, Boolean *isNew)
 {
 	ContactHold *h = (ContactHold *)ctx;
+	VmContact *p = NULL;
+	UInt16 i, first = *(const UInt16 *)c->pubKey;
 
-	if (h->n >= h->max)
-		return vmErrBadReply;      /* far more than the radio said */
-	h->block[h->n / HOLD_BLOCK][h->n % HOLD_BLOCK] = *c;
-	h->n++;
+	/* first two bytes inline: this runs while the list streams in */
+	for (i = 0; i < h->n; i++) {
+		if (i % HOLD_BLOCK == 0)
+			p = h->block[i / HOLD_BLOCK];
+		if (*(const UInt16 *)p->pubKey == first && MemCmp(p->pubKey, c->pubKey, VM_PUB_KEY_SIZE) == 0)
+			break;
+		p++;
+	}
+	if (i == h->n) {
+		if (i == HOLD_BLOCK * HOLD_BLOCKS)
+			return memErrNotEnoughSpace;
+		if (i % HOLD_BLOCK == 0) {
+			p = MemPtrNew(sizeof(VmContact) * HOLD_BLOCK);
+			if (!p)
+				return memErrNotEnoughSpace;
+			h->block[i / HOLD_BLOCK] = p;
+		}
+		h->n++;
+		*isNew = true;
+	}
+	*p = *c;
+	/* not from the list's end, which could be damaged or cover one that was */
+	if (c->lastMod > h->lastMod)
+		h->lastMod = c->lastMod;
 	return errNone;
 }
 
 Err SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod)
 {
-	UInt8 frame[VM_HEADER_LEN + 5];
-	VmContactLink link;
 	ContactHold hold;
-	UInt32 lost;
-	UInt16 len, i;
+	VmContactLink link;
+	UInt16 i, uart0, ring0, uart, ring;
 	Err err;
 
 	if (!gConnected)
 		return serErrNotOpen;
-	lost = LinkLost(NULL);
-	len = VmBuildGetContacts(frame, sizeof(frame), since);
-	err = Request(frame, len, VM_RESP_CONTACTS_START, 2);
-	if (err != errNone)
-		return err;
-	if (!VmParseContactsStart(gDecoder.payload, gDecoder.len, count))
-		return vmErrBadReply;
-	link.next = NextContact;
-	link.lost = LinkLost;
-	link.ctx = lastMod;
-	/* the count is of all the contacts, whatever since is */
-	if (!HoldInit(&hold, *count))
-		return VmContactsRun(&link, lost, fn, ctx);     /* short of memory: store as they come */
-	err = VmContactsRun(&link, lost, HoldContact, &hold);
+	MemSet(&hold, sizeof(hold), 0);
+	hold.since = since;
+	link.start = ListStart;
+	link.next = ListNext;
+	link.lost = ListLost;
+	link.keep = ListKeep;
+	link.ctx = &hold;
+	TransportLost(&uart0, &ring0);
+	err = VmContactsRun(&link, since == 0);
 	if (err == vmErrDamaged) {
-		UInt32 now = LinkLost(NULL);
-
-		gListLost[0] = (UInt16)(now >> 16) - (UInt16)(lost >> 16);
-		gListLost[1] = (UInt16)now - (UInt16)lost;
+		TransportLost(&uart, &ring);
+		gListLost[0] = uart - uart0;
+		gListLost[1] = ring - ring0;
 		gListLost[2] = hold.n;
-		gListLost[3] = (UInt16)*count;
+		gListLost[3] = (UInt16)hold.total;
 	}
+	*count = hold.total;
+	*lastMod = hold.lastMod;
 	for (i = 0; err == errNone && i < hold.n; i++)
 		err = UserWaiting() ? vmErrCancelled : fn(&hold.block[i / HOLD_BLOCK][i % HOLD_BLOCK], ctx);
-	HoldFree(&hold);
+	for (i = 0; i < HOLD_BLOCKS; i++)
+		if (hold.block[i])
+			MemPtrFree(hold.block[i]);
 	return err;
 }
 

@@ -109,9 +109,9 @@ Err     SessionRefresh(void);
  */
 typedef Err (*SessionContactFn)(const VmContact *c, void *ctx);
 /*
- * After vmErrDamaged: what that one download lost, up to 38 characters: UART
- * overruns (U), bytes dropped with the ring full (R), and how many contacts
- * had come of the radio's total before the first loss.
+ * After vmErrDamaged: what those downloads lost, up to 38 characters: UART
+ * overruns (U), bytes dropped with the ring full (R), and how many good
+ * contacts came of the radio's total.
  */
 void    SessionListLost(Char *out);
 Err     SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 *count, UInt32 *lastMod);

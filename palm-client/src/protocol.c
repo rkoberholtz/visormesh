@@ -163,12 +163,28 @@ void VmDecoderReset(VmFrameDecoder *d)
 	d->pos = 0;
 }
 
+UInt16 VmDecoderTake(VmFrameDecoder *d, const UInt8 *p, UInt16 n)
+{
+	UInt16 left;
+
+	if (d->state != ST_PAYLOAD)
+		return 0;
+	left = (UInt16)(d->len - d->pos - 1);
+	if (n > left)
+		n = left;
+	CopyBytes(d->payload + d->pos, p, n);
+	d->pos += n;
+	return n;
+}
+
 Boolean VmDecoderFeed(VmFrameDecoder *d, UInt8 byte)
 {
 	switch (d->state) {
 	case ST_SYNC:
 		if (byte == VM_FRAME_FROM_RADIO)
 			d->state = ST_LEN_LO;
+		else
+			d->skipped = 1;
 		return 0;
 	case ST_LEN_LO:
 		d->len = byte;
@@ -178,6 +194,7 @@ Boolean VmDecoderFeed(VmFrameDecoder *d, UInt8 byte)
 		d->len |= (UInt16)byte << 8;
 		d->pos = 0;
 		if (d->len > VM_MAX_FRAME) {
+			d->skipped = 1;
 			VmDecoderReset(d);
 			return 0;
 		}

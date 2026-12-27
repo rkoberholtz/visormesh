@@ -96,7 +96,7 @@ typedef uintptr_t SbParam;
  * app. head is only written by the handler and tail only by the app, so the
  * two need no locking (16-bit writes are atomic on the 68k).
  */
-#define SB_RING_SIZE 4096   /* a power of two: about 350 ms at 115200, since nothing can pause the radio */
+#define SB_RING_SIZE 8192   /* a power of two: about 700 ms at 115200, since nothing can pause the radio */
 typedef struct {
 	UInt32           uart;      /* the UART's address (a copy, so the handler needs no globals) */
 	volatile UInt16  head;

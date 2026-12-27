@@ -13,7 +13,6 @@ static Err UpsertContact(const VmContact *c, void *ctx) VM_SECT4;
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshContacts";
 #define DB_TYPE     'cont'
-#define LIST_TRIES  5      /* downloads, when the link loses bytes (vmErrDamaged) */
 
 static DmOpenRef gDb = 0;
 static UInt32 gLastMod = 0;    /* newest lastmod of the last download in this run; 0: none yet */
@@ -104,7 +103,7 @@ static Err AddContact(const VmContact *c, void *ctx)
 
 Err ContactsRefresh(UInt32 *count)
 {
-	UInt16 oldCount, i, tries = 0;
+	UInt16 oldCount, i;
 	UInt32 lastMod, total;
 	Err err;
 
@@ -113,18 +112,16 @@ Err ContactsRefresh(UInt32 *count)
 		return err;
 	oldCount = DmNumRecords(gDb);
 
-	do {
-		total = 0;
-		err = SessionGetContacts(0, AddContact, NULL, &total, &lastMod);
-		if (err != errNone)
-			/* drop what this attempt added; keep the previous list */
-			for (i = DmNumRecords(gDb); i > oldCount; i--)
-				DmRemoveRecord(gDb, i - 1);
-	} while (err == vmErrDamaged && ++tries < LIST_TRIES);
+	total = 0;
+	err = SessionGetContacts(0, AddContact, NULL, &total, &lastMod);
 	if (count)
 		*count = total;
-	if (err != errNone)
+	if (err != errNone) {
+		/* drop what this attempt added; keep the previous list */
+		for (i = DmNumRecords(gDb); i > oldCount; i--)
+			DmRemoveRecord(gDb, i - 1);
 		return err;
+	}
 	for (i = 0; i < oldCount; i++)
 		DmRemoveRecord(gDb, 0);
 	DmQuickSort(gDb, CompareByName, 0);
@@ -163,7 +160,7 @@ static Err UpsertContact(const VmContact *c, void *ctx)
 Err ContactsUpdate(void)
 {
 	UInt32 total, lastMod = 0;
-	UInt16 changed = 0, tries = 0;
+	UInt16 changed = 0;
 	Err err;
 
 	if (!gLastMod)
@@ -171,9 +168,7 @@ Err ContactsUpdate(void)
 	err = ContactsOpen();
 	if (err != errNone)
 		return err;
-	do
-		err = SessionGetContacts(gLastMod, UpsertContact, &changed, &total, &lastMod);
-	while (err == vmErrDamaged && ++tries < LIST_TRIES);
+	err = SessionGetContacts(gLastMod, UpsertContact, &changed, &total, &lastMod);
 	if (changed)
 		DmQuickSort(gDb, CompareByName, 0);    /* a new or renamed contact */
 	if (err == errNone && lastMod > gLastMod)
