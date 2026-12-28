@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 
 S = 12                                      # pixels per mm
 XIAO, WIO = 39.265, 14.165                  # centre lines, from the board file
+UFL = 10.4                                  # the Wio's u.FL
 FAR = 81.43                                 # board's outer end
 
 
@@ -109,6 +110,7 @@ plan(axs[0, 0], "lid", True, "LID, inside (the side facing the board)", [
     ("L", "Screw hole (2)", (3.6, 83.2)),
     ("L", "Antenna pocket\n42 x 10, 0.5 deep", (9, 74)),
     ("L", "Battery wire channel", (3, 59.5)),
+    ("L", "Antenna bay\n(for the u.FL plug and wire)", (9, 55)),
     ("L", "Board ledge\n(both sides)", (4.2, 40)),
     ("L", "Connector block\n(solid, over J1's pads)", (9, 11)),
     ("L", "J1 pocket", (8, 5)),
@@ -120,17 +122,17 @@ plan(axs[0, 0], "lid", True, "LID, inside (the side facing the board)", [
 ], True)
 plan(axs[0, 1], "lid", False, "LID, outside (the back)", [
     ("L", "USB opening", (XIAO, 84)),
-    ("L", "Rail groove (2)", (43.2, 66)),
-    ("L", "Tray wall (2)", (47, 40)),
+    ("L", "Rail groove (2)", (47.6, 66)),
+    ("L", "Tray wall (2)", (49, 40)),
     ("L", "Connector lip", (44, 6)),
     ("R", "Screw hole (2)", (3.6, 83.2)),
     ("R", "Radio roof", (20, 72)),
-    ("R", "Battery wire exit", (14, 57.3)),
+    ("R", "Battery wire exit", (18.5, 57.3)),
     ("R", "Battery tray", (22, 35)),
 ])
 plan(axs[0, 2], "cover", True, "COVER, inside", [
     ("L", "Screw hole (2)", (3.6, 83.2)),
-    ("L", "Rail (2)", (11.5, 40)),
+    ("L", "Rail (2)", (16, 40)),
     ("R", "Wide end\n(over the radio roof)", (40, 70)),
     ("R", "Tongue\n(over the battery tray)", (34, 30)),
 ])
@@ -158,9 +160,9 @@ fig.savefig("case-labels-parts.png", dpi=90, bbox_inches="tight")
 fig, axs = plt.subplots(2, 1, figsize=(17, 13))
 board = ("board", 5.23, FAR, 3.38, 4.18, "#5fa777")
 cell = ("battery", 14.6, 56.5, -5.7, -.7, "#a9c7e8")
-section(axs[0], WIO, "CUT THROUGH THE WIO (parts together, back of the Visor at the top)",
-        [board, cell, ("Wio (height is a guess)", FAR - 21, FAR, -.42, 3.38, "#b9b3dd")],
-        [("Cover", 25, (25, -6.3)), ("Battery wire channel", 50, (57.4, -2)), ("Antenna pocket", 72, (74, -4.4)), ],
+section(axs[0], UFL, "CUT THROUGH THE WIO'S ANTENNA PLUG (parts together, back of the Visor at the top)",
+        [board, ("Wio (height is a guess)", FAR - 21.9, FAR - .5, 1, 3.38, "#b9b3dd"), ("plug", 53.8, 60, -1.6, 1, "#e0a070")],
+        [("Cover", 72, (70, -6.3)), ("Tray wall", 30, (30, -3)), ("Antenna bay", 52, (55, -3)), ("Antenna pocket", 84, (77, -4.4)), ],
         [("J1 pocket", 3, (2.5, 4.5)), ("Parts recess", 30, (30, 2.6)), ("Board pocket", 48, (48, 4.32)),
          ("Wire space", 68, (68, 6)), ("Bump", 84, (84, 7.6))])
 section(axs[1], XIAO, "CUT THROUGH THE XIAO",

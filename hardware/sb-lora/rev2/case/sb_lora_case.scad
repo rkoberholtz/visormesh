@@ -84,7 +84,7 @@ back_w = 47;          // tray width, inside the label face's lips (49.35 at the 
 back_y0 = end_l + 1.0;                          // tray's connector end, clear of the Visor's housing
 cell_y0 = back_y0 + 1.2;
 cell_y1 = cell_y0 + cell[1] + 0.6;
-cell_x0 = (slot_w - cell[0]) / 2 - 0.3;
+cell_x0 = 16.5;                                 // off centre, towards the XIAO, to leave room for the antenna bay
 ant = [42, 10, 0.5];                            // flex 915 MHz FPC antenna, in the lid's ceiling (MEASURE the one bought)
 rail = [1.0, 0.5];                              // the cover's rails: into the tray walls, and thickness
 rail_gap = 0.15;                                // clearance around them in the lid's grooves
@@ -95,11 +95,16 @@ radio_z0 = pcb_top - radio_h - 0.6;             // radio cavity's ceiling
 cell_z0 = min(parts_z - 0.8 - cell[2] - 0.3, radio_z0 - ant[2] - (rail[1] + 2 * rail_gap) - 0.4);
 cell_floor = cell_z0 + cell[2] + 0.3;
 back_z = cell_z0 - 0.8;                         // cover's outer face: the module's back
-radio_y0 = slot_l + 1.0;                        // radio cavity start: 1.4 mm for the LiPo leads before the boards
+radio_y0 = slot_l + 1.0;                        // radio cavity start, before the boards
+// Antenna bay: the radio cavity goes on beside the battery, down to the board, for the Wio's u.FL plug, which
+// reaches 3 mm past the slot opening (measured), and its wire. The u.FL is at the Wio's corner away from the
+// XIAO (about x 8.7 to 12.2, from the pads in Seeed's board file).
+bay_x = [(slot_w - back_w) / 2 + wall, cell_x0 - 1.2];
+bay_y0 = slot_l - 4.0;
 assert(parts_z - cell_floor >= 0.8 - e, "less than 0.8 mm of floor between the in-slot parts and the cell");
 assert(parts_y >= back_y0, "in-slot parts start under the tray's connector end");
 assert(cell_y1 + 0.8 <= radio_y0, "the cell reaches the radio boards");
-assert(cell[0] + 0.6 + 2 * (rail[0] + 1.6) <= back_w, "tray walls too thin for the rails");
+assert(cell_x0 + cell[0] + 0.6 + rail[0] + 1.6 <= (slot_w + back_w) / 2, "tray wall too thin for the rail");
 assert(pcb_bot + clr <= mod_t - 0.8, "less than 0.8 mm of floor under the board");
 assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 
@@ -201,6 +206,8 @@ module cavities() {
 	translate([pcb_x + 0.8, parts_y, parts_z]) cube([pcb_w - 1.6, slot_l - parts_y + e, pcb_top - parts_z + e]);
 	// radio boards (they start about 2.4 mm past the slot opening)
 	translate([pcb_x + 0.8, radio_y0, radio_z0]) cube([pcb_w - 1.6, pcb_y1 - radio_y0 + clr, pcb_top - radio_z0 + e]);
+	// antenna bay
+	translate([bay_x[0], bay_y0, radio_z0]) cube([bay_x[1] - bay_x[0], radio_y0 - bay_y0 + e, pcb_top - radio_z0 + e]);
 	// pins under the board
 	translate([pcb_x + 0.8, slot_l + 0.5, pcb_bot - e]) cube([pcb_w - 1.6, pcb_y1 - slot_l - 0.5 - 0.8, under_h + e]);
 	// the LiPo, open to the cover
