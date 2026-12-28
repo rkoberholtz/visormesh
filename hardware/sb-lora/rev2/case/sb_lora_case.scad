@@ -18,7 +18,8 @@
 // from the outer end on two rails and forms the bump's outer face, where the two screws hold it. The base
 // and lid print flat on the split face, the cover on its outer face.
 //
-// Render one part with: openscad -D 'part="base"' -o base.stl sb_lora_case.scad  (part = base|lid|cover|both)
+// Render one part with: openscad -D 'part="base"' -o base.stl sb_lora_case.scad  (part = base|lid|cover|both,
+// or test-base|test-lid for the first 15 mm of each, to try J1 and the keying)
 
 part = "both";
 $fs = 0.2; $fa = 2;
@@ -270,4 +271,6 @@ module lid() { difference() { piece(1); rails(rail_gap); } }
 if (part == "base") piece(0);
 else if (part == "lid") lid();
 else if (part == "cover") piece(2);
+else if (part == "test-base") translate([0, 0, -pcb_top]) intersection() { piece(0); translate([-5, -1, 0]) cube([70, 16, 20]); }   // split face down
+else if (part == "test-lid") translate([0, 15, pcb_top]) rotate([180, 0, 0]) intersection() { lid(); translate([-5, -1, -20]) cube([70, 16, 40]); }
 else { color("gold") piece(0); color("khaki") translate([0, 0, -12]) lid(); color("tan") translate([0, 0, -24]) piece(2); }   // exploded view
