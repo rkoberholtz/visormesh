@@ -59,9 +59,6 @@ pcb_x = (slot_w - pcb_w) / 2;
 pcb_y0 = slot_l - pcb_in;       // connector edge; J1's face is j1_d in front of it, flush with the end
 pcb_y1 = slot_l + pcb_ext;      // far end, where the XIAO's USB-C is
 clr = 0.25;                     // fit clearance around the board
-pocket_w = 48.8;                // width for the board (46.5 measured): 47.3 came out too narrow
-pocket_w0 = 48.4;               // the same between the keying slots, and for J1: 0.5 mm of wall is left there
-pocket_y = key_l + 0.6;         // where the full width starts, past the keying slots
 
 // ---- heights ----
 conn_z = end_step + 2.80;       // [3] contact centre line, 2.80 from the recessed label face
@@ -107,7 +104,7 @@ assert(pcb_bot + clr <= mod_t - 0.8, "less than 0.8 mm of floor under the board"
 assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 
 // ---- J1 body (measured MCS-068SMA1: 47.5 mm with ears, 44.5 without, 5.2 deep, 2.8 thick) ----
-j1_w = pocket_w0;   // body width with the mounting ears, and clearance
+j1_w = 47.5 + 2 * clr; // body width with the mounting ears
 j1_d = 5.2;         // body depth, all of it in front of the board edge (the board butts against its back face)
 j1_tail = 2.0;      // tails reaching back over the board (rev 1's 1.83 mm pads)
 j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: the inner wall is about 0.6 mm)
@@ -126,8 +123,6 @@ usb_z0 = usb_top - cell_z0 < 0.8 ? cell_z0 - e : usb_top;       // no sliver of 
 assert(usb_top >= cell_z0, "the USB-C opening runs into the cover");
 assert(pcb_top - usb_z1 >= 0.8 || xiao_lift == 0, "too little lid under the USB-C opening");
 // M2 x 12 screws (x 10 with the XIAO flat) through the cover and the lid into the base, at the bump's far corners
-assert((mod_w0 - 2 * key_d - pocket_w0) / 2 >= 0.5, "less than 0.5 mm between the pocket and the keying slots");
-assert((slot_w - pocket_w) / 2 >= wall, "the bump's side walls are too thin");
 screw_xy = [[3.6, bump_y1 - 3.0], [slot_w - 3.6, bump_y1 - 3.0]];
 screw_l = 12;
 screw_head = 1.2;                                   // counterbore
@@ -200,8 +195,7 @@ module outer() {
 
 module cavities() {
 	// board, with clearance
-	translate([(slot_w - pocket_w0) / 2, pcb_y0 - clr, pcb_top - e]) cube([pocket_w0, pocket_y - pcb_y0 + clr + e, pcb_t + clr + e]);
-	translate([(slot_w - pocket_w) / 2, pocket_y, pcb_top - e]) cube([pocket_w, pcb_y1 + clr - pocket_y, pcb_t + clr + e]);
+	translate([pcb_x - clr, pcb_y0 - clr, pcb_top - e]) cube([pcb_w + 2 * clr, pcb_y1 - pcb_y0 + 2 * clr, pcb_t + clr + e]);
 	// in-slot parts under the lid; the lid bears on the board's long edges (0.8 mm). None sit in the
 	// thinner connector end, which keeps its full lid there.
 	translate([pcb_x + 0.8, parts_y, parts_z]) cube([pcb_w - 1.6, slot_l - parts_y + e, pcb_top - parts_z + e]);
