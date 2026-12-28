@@ -69,7 +69,7 @@ xiao_lift = 2.5;    // MEASURE: gap under the XIAO: 0 flat on the board, 2.5 on 
 xiao_h = 4.4;       // MEASURE: the XIAO itself, from its underside to the top of its USB-C
 wio_h = 5.0;        // MEASURE: the Wio with its u.FL plug, above the board
 radio_h = max(xiao_lift + xiao_h, wio_h);
-under_h = 1.5;      // MEASURE: XIAO pads / Wio pin stubs below the board
+under_h = 3.0;      // space below the board's radio end: pin stubs and the battery wires to BT1 (1.5 was too little)
 wall = 1.6;         // bump walls and floors (4 perimeters at 0.4 mm)
 
 pcb_top = conn_z - pcb_t / 2;   // split plane
@@ -112,7 +112,7 @@ j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: t
 // ---- extension bump ----
 bump_y1 = pcb_y1 + clr + 4.5;                       // room for the screw bosses past the board end
 bump_top = min(back_z, radio_z0 - wall);            // outermost z (negative: stands proud of the Visor)
-bump_bot = pcb_bot + under_h + 0.5 + wall;
+bump_bot = pcb_bot + under_h + wall;
 // USB-C on the XIAO, in the board end wall (z from the XIAO's height)
 usb_x = pcb_x + 122.765 - 87.4;                     // X1 is at X 87.4 in KiCad: on the left, seen from the back
 usb_z = pcb_top - xiao_lift - (xiao_h - 1.6);
