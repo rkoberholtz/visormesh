@@ -79,14 +79,14 @@ parts_z = pcb_top - part_h - 0.2;   // ceiling over the in-slot parts
 // ---- LiPo on the back, over the slot ----
 // The cell lies on the back of the in-slot section, sunk into the lid as far as the parts allow, between
 // the recessed connector end (which goes under the Visor's housing) and the radio boards.
-cell = [30, 42, 5];   // Jauch LP503040JH+PCM, 600 mAh: 5 x 30 x 40, plus 2 mm for the PCM and leads (MEASURE)
-back_w = 47;          // tray width, inside the label face's lips (49.35 at the connector end)
+cell = [42, 30, 5];   // Jauch LP503040JH+PCM, 600 mAh: 5 x 30 x 40, lying across the slot, plus 2 mm for the PCM and leads (MEASURE)
+back_w = 47.6;          // tray width, inside the label face's lips (49.35 at the connector end)
 back_y0 = end_l + 1.0;                          // tray's connector end, clear of the Visor's housing
 cell_y0 = back_y0 + 1.2;
 cell_y1 = cell_y0 + cell[1] + 0.6;
-cell_x0 = 16.5;                                 // off centre, towards the XIAO, to leave room for the antenna bay
+cell_x0 = (slot_w - cell[0]) / 2 - 0.3;
 ant = [42, 10, 0.5];                            // flex 915 MHz FPC antenna, in the lid's ceiling (MEASURE the one bought)
-rail = [1.0, 0.5];                              // the cover's rails: into the tray walls, and thickness
+rail = [0.8, 0.5];                              // the cover's rails: into the tray walls, and thickness
 rail_gap = 0.15;                                // clearance around them in the lid's grooves
 radio_z0 = pcb_top - radio_h - 0.6;             // radio cavity's ceiling
 // Cell's outer face; the cover sits on it, and slides in over the radio boards. So it's set by whichever
@@ -96,15 +96,14 @@ cell_z0 = min(parts_z - 0.8 - cell[2] - 0.3, radio_z0 - ant[2] - (rail[1] + 2 * 
 cell_floor = cell_z0 + cell[2] + 0.3;
 back_z = cell_z0 - 0.8;                         // cover's outer face: the module's back
 radio_y0 = slot_l + 1.0;                        // radio cavity start, before the boards
-// Antenna bay: the radio cavity goes on beside the battery, down to the board, for the Wio's u.FL plug, which
-// reaches 3 mm past the slot opening (measured), and its wire. The u.FL is at the Wio's corner away from the
-// XIAO (about x 8.7 to 12.2, from the pads in Seeed's board file).
-bay_x = [(slot_w - back_w) / 2 + wall, cell_x0 - 1.2];
-bay_y0 = slot_l - 4.0;
+// Antenna bay: the radio cavity goes on to the battery tray, the tray's full width and down to the board, for the
+// Wio's u.FL plug, which reaches 3 mm past the slot opening (measured), and the antenna's 50 mm of wire.
+bay_x = [(slot_w - back_w) / 2 + wall, (slot_w + back_w) / 2 - wall];
+bay_y0 = cell_y1 + 1.2;
 assert(parts_z - cell_floor >= 0.8 - e, "less than 0.8 mm of floor between the in-slot parts and the cell");
 assert(parts_y >= back_y0, "in-slot parts start under the tray's connector end");
 assert(cell_y1 + 0.8 <= radio_y0, "the cell reaches the radio boards");
-assert(cell_x0 + cell[0] + 0.6 + rail[0] + 1.6 <= (slot_w + back_w) / 2, "tray wall too thin for the rail");
+assert(cell[0] + 0.6 + 2 * (rail[0] + 1.6) <= back_w, "tray walls too thin for the rails");
 assert(pcb_bot + clr <= mod_t - 0.8, "less than 0.8 mm of floor under the board");
 assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 
@@ -212,8 +211,9 @@ module cavities() {
 	translate([pcb_x + 0.8, slot_l + 0.5, pcb_bot - e]) cube([pcb_w - 1.6, pcb_y1 - slot_l - 0.5 - 0.8, under_h + e]);
 	// the LiPo, open to the cover
 	translate([cell_x0, cell_y0, cell_z0 - e]) cube([cell[0] + 0.6, cell_y1 - cell_y0, cell_floor - cell_z0 + e]);
-	// its leads: through the tray's end wall into the radio cavity, then down beside the board to BT1
-	translate([cell_x0, cell_y1 - e, radio_z0]) cube([4, radio_y0 - cell_y1 + 2 * e, cell_floor - radio_z0]);
+	// its leads: through the cross wall at either end into the antenna bay, then down beside the board to BT1
+	for (x = [cell_x0, cell_x0 + cell[0] + 0.6 - 4])
+		translate([x, cell_y1 - e, radio_z0]) cube([4, bay_y0 - cell_y1 + 2 * e, cell_floor - radio_z0]);
 	translate([1.8, radio_y0, radio_z0]) cube([pcb_x + 1.0 - 1.8, 3, pcb_bot + under_h - radio_z0]);
 	// J1 body and tails at the connector end, open to the Visor's connector
 	translate([(slot_w - j1_w) / 2, -1, conn_z - j1_h / 2]) cube([j1_w, pcb_y0 + j1_tail + clr + 1, j1_h]);
