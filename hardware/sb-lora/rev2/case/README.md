@@ -10,6 +10,7 @@ A three-part 3D-printed Springboard module shell for the rev 2 board, for FDM pr
 - `sb-lora-case-base.stl`: holds the board.
 - `sb-lora-case-lid.stl`: covers the parts and the radio boards, with a pocket for a flexible antenna, and has the LiPo tray on the back.
 - `sb-lora-case-cover.stl`: the battery cover, which also forms the bump's outer face.
+- `label_drawings.py`: draws the labelled views below from the STLs (`uv run --with numpy --with matplotlib label_drawings.py`).
 
 Rebuild the STLs after changing a parameter:
 
@@ -18,6 +19,12 @@ openscad -D 'part="base"' -o sb-lora-case-base.stl sb_lora_case.scad
 openscad -D 'part="lid"' -o sb-lora-case-lid.stl sb_lora_case.scad
 openscad -D 'part="cover"' -o sb-lora-case-cover.stl sb_lora_case.scad
 ```
+
+## Names of the features
+
+![Each part, labelled](case-labels-parts.png)
+
+![Cross-sections through the Wio and the XIAO, labelled](case-labels-sections.png)
 
 ## Shape
 
