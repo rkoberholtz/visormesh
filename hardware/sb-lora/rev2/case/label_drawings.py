@@ -139,16 +139,18 @@ plan(axs[0, 2], "cover", True, "COVER, inside", [
 plan(axs[1, 0], "base", False, "BASE, inside (the board sits here)", [
     ("L", "Wire space\n(3 mm, under the radios)", (36, 70)),
     ("L", "Board pocket", (40, 35)),
-    ("L", "Keying slot (2)", (52.3, 5)),
+    ("L", "Keying slot\n(closed)", (52.3, 5)),
     ("R", "Screw post hole (2)", (3.6, 83.2)),
     ("R", "Battery wire notch", (2.8, 59.5)),
     ("R", "Base rim", (2, 40)),
+    ("R", "Keying notch\n(open, pin 1 side)", (1.4, 5)),
     ("R", "J1 pocket", (10, 3.5)),
 ], True)
 plan(axs[1, 1], "base", True, "BASE, outside (faces the Visor's front)", [
     ("L", "Bump\n(past the slot opening)", (12, 72)),
     ("L", "Corner recess (2)", (9.5, 56.4)),
     ("L", "Latch groove (2)", (4.7, 46)),
+    ("L", "Keying notch\n(open, pin 1 side)", (1.6, 5)),
     ("R", "In-slot part", (38, 30)),
 ])
 axs[1, 2].axis("off")
@@ -157,7 +159,30 @@ axs[1, 2].text(0, .5, "Darker = deeper.\nBlue dashes = where the XIAO and Wio si
 fig.subplots_adjust(left=.09, right=.93, top=.95, bottom=.03, wspace=.95, hspace=.08)
 fig.savefig("case-labels-parts.png", dpi=90, bbox_inches="tight")
 
-fig, axs = plt.subplots(2, 1, figsize=(17, 13))
+def end_cut(ax, y0, title, items):
+    """A cut across the connector end, seen from the connector: the label face (back) at the top, as Handspring draws it."""
+    size = ((-1, 56), (-1, 8))
+    for part, col in (("base", "#e8b820"), ("lid", "#d9cf86")):
+        n = np.zeros((9 * S, 57 * S), int)
+
+        def visit(r, c, y):
+            np.add.at(n, (r[y > y0], c[y > y0]), 1)
+        raster(load(part), 0, 2, 1, size, visit)
+        img = np.zeros(n.shape + (4,))
+        img[n % 2 == 1] = matplotlib.colors.to_rgba(col)
+        ax.imshow(img, origin="lower", extent=(*size[0], *size[1]))
+    ax.add_patch(plt.Rectangle((27.3 - 23.75, 2.38), 47.5, 2.8, fc="#999", ec="#333", lw=.6))
+    ax.text(27.3, 3.78, "J1", ha="center", va="center", fontsize=9)
+    ax.set_xlim(60, -5); ax.set_ylim(11, -4); ax.axis("off"); ax.set_title(title, fontsize=12)
+    for text, at, xy in items:
+        ax.annotate(text, xy, at, ha="center", va="center", fontsize=10,
+                    arrowprops=dict(arrowstyle="-|>", color="#b3201a", lw=1.1, shrinkB=0))
+
+
+fig, axs = plt.subplots(3, 1, figsize=(17, 20))
+end_cut(axs[2], 4.01, "CUT THROUGH THE KEYING, seen from the connector end (back of the Visor at the top)", [
+    ("Keying slot (closed)", (50, -2.2), (53.2, 3.2)), ("Keying notch (open to the inner face), J1 pin 1 side", (9, 9.5), (1.6, 4.8)),
+    ("Lid", (30, -2.2), (30, 1.6)), ("Base", (30, 9.5), (30, 5.6))])
 board = ("board", 5.23, FAR, 3.38, 4.18, "#5fa777")
 cell = ("battery", 14.6, 44.6, -5.7, -.7, "#a9c7e8")
 section(axs[0], UFL, "CUT THROUGH THE WIO'S ANTENNA PLUG (parts together, back of the Visor at the top)",

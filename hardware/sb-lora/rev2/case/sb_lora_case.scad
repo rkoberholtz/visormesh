@@ -34,11 +34,16 @@ end_t = 4.98;       // [14] thickness at the connector end, recessed on the labe
 end_l = 12.1;       // [15] length of the thinner connector end
 end_step = mod_t - end_t;
 corner_r = 2.75;    // [5] plan radius of the connector-end corners
-key_d = 2.18;       // [7][8] keying slot depth into each side
-key_l = 7.75;       // [6][9] keying slot length from the connector face
-key_h = 1.51;       // [12] keying slot height
-key_z = end_step + 1.54;   // [11] slot from the recessed label face (the 1.93 [13] wall is on the inner face)
-key_ch = 1.0;       // [4][10] 45-degree chamfer at the slot's inner end
+// Keying: the two sides differ (details D to G, and Figure 7-1 of the Springboard Development Guide). J1's pin 1
+// side, x = 0, is notched right through to the inner face; the other side has a closed slot. Both are 0.07 to
+// 0.2 roomier than nominal, inside the drawing's tolerances, for the printer.
+key_d = 2.18 + 0.07;   // [7][8] depth into each side
+key_l = 7.75 + 0.2;    // [6][9] length from the connector face
+key_h = 1.51 + 0.14;   // [12] closed slot's height
+key_z = end_step + 1.54 - 0.07;   // [11] closed slot from the recessed label face (the 1.93 [13] wall is on the inner face)
+key_open_z = end_step + 2.55 - 0.16;  // [16] open notch from the recessed label face; at the split, so no skin is left
+key_ch = 1.0;          // [4][10] 45-degree chamfer at the inner end
+key_foot = [3.63 + 0.1, 1.75 + 0.15];  // both go deeper over the first 1.75 mm (scaled from details F and G)
 lip_w0 = 49.35;     // [17] label face width at the connector end, inside the slot's lips
 lip_w1 = 51.51;     // [20] label face width at the outer end
 lip_h = 1.6;        // MEASURE: depth of the narrower label face (not on the drawing; nkorth's cover uses 1.6)
@@ -104,6 +109,7 @@ assert(parts_z - cell_floor >= 0.8 - e, "less than 0.8 mm of floor between the i
 assert(parts_y >= back_y0, "in-slot parts start under the tray's connector end");
 assert(cell_y1 + 0.8 <= radio_y0, "the cell reaches the radio boards");
 assert(cell[0] + 0.6 + 2 * (rail[0] + 1.6) <= back_w, "tray walls too thin for the rails");
+assert(key_open_z <= pcb_top, "the base keeps a skin over the open keying notch");
 assert(pcb_bot + clr <= mod_t - 0.8, "less than 0.8 mm of floor under the board");
 assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 
@@ -159,10 +165,12 @@ module envelope() {
 				translate([-1, -1, 0]) cube([corner_r + 1, corner_r + 1, mod_t + 2]);
 				translate([corner_r, corner_r, -1]) cylinder(r = corner_r, h = mod_t + 4);
 			}
-			// keying slot, with its 45-degree lead-in at the inner end
-			translate([xo, -1, key_z]) mirror([s, 0, 0]) translate([-1, 0, 0]) cube([key_d + 1, key_l + 1, key_h]);
-			translate([xo, 0, key_z]) mirror([s, 0, 0])
-				linear_extrude(height = key_h) polygon([[-1, key_l - key_ch - 1], [-1, key_l + key_ch + 1], [key_ch, key_l]]);
+			// keying: open to the inner face on J1's pin 1 side, closed on the other
+			translate([xo, 0, s == 0 ? key_open_z : key_z]) mirror([s, 0, 0]) linear_extrude(height = s == 0 ? mod_t : key_h) {
+				translate([-1, -1]) square([key_d + 1, key_l + 1]);
+				translate([-1, -1]) square([key_foot[0] + 1, key_foot[1] + 1]);
+				polygon([[-1, key_l - key_ch - 1], [-1, key_l + key_ch + 1], [key_ch, key_l]]);
+			}
 		}
 		// outer-end latch groove and corner recess, on the inner face (MEASURE)
 		for (s = [0, 1]) {
