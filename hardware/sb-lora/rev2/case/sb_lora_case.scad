@@ -9,6 +9,8 @@
 //
 // Frame: x across the slot, y along it with y = 0 at the connector face and the slot opening at y = slot_l,
 // z into the Visor with z = 0 at the label face (flush with the Visor's back) and the inner face at mod_t.
+// Seen from the back (the board's component side) with the connector down, x runs from right to left: a part
+// at X in KiCad is at x = pcb_x + (122.765 - X), 122.765 being the board's right edge there.
 //
 // The board's top (component) side faces out (towards z = 0). The case splits at the board's top face:
 // the base holds the board; the lid covers the parts and the radio boards, carries the antenna pocket, and
@@ -111,8 +113,8 @@ j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: t
 bump_y1 = pcb_y1 + clr + 4.5;                       // room for the screw bosses past the board end
 bump_top = min(back_z, radio_z0 - wall);            // outermost z (negative: stands proud of the Visor)
 bump_bot = pcb_bot + under_h + 0.5 + wall;
-// USB-C on the XIAO, in the board end wall (x from the board, z from the XIAO's height)
-usb_x = 14.58;
+// USB-C on the XIAO, in the board end wall (z from the XIAO's height)
+usb_x = pcb_x + 122.765 - 87.4;                     // X1 is at X 87.4 in KiCad: on the left, seen from the back
 usb_z = pcb_top - xiao_lift - (xiao_h - 1.6);
 usb_open = [12.6, 6.8];                             // plug overmould clearance
 usb_z1 = usb_z + usb_open[1] / 2 + (xiao_lift > 0 ? 0.5 : 0);   // a header strip can be 0.5 thinner
