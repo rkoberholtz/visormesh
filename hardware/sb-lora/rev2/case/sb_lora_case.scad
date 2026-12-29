@@ -93,13 +93,14 @@ cell_y1 = cell_y0 + cell[1] + 0.6;
 cell_x0 = (slot_w - cell[0]) / 2 - 0.3;
 ant = [42, 10, 0.5];                            // flex 915 MHz FPC antenna, in the lid's ceiling (MEASURE the one bought)
 rail = [0.8, 0.5];                              // the cover's rails: into the tray walls, and thickness
+rail_foot = 1.6;                                // and under the tongue, which is what holds them on
 rail_gap = 0.15;                                // clearance around them in the lid's grooves
 radio_z0 = pcb_top - radio_h - 0.6;             // radio cavity's ceiling
 // Cell's outer face; the cover sits on it, and slides in over the radio boards. So it's set by whichever
 // stands out further: the cell on 0.8 of floor over the parts, or the lid over the antenna, with 0.4 left
 // where the rail grooves cross it.
-cell_z0 = min(parts_z - 0.8 - cell[2] - 0.3, radio_z0 - ant[2] - (rail[1] + 2 * rail_gap) - 0.4);
-cell_floor = cell_z0 + cell[2] + 0.3;
+cell_z0 = min(parts_z - 0.8 - cell[2] - 0.3 - rail[1], radio_z0 - ant[2] - (rail[1] + 2 * rail_gap) - 0.4);
+cell_floor = cell_z0 + rail[1] + cell[2] + 0.3;   // the cell clears the rails' feet
 back_z = cell_z0 - 0.8;                         // cover's outer face: the module's back
 radio_y0 = slot_l + 1.0;                        // radio cavity start, before the boards
 // Antenna bay: the radio cavity goes on to the battery tray, the tray's full width and down to the board, for the
@@ -248,12 +249,12 @@ module cover_zone() {
 	translate([-10, slot_l, -50]) cube([slot_w + 20, 100, 50 + cell_z0]);
 	translate([cell_x0, cell_y0, -50]) cube([cell[0] + 0.6, slot_l - cell_y0 + e, 50 + cell_z0]);
 }
-// The rails run along the tray's long walls, just inside the cell's outer face. Their grooves in the lid
+// The rails run along the tray's long walls, just inside the cell's outer face, each on a foot under the tongue. Their grooves in the lid
 // run on to the bump's far end, where the cover slides in.
 module rails(grow) {
 	y1 = grow > 0 ? bump_y1 + 1 : slot_l + 1;
-	for (x = [cell_x0 - rail[0] - grow, cell_x0 + cell[0] + 0.6 - grow])
-		translate([x, cell_y0 + 0.5 - grow, cell_z0 - e]) cube([rail[0] + 2 * grow, y1 - cell_y0 - 0.5 + grow, rail[1] + 2 * grow]);
+	for (x = [cell_x0 - rail[0] - grow, cell_x0 + cell[0] + 0.6 - rail_foot - grow])
+		translate([x, cell_y0 + 0.5 - grow, cell_z0 - e]) cube([rail[0] + rail_foot + 2 * grow, y1 - cell_y0 - 0.5 + grow, rail[1] + 2 * grow]);
 }
 
 module piece(n) {             // 0 base, 1 lid, 2 cover
