@@ -1,12 +1,16 @@
 # VisorMesh
 
+**[Overview and progress](#overview-and-progress)** | **[VisorMesh app](#visormesh-app)** | **[PCB](#pcb)** | **[Case](#case)**
+
+## Overview and progress
+
 A MeshCore client for the Handspring Visor (Palm OS 3.5.2H3.0).
 
 The Visor works as a terminal for a MeshCore **companion radio**. The radio (a Seeed XIAO nRF52840 with a Wio-SX1262) handles LoRa, routing and crypto. The Visor only speaks the companion framing protocol over a byte stream. The radio sits on a custom Springboard module with its own LiPo, so it keeps meshing while the Visor sleeps.
 
 See [docs/design.md](docs/design.md) for the architecture and the reasons behind each decision, and [docs/progress.md](docs/progress.md) for the current status and log.
 
-## Status
+### Progress
 
 ![SB-LoRa milestones](docs/images/progress.svg)
 
@@ -25,7 +29,34 @@ The Palm app works over the Visor's USB cradle, through a bridge on a Mac to the
 
 The dated log is in [docs/progress.md](docs/progress.md).
 
-## Screenshots
+### Repo layout
+
+| Path | What |
+|---|---|
+| `hardware/sb-lora/` | SB-LoRa Springboard carrier board: KiCad, fab outputs (JLCPCB and PCBWay), generator scripts. See its [README](hardware/sb-lora/README.md) |
+| `hardware/sb-lora/rev2/case/` | The module's 3D-printed case: OpenSCAD model, STLs and drawings. See its [README](hardware/sb-lora/rev2/case/README.md) |
+| `firmware/` | MeshCore companion firmware patch for the XIAO (UART on D6/D7 plus USB), build Makefile, bench query tool and a fake radio |
+| `palm-client/` | VisorMesh, the Palm OS client: MeshTerm-style conversations, channels, contacts, node settings. Talks to the radio through the Springboard slot, or over the Visor's USB cradle through a bridge on a Mac. See its [README](palm-client/README.md) |
+| `docs/design.md` | Architecture, protocol notes and decisions |
+| `docs/progress.md` | Status, milestones and a dated log |
+| `docs/upstream-issues.md` | Problems found in pilot-link, PilRC/prc-tools and MeshCore, with evidence and workarounds, ready to report |
+| `docs/reference/` | Third-party reference: Handspring Springboard dev guide and mechanical spec, the Handspring SDK (`HsExt.h`, Springboard docs and tools), springSD v1.1 hardware |
+
+### Versioning
+
+App releases are tagged `v*` and listed in [CHANGELOG.md](CHANGELOG.md). Hardware revisions are tagged in git (`hw-v0.1`, `hw-v0.2`, ...), so the files that went to fab for each order stay recoverable. Each board's README records its revision and status.
+
+## VisorMesh app
+
+The Palm OS client, in [palm-client/](palm-client/README.md): conversations, channels, contacts, node settings and a map.
+
+### Getting it onto the Visor
+
+- **Over HotSync:** install `visormesh.prc` like any Palm app. Each release has a built copy, and `make` in `palm-client/` builds one ([how](palm-client/README.md#build)).
+- **On the module:** VM Updater writes the app to the SB-LoRa module's flash, so it installs and opens when the module goes in. `make rom` builds it, and releases after v0.3 will include it.
+- **A map of your own area** is a separate database, made with the [Map Picker](palm-client/README.md#a-map-of-your-own-area).
+
+### Screenshots
 
 Taken on a Visor Neo (160 x 160, shown at 2x) on PhillyMesh.
 
@@ -43,32 +74,62 @@ Pictures can be sent too: Options > Send Picture... opens a sketch screen, and w
 
 sq1 songs from [meshseq](https://github.com/gurton-thego/meshseq), as `sq1:` text or channel data, show as one line ("[song 0:12]"), and a tap plays the first voice as beeps on the Visor's speaker.
 
-## SB-LoRa rev 2
-
-| Top | Bottom | Case (draft) |
-|---|---|---|
-| ![SB-LoRa rev 2, top](hardware/sb-lora/rev2/renders/sb-lora-rev2-top.png) | ![SB-LoRa rev 2, bottom](hardware/sb-lora/rev2/renders/sb-lora-rev2-bottom.png) | ![Case, exploded](hardware/sb-lora/rev2/case/case-exploded.png) |
-
-The XIAO and the Wio-SX1262 sit side by side at the outer end, outside the slot. In the slot: the S29AL008J flash (the module's app), the TL16C2550 UART and the level translators, with the connector straddling the board's inner edge. The LiPo is on the bottom, under the radios. Design notes are in [REV2.md](hardware/sb-lora/REV2.md).
-
-## Repo layout
-
-| Path | What |
-|---|---|
-| `hardware/sb-lora/` | SB-LoRa Springboard carrier board: KiCad, fab outputs (JLCPCB and PCBWay), generator scripts. See its [README](hardware/sb-lora/README.md) |
-| `firmware/` | MeshCore companion firmware patch for the XIAO (UART on D6/D7 plus USB), build Makefile, bench query tool and a fake radio |
-| `palm-client/` | VisorMesh, the Palm OS client: MeshTerm-style conversations, channels, contacts, node settings. Works over the Visor USB cradle via a Mac bridge until the SB-LoRa boards arrive. See its [README](palm-client/README.md) |
-| `docs/design.md` | Architecture, protocol notes and decisions |
-| `docs/progress.md` | Status, milestones and a dated log |
-| `docs/upstream-issues.md` | Problems found in pilot-link, PilRC/prc-tools and MeshCore, with evidence and workarounds, ready to report |
-| `docs/reference/` | Third-party reference: Handspring Springboard dev guide and mechanical spec, the Handspring SDK (`HsExt.h`, Springboard docs and tools), springSD v1.1 hardware |
-
-## Versioning
-
-Hardware revisions are tagged in git (`hw-v0.1`, `hw-v0.2`, ...), so the files that went to fab for each order stay recoverable. Each board's README records its revision and status.
-
-## Credits
+### Credits
 
 The MCOimg picture decoder (`palm-client/src/mcoimg.c`) follows the MCOimg v3 reference and its JavaScript codec in [HDDen/meshcore-open](https://github.com/HDDen/meshcore-open). Its palette greys (`src/mcoimg_tab.h`) and test fixtures (`tests/mcoimg_fixtures.h`) are generated from that repository's files by `palm-client/tools/mcoimg_tables.py`. The MCOimg v4 decoder and drawing (`src/mco4.c`, `src/mco4_draw.c`) are ported from the same repository's Dart codec and painter, and their test vectors (`tests/mco4_vectors.tsv`) are made by that codec (`palm-client/tools/mco4_vectors/`). The MCOtxt text decoder (`src/mcotxt.c`) is ported from its MCOtxt codec, and its language models (`src/mcotxt_tab.h`) are generated from that repository's model files by `palm-client/tools/mcotxt_tables.py`. MIT License, Copyright (c) 2025 zjs81.
 
 The sq1 song decoder (`palm-client/src/sq1.c`) follows SPEC.md and the reference decoder in [gurton-thego/meshseq](https://github.com/gurton-thego/meshseq). Its test vectors (`tests/sq1_vectors.h`) are generated from that repository's `test-vectors.json` by `palm-client/tools/sq1_vectors.py`. MIT License, Copyright (c) 2026 gurton-thego.
+
+## PCB
+
+SB-LoRa is the Springboard module's board, in [hardware/sb-lora/](hardware/sb-lora/README.md). Rev 2 is the current one.
+
+| Top | Bottom |
+|---|---|
+| ![SB-LoRa rev 2, top](hardware/sb-lora/rev2/renders/sb-lora-rev2-top.png) | ![SB-LoRa rev 2, bottom](hardware/sb-lora/rev2/renders/sb-lora-rev2-bottom.png) |
+
+- **Outside the slot:** the XIAO nRF52840 and the Wio-SX1262, side by side at the outer end. The LiPo solders to pads underneath them.
+- **In the slot:** the S29AL008J flash (the module's app), the TL16C2550 UART and the level translators, with the connector straddling the board's inner edge.
+- **Boards marked v0.2** need U2 pins 21 and 22 bridged for the interrupt to work. The design has since been corrected.
+
+| Document | What |
+|---|---|
+| [REV2.md](hardware/sb-lora/REV2.md) | Design notes, and ordering from JLCPCB or PCBWay |
+| [BRINGUP.md](hardware/sb-lora/rev2/BRINGUP.md) | Assembling and testing a board, step by step |
+| [firmware/](firmware/README.md) | The radio's firmware: MeshCore's companion with a UART on D6/D7 |
+
+## Case
+
+A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/rev2/case/](hardware/sb-lora/rev2/case/README.md): a base that holds the board, a lid with the battery tray and antenna pocket, and a battery cover that slides in on rails. The part in the slot follows Handspring's module drawing. **It's a draft:** the fit in a Visor isn't confirmed yet. Print the two short test pieces first.
+
+![Case, exploded](hardware/sb-lora/rev2/case/case-exploded.png)
+
+| Size | mm |
+|---|---|
+| Overall | 86.2 x 54.6 x 15.4 |
+| In the slot | 56.83 long, 53.83 to 54.6 wide, 5.96 thick |
+| Stands out from the Visor's back | 7.2 |
+| Battery tray | 42.6 x 30.6 x 5.8, for a cell up to 42 x 30 x 5 with its leads |
+| Board pocket | 47.3 wide, for a 46.8 board |
+
+### Features
+
+![Each part, labelled](hardware/sb-lora/rev2/case/case-labels-parts.png)
+
+![Cross-sections, labelled](hardware/sb-lora/rev2/case/case-labels-sections.png)
+
+### Dimensions
+
+In millimetres. Open an image to read it at full size.
+
+| [Base](hardware/sb-lora/rev2/case/case-dimensions-base.png) | [Lid](hardware/sb-lora/rev2/case/case-dimensions-lid.png) |
+|---|---|
+| ![Base, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-base.png) | ![Lid, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-lid.png) |
+
+| [Battery cover](hardware/sb-lora/rev2/case/case-dimensions-cover.png) | [Assembled](hardware/sb-lora/rev2/case/case-dimensions-assembled.png) |
+|---|---|
+| ![Battery cover, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-cover.png) | ![Assembled case, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-assembled.png) |
+
+### STL files
+
+[Base](hardware/sb-lora/rev2/case/sb-lora-case-base.stl), [lid](hardware/sb-lora/rev2/case/sb-lora-case-lid.stl) and [cover](hardware/sb-lora/rev2/case/sb-lora-case-cover.stl), and the test pieces: [base](hardware/sb-lora/rev2/case/sb-lora-case-test-base.stl) and [lid](hardware/sb-lora/rev2/case/sb-lora-case-test-lid.stl). Print settings and what to check are in the case's [README](hardware/sb-lora/rev2/case/README.md#before-printing-the-real-case).
