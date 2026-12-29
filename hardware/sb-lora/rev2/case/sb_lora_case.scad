@@ -42,7 +42,7 @@ key_d = 2.18 + 0.07;   // [7][8] depth into each side
 key_l = 7.75 + 0.2;    // [6][9] length from the connector face
 key_h = 1.51 + 0.14;   // [12] closed slot's height
 key_z = end_step + 1.54 - 0.07;   // [11] closed slot from the recessed label face (the 1.93 [13] wall is on the inner face)
-key_open_z = end_step + 2.55 - 0.16;  // [16] open notch from the recessed label face; at the split, so no skin is left
+key_open_z = end_step + 2.55 - 0.16;  // [16] open notch from the recessed label face; the base keeps a tab above it, from the split
 key_ch = 1.0;          // [4][10] 45-degree chamfer at the inner end
 key_foot = [3.63 + 0.1, 1.75 + 0.15];  // both go deeper over the first 1.75 mm (scaled from details F and G)
 lip_w0 = 49.35;     // [17] label face width at the connector end, inside the slot's lips
@@ -67,7 +67,7 @@ pcb_y1 = slot_l + pcb_ext;      // far end, where the XIAO's USB-C is
 clr = 0.25;                     // fit clearance around the board
 
 // ---- heights ----
-conn_z = end_step + 2.80;       // [3] contact centre line, 2.80 from the recessed label face
+conn_z = mod_t - 2.80;          // [3] contact centre line, 2.80 from the inner face (detail C), so 2.18 from the label face's recess
                                 // The straddle J1 centres its contacts on the board's mid-plane.
 part_h = 1.25;      // tallest in-slot part (README: all 1.25 mm or less)
 parts_y = 14;       // in-slot parts start this far from the connector face (C1 at about 15 mm)
@@ -110,7 +110,7 @@ assert(parts_z - cell_floor >= 0.8 - e, "less than 0.8 mm of floor between the i
 assert(parts_y >= back_y0, "in-slot parts start under the tray's connector end");
 assert(cell_y1 + 0.8 <= radio_y0, "the cell reaches the radio boards");
 assert(cell[0] + 0.6 + 2 * (rail[0] + 1.6) <= back_w, "tray walls too thin for the rails");
-assert(key_open_z <= pcb_top, "the base keeps a skin over the open keying notch");
+assert(key_open_z <= pcb_top || key_open_z - pcb_top >= 0.6, "the base's tab over the open keying notch is too thin to print");
 assert(pcb_bot + clr <= mod_t - 0.8, "less than 0.8 mm of floor under the board");
 assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 
@@ -118,7 +118,7 @@ assert(parts_y >= end_l, "in-slot parts reach the thinner connector end");
 j1_w = 47.5 + 2 * clr; // body width with the mounting ears
 j1_d = 5.2;         // body depth, all of it in front of the board edge (the board butts against its back face)
 j1_tail = 2.0;      // tails reaching back over the board (rev 1's 1.83 mm pads)
-j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: the inner wall is about 0.6 mm)
+j1_h = 2.8 + 0.2;   // body thickness, centred on the contacts (0.1 clearance: the lid's wall over it is about 0.7 mm)
 
 // ---- extension bump ----
 bump_y1 = pcb_y1 + clr + 4.5;                       // room for the screw bosses past the board end

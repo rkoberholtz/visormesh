@@ -171,8 +171,8 @@ def end_cut(ax, y0, title, items):
         img = np.zeros(n.shape + (4,))
         img[n % 2 == 1] = matplotlib.colors.to_rgba(col)
         ax.imshow(img, origin="lower", extent=(*size[0], *size[1]))
-    ax.add_patch(plt.Rectangle((27.3 - 23.75, 2.38), 47.5, 2.8, fc="#999", ec="#333", lw=.6))
-    ax.text(27.3, 3.78, "J1", ha="center", va="center", fontsize=9)
+    ax.add_patch(plt.Rectangle((27.3 - 23.75, 1.76), 47.5, 2.8, fc="#999", ec="#333", lw=.6))
+    ax.text(27.3, 3.16, "J1", ha="center", va="center", fontsize=9)
     ax.set_xlim(60, -5); ax.set_ylim(11, -4); ax.axis("off"); ax.set_title(title, fontsize=12)
     for text, at, xy in items:
         ax.annotate(text, xy, at, ha="center", va="center", fontsize=10,
@@ -183,15 +183,15 @@ fig, axs = plt.subplots(3, 1, figsize=(17, 20))
 end_cut(axs[2], 4.01, "CUT THROUGH THE KEYING, seen from the connector end (back of the Visor at the top)", [
     ("Keying slot (closed)", (50, -2.2), (53.2, 3.2)), ("Keying notch (open to the inner face), J1 pin 1 side", (9, 9.5), (1.6, 4.8)),
     ("Lid", (30, -2.2), (30, 1.6)), ("Base", (30, 9.5), (30, 5.6))])
-board = ("board", 5.23, FAR, 3.38, 4.18, "#5fa777")
-cell = ("battery", 14.6, 44.6, -5.7, -.7, "#a9c7e8")
+board = ("board", 5.23, FAR, 2.76, 3.56, "#5fa777")
+cell = ("battery", 14.6, 44.6, -6.32, -1.32, "#a9c7e8")
 section(axs[0], UFL, "CUT THROUGH THE WIO'S ANTENNA PLUG (parts together, back of the Visor at the top)",
-        [board, cell, ("Wio (height is a guess)", FAR - 21.9, FAR - .5, 1, 3.38, "#b9b3dd"), ("plug", 53.8, 60, -1.6, 1, "#e0a070")],
+        [board, cell, ("Wio (height is a guess)", FAR - 21.9, FAR - .5, .38, 2.76, "#b9b3dd"), ("plug", 53.8, 60, -2.22, .38, "#e0a070")],
         [("Cover", 72, (70, -6.3)), ("Battery tray", 30, (30, -5.75)), ("Antenna bay", 51, (50, -3)), ("Antenna pocket", 84, (77, -4.4)), ],
         [("J1 pocket", 3, (2.5, 4.5)), ("Parts recess", 30, (30, 2.6)), ("Board pocket", 48, (48, 4.32)),
          ("Wire space", 68, (68, 6)), ("Bump", 84, (84, 7.6))])
 section(axs[1], XIAO, "CUT THROUGH THE XIAO",
-        [board, cell, ("XIAO", FAR - 21, FAR, -.32, .88, "#b9b3dd"), ("USB-C", FAR - 7.3, FAR + 1.2, -3.52, -.32, "#cccccc")],
+        [board, cell, ("XIAO", FAR - 21, FAR, -.94, .26, "#b9b3dd"), ("USB-C", FAR - 7.3, FAR + 1.2, -4.14, -.94, "#cccccc")],
         [("Battery tray", 30, (30, -5.75)), ("Cross wall", 45, (45.5, -2)), ("Antenna bay", 56, (52, -2)), ("Radio cavity", 69, (66, -2.5)), ("USB opening", 84, (84, -1))],
         [("In-slot part", 30, (30, 5.4)), ("Header gap\n(under the XIAO)", 66, (68, 2.2))])
 fig.savefig("case-labels-sections.png", dpi=90, bbox_inches="tight")
