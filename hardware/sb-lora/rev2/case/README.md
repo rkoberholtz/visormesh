@@ -11,6 +11,7 @@ A three-part 3D-printed Springboard module shell for the rev 2 board, for FDM pr
 - `sb-lora-case-lid.stl`: covers the parts and the radio boards, with a pocket for a flexible antenna, and has the LiPo tray on the back.
 - `sb-lora-case-cover.stl`: the battery cover, which also forms the bump's outer face.
 - `label_drawings.py`: draws the labelled views below from the STLs (`uv run --with numpy --with matplotlib label_drawings.py`).
+- `dimension_drawings.py`: draws the dimensioned sheets, with the numbers from the model, and stops if one doesn't match an edge in the STLs (run the same way, after rebuilding them).
 
 Rebuild the STLs after changing a parameter:
 
@@ -24,7 +25,13 @@ openscad -D 'part="cover"' -o sb-lora-case-cover.stl sb_lora_case.scad
 
 ![Each part, labelled](case-labels-parts.png)
 
-![Cross-sections through the Wio and the XIAO, labelled](case-labels-sections.png)
+![Cross-sections through the Wio, the XIAO, the keying and the battery tray, labelled](case-labels-sections.png)
+
+## Dimensions
+
+One sheet per part and one for the assembled case, in millimetres: [base](case-dimensions-base.png), [lid](case-dimensions-lid.png), [battery cover](case-dimensions-cover.png), [assembled](case-dimensions-assembled.png).
+
+![Assembled case, dimensioned](case-dimensions-assembled.png)
 
 ## Shape
 
@@ -40,7 +47,7 @@ openscad -D 'part="cover"' -o sb-lora-case-cover.stl sb_lora_case.scad
 1. **Check against a Memplug** the parts the drawing leaves open: how deep the narrower label face is (`lip_h`, 1.6 mm from nkorth's cover), and the outer-end latch features: which face the 3.58 mm grooves 4.70 mm from each side and the 0.90 mm corner recesses are on, and how deep and long they are (`latch_*`, now 1.0 mm deep into the inner face).
 2. **Thin walls:** at the connector end the lid's wall over J1 is about 0.7 mm, the base's tab over the open keying notch 0.6 mm, and between J1 and the keying on each side about 0.65 mm. Print the two test pieces (step 6), the first 15 mm, to check they come out and that J1 fits.
 3. **Measure the radio boards and the LiPo:** the gap under the XIAO (`xiao_lift`, 2.5 for its header strip), the XIAO from its underside to the top of its USB-C (`xiao_h`, 4.4), the Wio with its u.FL plug above the carrier (`wio_h`, 5.0), and the cell when it arrives (`cell`). A cell up to 42 mm across the slot, with its leads, and 30 mm along it fits; its thickness sets how far the back stands out, and its leads have to reach BT1, about 60 mm if they leave from the middle of the cell's end (the Jauch's are 50 mm).
-4. **Rails:** print the cover and lid and check the cover slides in. The rails are 0.8 x 0.5 mm with 0.15 mm clearance.
+4. **Rails:** print the cover and lid and check the cover slides in. The rails stand 0.8 mm out from the cover's tongue and are 0.5 mm thick, each on a 1.6 mm foot under the tongue, with 0.15 mm clearance.
 5. **Check the Visor's top end:** the bump sits against it, so make sure it clears the IR window and the stylus.
 
 6. **Check the keying in the slot** with `sb-lora-case-test-base.stl` and `sb-lora-case-test-lid.stl`, the first 15 mm of each: hold them together and try them in the Visor.
