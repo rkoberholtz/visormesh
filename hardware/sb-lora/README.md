@@ -12,6 +12,7 @@ The first rev 2 board works in the Visor: it loads VisorMesh from its flash and 
 | `renders/` | Pictures of the board |
 | `netlist.py`, `make.sh`, `make_fab.py` and the other scripts | They generate the board and the fab files; `netlist.py` has the parts and connections |
 | `fab/` | Gerbers, BOMs and placement files, made by `make_fab.py`. Not in git |
+| `fab-v0.2/` | The v0.2 boards' fab files, made with the `hw-v0.2` tag. For reference, not for a new order: they have the U2 fault |
 | [rev1/](rev1/README.md) | **Archive:** the first board (`hw-v0.1`), kept as built. It needs VisorMesh v0.2, and never had a case |
 
 The rest of this page is rev 2's design notes, and how to order it from [JLCPCB](#ordering-jlcpcb) or [PCBWay](#ordering-pcbway).
