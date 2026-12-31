@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- Favourite contacts: More > Favourite on a contact. They're listed first in Contacts with a heart, the picker there can show only them, and Remove Stale Contacts keeps them. It's the radio's own setting, so other MeshCore apps see it too.
+- Contacts > Adding Contacts chooses which nodes the radio adds by itself: people, repeaters, rooms or sensors, from how far away, and whether a new one replaces the oldest when the list is full.
+- Contacts > Not Added lists the nodes heard that weren't added, to add one yourself.
+- A notice when the radio's contact list is full, and the count in Contacts' title shows the limit when it's near.
+
+### Changed
+
+- The new node sound plays once for a node the radio doesn't add, not at each of its adverts.
+- A contact the radio replaces with a new one leaves the Visor's list too, without a refresh.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

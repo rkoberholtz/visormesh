@@ -28,6 +28,7 @@
 #include "entropy.h"
 #include "shots.h"
 #include "battery.h"
+#include "auto_add.h"
 #include "search_form.h"
 #include "sys_find.h"
 #include "stats_form.h"
@@ -107,6 +108,11 @@ static Boolean HandleMenu(UInt16 itemID)
 	case MainMenuBlocked:     BlocksManage(ContactsBlockedList); return true;
 	case MainMenuStale:
 		if (StaleRemove())
+			FrmUpdateForm(FrmGetActiveFormID(), VM_UPDATE_DATA);
+		return true;
+	case MainMenuAdding:      AutoAddDialog();              return true;
+	case MainMenuNotAdded:
+		if (AutoAddPick(ContactsBlockedList))
 			FrmUpdateForm(FrmGetActiveFormID(), VM_UPDATE_DATA);
 		return true;
 	case MainMenuBeamChannel:
@@ -354,6 +360,8 @@ static void Poll(void)
 	/* only these two show the battery (TitleConnState) */
 	if (BatteryTick() && (formId == HomeForm || formId == ConvoForm))
 		changed |= VM_CHANGED_MESSAGES;
+	if (AutoAddTick())
+		changed |= VM_CHANGED_CONTACTS;
 	if (changed)
 		FrmUpdateForm(formId, VM_UPDATE_DATA);
 	if (formId == ConvoForm)

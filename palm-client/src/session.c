@@ -24,6 +24,7 @@
 #include "protocol2.h"
 #include "packets_form.h"
 #include "blocks.h"
+#include "new_nodes.h"
 #include "mcoimg.h"
 #include "sq1.h"
 
@@ -42,6 +43,7 @@
 static VmFrameDecoder gDecoder;
 static Boolean gConnected = false;
 static UInt16  gConnects = 0;
+static Boolean gContactsFull = false; /* see SessionTakeContactsFull */
 static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture or song as text (DataMessage) */
 static Boolean gMsgLost = false;      /* a message came too damaged to read: see SessionTakeMsgLost */
 static Boolean gLost = false;         /* the radio stopped answering: see SessionTakeLost */
@@ -115,6 +117,7 @@ static void HandlePush(void)
 {
 	UInt8 code = gDecoder.payload[0];
 	UInt32 ack, trip;
+	VmContact node;
 
 	if (code == VM_PUSH_MSG_WAITING) {
 		gMsgWaiting = true;
@@ -138,10 +141,17 @@ static void HandlePush(void)
 			PacketsNote(&rx, SessionNow());
 		}
 	} else if (code == VM_PUSH_ADVERT || code == VM_PUSH_NEW_ADVERT || code == VM_PUSH_PATH_UPDATED) {
-		/* NEW_ADVERT is the radio's first sight of a node (MyMesh::onDiscoveredContact is_new) */
-		if (code == VM_PUSH_NEW_ADVERT)
-			NoteSound(VM_SND_CONTACT, NULL);
+		/* NEW_ADVERT comes for each advert of a node the radio didn't add: news only the first time */
+		if (code == VM_PUSH_NEW_ADVERT && VmParseContact(gDecoder.payload, gDecoder.len, &node)) {
+			TxtUtf8NameToPalm(node.name, sizeof(node.name));
+			if (NewNodesNote(&node))
+				NoteSound(VM_SND_CONTACT, NULL);
+		}
 		gChanged |= VM_CHANGED_CONTACTS;
+	} else if (code == VM_PUSH_CONTACT_DELETED && gDecoder.len >= 1 + VM_PUB_KEY_SIZE) {
+		ContactsNoteGone(gDecoder.payload + 1);
+	} else if (code == VM_PUSH_CONTACTS_FULL) {
+		gContactsFull = true;
 	}
 }
 
@@ -575,16 +585,28 @@ Err SessionConnectLight(void)
 	return err;
 }
 
-Err SessionSetTelemetryModes(UInt8 modes)
+static Err SetOtherParams(UInt8 manualAdd, UInt8 modes)
 {
 	UInt8 frame[VM_HEADER_LEN + 5];
-	UInt16 len = VmBuildSetOtherParams(frame, sizeof(frame), gSelf.manualAdd, modes,
+	UInt16 len = VmBuildSetOtherParams(frame, sizeof(frame), manualAdd, modes,
 	                                   gSelf.advertLocPolicy, gSelf.multiAcks);
 	Err err = SessionCommand(frame, len);
 
-	if (err == errNone)
+	if (err == errNone) {
+		gSelf.manualAdd = manualAdd;
 		gSelf.telemetryModes = modes;
+	}
 	return err;
+}
+
+Err SessionSetTelemetryModes(UInt8 modes)
+{
+	return SetOtherParams(gSelf.manualAdd, modes);
+}
+
+Err SessionSetManualAdd(UInt8 manualAdd)
+{
+	return SetOtherParams(manualAdd, gSelf.telemetryModes);
 }
 
 Err SessionRefresh(void)
@@ -1556,6 +1578,14 @@ Boolean SessionTakeLost(void)
 
 	gLost = false;
 	return lost;
+}
+
+Boolean SessionTakeContactsFull(void)
+{
+	Boolean full = gContactsFull;
+
+	gContactsFull = false;
+	return full;
 }
 
 Boolean SessionMessageWaiting(void)

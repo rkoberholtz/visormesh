@@ -75,7 +75,7 @@ Boolean StaleRemove(void)
 	for (i = 0; i < count; i++) {
 		if (!ContactsGet(i, &c) || c.lastAdvert == 0 || c.lastAdvert + days * 86400UL > now)
 			continue;
-		if (Listed(talked, nTalked, c.pubKey) || SessionIsLoggedIn(c.pubKey))
+		if (c.flags & VM_CONTACT_FAVOURITE || Listed(talked, nTalked, c.pubKey) || SessionIsLoggedIn(c.pubKey))
 			continue;
 		MemMove(gone[n++], c.pubKey, VM_PUB_KEY_SIZE);
 	}

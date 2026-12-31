@@ -3,7 +3,7 @@
  * contacts by name, each with its type mark, name, when it was last heard and
  * its route. Refresh downloads the list, Add adds one by key; tap a contact
  * for its details. Writing in Find narrows the list to names with that text,
- * and the picker beside it to one type; both last until Done, so coming back
+ * and the picker beside it to favourites or one type; both last until Done, so coming back
  * from a contact finds the same list.
  */
 #include <PalmOS.h>
@@ -19,6 +19,7 @@
 #include "contacts_form.h"
 #include "contact_form.h"
 #include "contact_find.h"
+#include "screen_fmt.h"
 
 /* In the second code segment: see sections.h for the rules. */
 static UInt16 SelfRows(void) VM_SECT2;
@@ -81,14 +82,16 @@ void ContactFormatRoute(Char *out, UInt8 pathLen)
 		StrPrintF(out, "%u hop%s", hops, hops == 1 ? "" : "s");
 }
 
-/* ContactsTypeList's order */
+#define PICK_FAVOURITES 1
+
+/* ContactsTypeList's order: All, Favourites, then the types */
 static UInt8 PickedType(void)
 {
 	switch (gPick) {
-	case 1:  return VM_ADV_TYPE_CHAT;
-	case 2:  return VM_ADV_TYPE_REPEATER;
-	case 3:  return VM_ADV_TYPE_ROOM;
-	case 4:  return VM_ADV_TYPE_SENSOR;
+	case 2:  return VM_ADV_TYPE_CHAT;
+	case 3:  return VM_ADV_TYPE_REPEATER;
+	case 4:  return VM_ADV_TYPE_ROOM;
+	case 5:  return VM_ADV_TYPE_SENSOR;
 	default: return VM_FIND_ANY;
 	}
 }
@@ -120,7 +123,8 @@ static void FindShown(void)
 	if (!gShown)
 		return;
 	for (i = 0; i < n; i++)
-		if (ContactsGet(i, &c) && ContactMatches(c.name, c.type, gFind, type))
+		if (ContactsGet(i, &c) && (gPick != PICK_FAVOURITES || c.flags & VM_CONTACT_FAVOURITE) &&
+		    ContactMatches(c.name, c.type, gFind, type))
 			gShown[gShownN++] = i;
 }
 
@@ -202,7 +206,13 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		DrawRight(buf, end, y);
 		end -= FntCharsWidth(buf, StrLen(buf)) + 4;
 	}
-	DrawCut(c.name, x + NAME_X, y, end - (x + NAME_X));
+	x += NAME_X;
+	if (c.flags & VM_CONTACT_FAVOURITE) {
+		mark = GLYPH_HEART;
+		WinDrawChars(&mark, 1, x, y);
+		x += FntCharWidth(mark) + 1;
+	}
+	DrawCut(c.name, x, y, end - x);
 	FntSetFont(old);
 }
 
@@ -219,12 +229,12 @@ static void Load(Boolean draw)
 		DrawCut("No contacts match.", NAME_X, 18, 140);
 }
 
-/* Title: "Contacts (n)", counting the ones shown. */
+/* Title: "Contacts (n)", counting the ones shown; all of them, near the radio's limit, "n of max". */
 static void SetTitle(FormType *form)
 {
-	static Char title[20];
+	static Char title[SCR_CONTACTS_TITLE];
 
-	StrPrintF(title, "Contacts (%u)", ShownCount());
+	ScrContactsTitle(title, ShownCount(), gShown || !SessionIsConnected() ? 0 : SessionDevice()->maxContacts);
 	FrmCopyTitle(form, title);
 }
 

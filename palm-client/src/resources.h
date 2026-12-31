@@ -52,6 +52,8 @@
 #define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
 #define MainMenuClear      1060   /* conversations' Edit: Clear Messages... (msg_delete.c) */
 #define MainMenuFind       1061   /* Go: Find Messages (search_form.c) */
+#define MainMenuAdding     1062   /* Contacts: Adding Contacts... (auto_add.c) */
+#define MainMenuNotAdded   1063   /* Contacts: Not Added... */
 #define SketchMenuBar      1042   /* Picture (Undo, Clear, Send), Options */
 #define SketchMenuUndo     1043
 #define SketchMenuClear    1044
@@ -91,7 +93,7 @@
 #define ContactsRefreshButton 1303
 #define ContactsDoneButton    1304
 #define ContactsAddButton     1305
-#define ContactsBlockedList   1306   /* Contacts > Blocked Senders popup */
+#define ContactsBlockedList   1306   /* Contacts > Blocked Senders and Not Added popups */
 #define ContactsFindField     1307
 #define ContactsTypeTrigger   1308
 #define ContactsTypeList      1309
@@ -291,6 +293,16 @@
 #define ClearMessagesAlert    2910   /* ^1 how many, ^2 the conversation */
 #define BattLowAlert          2911   /* ^1 volts */
 #define BattEmptyAlert        2912
+#define ContactsFullAlert     2913   /* ^1 how many it holds */
+#define AddNodeAlert          2914   /* ^1 name, ^2 type */
+
+#define AutoAddForm           3400
+#define AutoAddFirstCheck     3401   /* + VmAutoAdd's kinds bits (protocol2.h), in that order */
+#define AutoAddReplaceCheck   3405
+#define AutoAddFarTrigger     3406
+#define AutoAddFarList        3407
+#define AutoAddOKButton       3408
+#define AutoAddCancelButton   3409
 
 #define SmallFontRes          1000
 #define LargeFontRes          1001

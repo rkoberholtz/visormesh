@@ -44,10 +44,13 @@ void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
 /* Node: "Radio 11/8 19:02 UTC, sys 300", or "... UTC: MISMATCH"; radio NULL while it's unknown. */
 void   ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sysMinutesWest) VM_SECT5;
 
-/* Contact: "<glyph> Room server, 3 hops, logged in" */
 /* The telemetry a contact may ask for (its flags' VM_SHARE_* bits). */
 void   ScrContactShare(Char *out, UInt8 flags) VM_SECT5;
-void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn) VM_SECT5;
+/* Contact: "<glyph> Room server, 3 hops, logged in"; a heart after the glyph for a favourite */
+void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn, Boolean favourite) VM_SECT5;
+/* Contacts' title: "Contacts (12)", or "Contacts (330 of 350)" once max (0: not known) is near */
+#define SCR_CONTACTS_TITLE 24
+void   ScrContactsTitle(Char *out, UInt16 count, UInt16 max) VM_SECT5;
 /* Contact: "Advert 11-08 14:02 (3h ago)" */
 void   ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago) VM_SECT5;
 

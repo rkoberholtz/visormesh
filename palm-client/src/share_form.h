@@ -17,5 +17,10 @@
 void    ShareRadioDialog(void) VM_SECT6;
 /* True if the contact's permissions changed (c is then re-read from the radio). */
 Boolean ShareContactDialog(VmContact *c) VM_SECT6;
+/*
+ * Sets the flags in mask (VM_SHARE_*, VM_CONTACT_FAVOURITE) of a contact on
+ * the radio to bits. True if it did (c is then re-read); says why if not.
+ */
+Boolean ContactSetFlags(VmContact *c, UInt8 mask, UInt8 bits) VM_SECT6;
 
 #endif

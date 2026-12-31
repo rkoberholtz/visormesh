@@ -59,6 +59,8 @@ Boolean SessionIsConnected(void);
 UInt16  SessionConnects(void);
 /* True once after the radio stopped answering a command and the session closed itself; clears it. */
 Boolean SessionTakeLost(void);
+/* True once after the radio had no room for a node it heard; clears it. */
+Boolean SessionTakeContactsFull(void);
 /* True once after the Slot link lost bytes of a message and there was nothing to show of it: tell the user. */
 Boolean SessionTakeMsgLost(void);
 Boolean SessionMessageWaiting(void);
@@ -104,6 +106,8 @@ Err     SessionRebootAndReconnect(void);
  * as SELF_INFO reported them.
  */
 Err     SessionSetTelemetryModes(UInt8 modes);
+/* SELF_INFO's manual_add (VmAutoAddManual, protocol2.h), saved on the radio. */
+Err     SessionSetManualAdd(UInt8 manualAdd);
 /* Re-reads DEVICE_INFO and SELF_INFO, e.g. after changing settings. */
 Err     SessionRefresh(void);
 

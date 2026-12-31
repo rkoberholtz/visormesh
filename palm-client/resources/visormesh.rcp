@@ -68,6 +68,9 @@ BEGIN
   PULLDOWN "Contacts"
   BEGIN
     MENUITEM "Beam My Contact" ID MainMenuBeamSelf "B"
+    MENUITEM "Not Added..." ID MainMenuNotAdded
+    MENUITEM "Adding Contacts..." ID MainMenuAdding
+    MENUITEM "-" AUTOID
     MENUITEM "Blocked Senders..." ID MainMenuBlocked
     MENUITEM "Remove Stale Contacts..." ID MainMenuStale
   END
@@ -358,13 +361,13 @@ NOFRAME
 USABLE
 MENUID ContactsMenuBar
 BEGIN
-  TITLE "Contacts            "
+  TITLE "Contacts                "
   GADGET ID ContactsGadget AT (0 16 153 114)
   SCROLLBAR ID ContactsScroll AT (153 16 7 114) VALUE 0 MIN 0 MAX 0 PAGESIZE 1
   LABEL "Find:" AUTOID AT (1 132) FONT 1
   FIELD ID ContactsFindField AT (28 132 64 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 15
   POPUPTRIGGER "All" ID ContactsTypeTrigger AT (96 131 AUTO AUTO) LEFTANCHOR
-  LIST "All" "People" "Repeaters" "Rooms" "Sensors" ID ContactsTypeList AT (96 88 60 AUTO) NONUSABLE VISIBLEITEMS 5
+  LIST "All" "Favourites" "People" "Repeaters" "Rooms" "Sensors" ID ContactsTypeList AT (96 77 60 AUTO) NONUSABLE VISIBLEITEMS 6
   POPUPLIST ID ContactsTypeTrigger ContactsTypeList
   BUTTON "Refresh" ID ContactsRefreshButton AT (1 147 AUTO AUTO)
   BUTTON "Done" ID ContactsDoneButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
@@ -827,6 +830,44 @@ BEGIN
   BUTTONS "Send" "Cancel"
 END
 
+ALERT ID ContactsFullAlert
+INFORMATION
+BEGIN
+  TITLE "Contacts Full"
+  MESSAGE "The radio's contact list is full (^1), so it can't add new nodes. Remove some (Contacts > Remove Stale Contacts), or change what it adds."
+  BUTTONS "OK" "Adding..."
+END
+
+ALERT ID AddNodeAlert
+CONFIRMATION
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Add Contact"
+  MESSAGE "Add ^1 (^2) to the radio's contacts?"
+  BUTTONS "Add" "Cancel"
+END
+
+/* What the radio adds to its contacts by itself (auto_add.c) */
+FORM ID AutoAddForm AT (2 32 156 126)
+MODAL
+DEFAULTBTNID AutoAddCancelButton
+BEGIN
+  TITLE "Adding Contacts"
+  LABEL "When heard, the radio adds:" AUTOID AT (5 15)
+  CHECKBOX "People" ID AutoAddFirstCheck AT (8 27 AUTO AUTO)
+  CHECKBOX "Repeaters" ID 3402 AT (78 27 AUTO AUTO)
+  CHECKBOX "Rooms" ID 3403 AT (8 40 AUTO AUTO)
+  CHECKBOX "Sensors" ID 3404 AT (78 40 AUTO AUTO)
+  LABEL "From:" AUTOID AT (5 55) FONT 1
+  POPUPTRIGGER "Any distance" ID AutoAddFarTrigger AT (36 54 AUTO AUTO) LEFTANCHOR
+  LIST "Any distance" "Heard directly" "Up to 1 hop" "Up to 2 hops" "Up to 3 hops" "Up to 4 hops" "Up to 5 hops" "Up to 6 hops" "Up to 7 hops" "Up to 8 hops" ID AutoAddFarList AT (36 16 78 AUTO) NONUSABLE VISIBLEITEMS 9
+  POPUPLIST ID AutoAddFarTrigger AutoAddFarList
+  CHECKBOX "When full, replace the oldest" ID AutoAddReplaceCheck AT (5 70 AUTO AUTO)
+  LABEL "It never replaces a favourite." AUTOID AT (18 83)
+  BUTTON "OK" ID AutoAddOKButton AT (5 108 36 12)
+  BUTTON "Cancel" ID AutoAddCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
+END
+
 /* Telemetry sharing (share_form.c): who the radio answers a telemetry request from */
 FORM ID ShareForm AT (2 22 156 136)
 MODAL
@@ -925,7 +966,7 @@ WARNING
 DEFAULTBUTTON 1
 BEGIN
   TITLE "Remove Stale Contacts"
-  MESSAGE "Remove ^1 from the radio? Kept: contacts you have messages with, ones never heard (added by key) and ones you're logged into. Their messages stay on the Visor."
+  MESSAGE "Remove ^1 from the radio? Kept: favourites, contacts you have messages with, ones never heard (added by key) and ones you're logged into. Their messages stay on the Visor."
   BUTTONS "Remove" "Cancel"
 END
 

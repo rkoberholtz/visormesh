@@ -19,7 +19,7 @@ static void Error(const Char *msg) VM_SECT6;
 static void ErrorFor(Err err) VM_SECT6;
 static Boolean Connected(void) VM_SECT6;
 static UInt8 Mode(UInt8 modes, UInt16 kind) VM_SECT6;
-static Err SetContactShare(const UInt8 *pubKey, UInt8 share) VM_SECT6;
+static Err WriteFlags(const UInt8 *pubKey, UInt8 mask, UInt8 bits) VM_SECT6;
 
 #define KINDS 3     /* base, location, environment: the rows of both dialogs, in this order */
 
@@ -95,8 +95,8 @@ void ShareRadioDialog(void)
 	}
 }
 
-/* The contact's record as the radio has it, back with new permission bits. */
-static Err SetContactShare(const UInt8 *pubKey, UInt8 share)
+/* The contact's record as the radio has it, back with the flags in mask set to bits. */
+static Err WriteFlags(const UInt8 *pubKey, UInt8 mask, UInt8 bits)
 {
 	UInt8 frame[VM_HEADER_LEN + 1 + VM_PUB_KEY_SIZE + 3 + VM_MAX_PATH_SIZE + VM_NAME_SIZE + 12];
 	UInt8 reply[1 + VM_PUB_KEY_SIZE + 3 + VM_MAX_PATH_SIZE + VM_NAME_SIZE + 16];
@@ -110,7 +110,7 @@ static Err SetContactShare(const UInt8 *pubKey, UInt8 share)
 	if (got < 1 + VM_PUB_KEY_SIZE + 2 || MemCmp(reply + 1, pubKey, VM_PUB_KEY_SIZE) != 0)
 		return vmErrBadReply;
 	len = VmBuildContactFlags(frame, sizeof(frame), reply, got,
-	                          (UInt8)((reply[1 + VM_PUB_KEY_SIZE + 1] & ~VM_SHARE_MASK) | share));
+	                          (UInt8)((reply[1 + VM_PUB_KEY_SIZE + 1] & ~mask) | bits));
 	if (len == 0)
 		return vmErrBadReply;
 	err = SessionCommand(frame, len);
@@ -119,13 +119,33 @@ static Err SetContactShare(const UInt8 *pubKey, UInt8 share)
 	return err;
 }
 
+Boolean ContactSetFlags(VmContact *c, UInt8 mask, UInt8 bits)
+{
+	Err err;
+
+	if (!Connected())
+		return false;
+	err = WriteFlags(c->pubKey, mask, bits);
+	if (err != errNone) {
+		ErrorFor(err);
+		return false;
+	}
+	/* a radio clock behind the last sync would hide the change from the update: read them all */
+	if (!ContactsFindByPrefixN(c->pubKey, VM_PUB_KEY_SIZE, c) || (c->flags & mask) != bits) {
+		err = ContactsRefresh(NULL);
+		if (err != errNone)
+			ErrorFor(err);
+		ContactsFindByPrefixN(c->pubKey, VM_PUB_KEY_SIZE, c);
+	}
+	return true;
+}
+
 Boolean ShareContactDialog(VmContact *c)
 {
 	FormType *prev, *form;
 	UInt8 modes, share, now = 0;
 	UInt16 k, button;
 	Char note[KINDS][12];
-	Err err;
 
 	if (!Connected())
 		return false;
@@ -153,17 +173,5 @@ Boolean ShareContactDialog(VmContact *c)
 	FrmSetActiveForm(prev);
 	if (button != ContactShareOKButton || now == share)
 		return false;
-	err = SetContactShare(c->pubKey, now);
-	if (err != errNone) {
-		ErrorFor(err);
-		return false;
-	}
-	/* a radio clock behind the last sync would hide the change from the update: read them all */
-	if (!ContactsFindByPrefixN(c->pubKey, VM_PUB_KEY_SIZE, c) || (c->flags & VM_SHARE_MASK) != now) {
-		err = ContactsRefresh(NULL);
-		if (err != errNone)
-			ErrorFor(err);
-		ContactsFindByPrefixN(c->pubKey, VM_PUB_KEY_SIZE, c);
-	}
-	return true;
+	return ContactSetFlags(c, VM_SHARE_MASK, now);
 }

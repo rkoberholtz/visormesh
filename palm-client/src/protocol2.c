@@ -500,3 +500,31 @@ Boolean VmParseNeighbour(const Char *s, UInt16 len, UInt8 *prefix4, UInt32 *secs
 	*snrQ = (Int16)snr;
 	return 1;
 }
+
+#define AUTOADD_REPLACE 0x01      /* the config's bits: this, then the kinds from bit 1 */
+
+Boolean VmParseAutoAdd(const UInt8 *p, UInt16 len, UInt8 manualAdd, VmAutoAdd *out)
+{
+	if (len < 2 || p[0] != VM_RESP_AUTOADD)
+		return 0;
+	out->kinds = manualAdd & 1 ? (UInt8)((p[1] >> 1) & VM_AUTOADD_ALL) : VM_AUTOADD_ALL;
+	out->replace = (p[1] & AUTOADD_REPLACE) != 0;
+	out->other = (UInt8)(p[1] & ~(AUTOADD_REPLACE | VM_AUTOADD_ALL << 1));
+	out->maxHops = len > 2 ? p[2] : 0;
+	return 1;
+}
+
+UInt16 VmBuildSetAutoAdd(UInt8 *out, UInt16 outSize, const VmAutoAdd *a)
+{
+	UInt8 p[3];
+
+	p[0] = VM_CMD_SET_AUTOADD;
+	p[1] = (UInt8)(a->other | a->kinds << 1 | (a->replace ? AUTOADD_REPLACE : 0));
+	p[2] = a->maxHops;
+	return VmEncodeFrame(out, outSize, p, sizeof(p));
+}
+
+UInt8 VmAutoAddManual(const VmAutoAdd *a, UInt8 manualAdd)
+{
+	return a->kinds == VM_AUTOADD_ALL ? (UInt8)(manualAdd & ~1) : (UInt8)(manualAdd | 1);
+}

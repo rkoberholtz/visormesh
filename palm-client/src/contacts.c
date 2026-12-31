@@ -6,7 +6,7 @@
 #include "ui/text.h"
 
 /* In the second code segment: see sections.h for the rules. */
-static Int16 CompareByName(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib, MemHandle appInfo) VM_SECT2;
+static Int16 CompareContacts(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib, MemHandle appInfo) VM_SECT2;
 static Err AddContact(const VmContact *c, void *ctx) VM_SECT2;
 static Err UpsertContact(const VmContact *c, void *ctx) VM_SECT4;
 
@@ -15,6 +15,9 @@ static Char DB_NAME[] = "VisorMeshContacts";
 #define DB_TYPE     'cont'
 
 static DmOpenRef gDb = 0;
+#define GONE_MAX 4
+static UInt8  gGone[GONE_MAX][VM_PUB_KEY_SIZE];     /* see ContactsNoteGone */
+static UInt16 gGoneN = 0;
 static UInt32 gLastMod = 0;    /* newest lastmod of the last download in this run; 0: none yet */
 
 Err ContactsOpen(void)
@@ -79,9 +82,13 @@ Boolean ContactsFindByPrefixN(const UInt8 *prefix, UInt16 len, VmContact *out)
 	return found;
 }
 
-static Int16 CompareByName(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib,
+static Int16 CompareContacts(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib,
                            MemHandle appInfo)
 {
+	UInt8 favA = ((VmContact *)a)->flags & VM_CONTACT_FAVOURITE, favB = ((VmContact *)b)->flags & VM_CONTACT_FAVOURITE;
+
+	if (favA != favB)
+		return favA ? -1 : 1;
 	return StrCaselessCompare(((VmContact *)a)->name, ((VmContact *)b)->name);
 }
 
@@ -124,7 +131,7 @@ Err ContactsRefresh(UInt32 *count)
 	}
 	for (i = 0; i < oldCount; i++)
 		DmRemoveRecord(gDb, 0);
-	DmQuickSort(gDb, CompareByName, 0);
+	DmQuickSort(gDb, CompareContacts, 0);
 	gLastMod = lastMod;
 	return errNone;
 }
@@ -170,7 +177,7 @@ Err ContactsUpdate(void)
 		return err;
 	err = SessionGetContacts(gLastMod, UpsertContact, &changed, &total, &lastMod);
 	if (changed)
-		DmQuickSort(gDb, CompareByName, 0);    /* a new or renamed contact */
+		DmQuickSort(gDb, CompareContacts, 0);    /* a new or renamed contact */
 	if (err == errNone && lastMod > gLastMod)
 		gLastMod = lastMod;
 	return err;
@@ -187,4 +194,28 @@ Boolean ContactsFindByName(const Char *name, VmContact *out)
 		if (ContactsGet(i, out) && out->type == VM_ADV_TYPE_CHAT && StrCompare(out->name, name) == 0)
 			return true;
 	return false;
+}
+
+void ContactsNoteGone(const UInt8 *pubKey)
+{
+	if (gGoneN < GONE_MAX)
+		MemMove(gGone[gGoneN++], pubKey, VM_PUB_KEY_SIZE);
+}
+
+Boolean ContactsDropGone(void)
+{
+	UInt16 i;
+	VmContact c;
+	Boolean changed = false;
+
+	if (!gGoneN || ContactsOpen() != errNone)
+		return false;
+	for (; gGoneN > 0; gGoneN--)
+		for (i = DmNumRecords(gDb); i > 0; i--)
+			if (ContactsGet(i - 1, &c) && MemCmp(c.pubKey, gGone[gGoneN - 1], VM_PUB_KEY_SIZE) == 0) {
+				DmRemoveRecord(gDb, i - 1);
+				changed = true;
+				break;
+			}
+	return changed;
 }

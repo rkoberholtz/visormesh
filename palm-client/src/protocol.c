@@ -564,7 +564,7 @@ Boolean VmParseContact(const UInt8 *p, UInt16 len, VmContact *out)
 {
 	const UInt8 *q;
 
-	if (len < CONTACT_LEN || p[0] != VM_RESP_CONTACT)
+	if (len < CONTACT_LEN || (p[0] != VM_RESP_CONTACT && p[0] != VM_PUSH_NEW_ADVERT))
 		return 0;
 	CopyBytes(out->pubKey, p + 1, VM_PUB_KEY_SIZE);
 	q = p + 1 + VM_PUB_KEY_SIZE;

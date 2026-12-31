@@ -7,7 +7,8 @@
  * repeater) with SNR and RSSI. Message opens the DM; for a room it logs in
  * first if needed. Login asks for the password and opens a room's posts or
  * a repeater's admin console. More has what suits the type: Admin Console,
- * Trace / Route, Ping, Reset Path, Block, Share Telemetry, Beam and Remove.
+ * Trace / Route, Ping, Reset Path, Block, Favourite, Share
+ * Telemetry, Beam and Remove.
  */
 #include <PalmOS.h>
 #include "resources.h"
@@ -122,7 +123,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		/* tests/test_screens.c checks these two rows fit in the large font */
 		ContactFormatRoute(route, gContact.outPathLen);
 		ScrContactSummary(line, ContactTypeGlyph(gContact.type), ContactTypeName(gContact.type), route,
-		                  SessionIsLoggedIn(gContact.pubKey));
+		                  SessionIsLoggedIn(gContact.pubKey), (gContact.flags & VM_CONTACT_FAVOURITE) != 0);
 		DrawCut(line, x, y, right - x);
 		break;
 	case 1:
@@ -292,12 +293,14 @@ Boolean ContactRemove(const VmContact *c)
 #define MORE_BEAM    5
 #define MORE_REMOVE  6
 #define MORE_SHARE   7
+#define MORE_FAV     8
 
 static void More(FormType *form)
 {
 	ListType *list = GetObject(form, ContactMoreList);
-	Char *items[8];
+	Char *items[8];         /* a repeater's: all but Block */
 	UInt8 acts[8];
+	Boolean fav = (gContact.flags & VM_CONTACT_FAVOURITE) != 0;
 	UInt16 n = 0;
 	UInt8 t = gContact.type;
 	Int16 pick;
@@ -318,6 +321,8 @@ static void More(FormType *form)
 		items[n] = BlocksIsContact(&gContact) ? "Unblock" : "Block";
 		acts[n++] = MORE_BLOCK;
 	}
+	items[n] = fav ? "Unfavourite" : "Favourite";
+	acts[n++] = MORE_FAV;
 	items[n] = "Share Telemetry";
 	acts[n++] = MORE_SHARE;
 	items[n] = "Beam";
@@ -348,6 +353,10 @@ static void More(FormType *form)
 		break;
 	case MORE_BLOCK:
 		BlocksToggleContact(&gContact);
+		break;
+	case MORE_FAV:
+		if (ContactSetFlags(&gContact, VM_CONTACT_FAVOURITE, fav ? 0 : VM_CONTACT_FAVOURITE))
+			RowListDraw(&gList);
 		break;
 	case MORE_SHARE:
 		if (ShareContactDialog(&gContact))

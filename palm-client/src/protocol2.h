@@ -14,6 +14,9 @@
 #define VM_CMD_GET_CONTACT_BY_KEY   30
 #define VM_CMD_SEND_TRACE_PATH      36
 #define VM_CMD_GET_STATS            56
+#define VM_CMD_SET_AUTOADD          58
+#define VM_CMD_GET_AUTOADD          59
+#define VM_RESP_AUTOADD             25
 #define VM_CMD_SEND_CHANNEL_DATA    62
 #define VM_RESP_BATT_AND_STORAGE    12
 #define VM_RESP_STATS               24
@@ -95,6 +98,24 @@ typedef struct {
 	UInt32  recv, sent, sentFlood, sentDirect, recvFlood, recvDirect;
 } VmStats;
 Boolean VmParseStats(const UInt8 *p, UInt16 len, VmStats *out) VM_SECT5;
+
+/*
+ * What the radio adds to its contacts by itself. It keeps this in two places:
+ * bit 0 of SELF_INFO's manual_add (clear: it adds every kind), and the
+ * auto-add config, whose kinds count only while that bit is set.
+ */
+#define VM_AUTOADD_KINDS  4
+#define VM_AUTOADD_ALL    0x0F
+typedef struct {
+	UInt8   kinds;       /* bit 0 companions, 1 repeaters, 2 rooms, 3 sensors */
+	Boolean replace;     /* when full, a new one replaces the contact changed longest ago that isn't a favourite */
+	UInt8   maxHops;     /* 0: any distance; n: up to n - 1 hops away */
+	UInt8   other;       /* the config's bits this doesn't know, kept as they were */
+} VmAutoAdd;
+Boolean VmParseAutoAdd(const UInt8 *p, UInt16 len, UInt8 manualAdd, VmAutoAdd *out) VM_SECT5;
+UInt16  VmBuildSetAutoAdd(UInt8 *out, UInt16 outSize, const VmAutoAdd *a) VM_SECT5;
+/* The manual_add to go with it, from the one the radio has. */
+UInt8   VmAutoAddManual(const VmAutoAdd *a, UInt8 manualAdd) VM_SECT5;
 
 /* A RESP_CONTACT's route: the path length byte (VM_PATH_*) and its bytes (up to 64). */
 Boolean VmContactPath(const UInt8 *p, UInt16 len, UInt8 *pathLen, UInt8 *path) VM_SECT5;

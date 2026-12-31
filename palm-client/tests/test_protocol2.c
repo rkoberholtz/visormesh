@@ -193,8 +193,36 @@ static void test_send_channel_data(void)
 	CHECK(VmBuildChannelData(f, 3 + 5 + 2, 0, VM_DATA_TYPE_MCO, data, 3) == 0);   /* no room */
 }
 
+static void test_auto_add(void)
+{
+	UInt8 all[] = { 25, 0x00, 0 }, some[] = { 25, 0xC5, 3 }, old[] = { 25, 0x03 };
+	UInt8 f[8];
+	VmAutoAdd a;
+
+	/* manual_add's bit clear: every kind, whatever the config says */
+	CHECK(VmParseAutoAdd(all, 3, 0, &a) && a.kinds == VM_AUTOADD_ALL && !a.replace && a.maxHops == 0);
+	CHECK(VmParseAutoAdd(some, 3, 2, &a) && a.kinds == VM_AUTOADD_ALL);
+	/* set: the config's kinds; none is a choice too */
+	CHECK(VmParseAutoAdd(all, 3, 1, &a) && a.kinds == 0);
+	CHECK(VmParseAutoAdd(some, 3, 1, &a) && a.kinds == 2 && a.replace && a.maxHops == 3 && a.other == 0xC0);
+	/* back as it was, unknown bits too */
+	CHECK(VmBuildSetAutoAdd(f, sizeof(f), &a) == 3 + 3);
+	CHECK(f[0] == '<' && f[1] == 3 && f[2] == 0 && f[3] == 58 && f[4] == 0xC5 && f[5] == 3);
+	CHECK(VmBuildSetAutoAdd(f, 5, &a) == 0);
+	CHECK(VmAutoAddManual(&a, 0x02) == 0x03);
+	a.kinds = VM_AUTOADD_ALL;
+	a.replace = 0;
+	CHECK(VmAutoAddManual(&a, 0x03) == 0x02);
+	CHECK(VmBuildSetAutoAdd(f, sizeof(f), &a) == 6 && f[4] == 0xDE);
+	CHECK(VmParseAutoAdd(old, 2, 1, &a) && a.kinds == 1 && a.replace && a.maxHops == 0);     /* no hop limit sent */
+	CHECK(!VmParseAutoAdd(all, 1, 0, &a));
+	all[0] = 24;
+	CHECK(!VmParseAutoAdd(all, 3, 0, &a));
+}
+
 int main(void)
 {
+	test_auto_add();
 	test_channel_data();
 	test_send_channel_data();
 	test_neighbour();

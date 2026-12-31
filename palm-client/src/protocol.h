@@ -92,7 +92,9 @@ typedef char     Char;
 #define VM_PUSH_LOGIN_SUCCESS     0x85
 #define VM_PUSH_LOGIN_FAIL        0x86
 #define VM_PUSH_LOG_RX            0x88
-#define VM_PUSH_NEW_ADVERT        0x8A
+#define VM_PUSH_NEW_ADVERT        0x8A   /* a node that isn't a contact, laid out as a CONTACT */
+#define VM_PUSH_CONTACT_DELETED   0x8F   /* replaced by a new one, as the list was full: its key */
+#define VM_PUSH_CONTACTS_FULL     0x90   /* no room for a node just heard */
 #define VM_IS_PUSH(code)          ((code) >= 0x80)
 
 /* Advert types (contact.type) */

@@ -474,6 +474,7 @@ static void test_parse_self_info(void)
 static void test_telemetry_sharing(void)
 {
 	VmFrameDecoder d;
+	VmContact c;
 	VmSelfInfo s;
 	UInt8 self[sizeof(kSelfInfo)], frame[sizeof(kContact)], out[200];
 	UInt16 i, n;
@@ -512,6 +513,12 @@ static void test_telemetry_sharing(void)
 	CHECK(out[3 + 35] == 2 && out[3 + 36] == 0x5a && memcmp(out + 3 + 100, "Hilltop Repeater", 16) == 0);
 	CHECK(VmBuildContactFlags(out, sizeof(out), d.payload, (UInt16)(d.len - 5), 0) == 0);   /* no lat/lon */
 	CHECK(VmBuildContactFlags(out, sizeof(out), self + 3, d.len, 0) == 0);                  /* not a CONTACT */
+	/* a node the radio didn't add comes as a push with the same layout */
+	d.payload[0] = VM_PUSH_NEW_ADVERT;
+	CHECK(VmParseContact(d.payload, d.len, &c) && strcmp(c.name, "Hilltop Repeater") == 0);
+	d.payload[0] = VM_PUSH_ADVERT;
+	CHECK(!VmParseContact(d.payload, d.len, &c));
+	d.payload[0] = VM_RESP_CONTACT;
 	CHECK(VmBuildContactFlags(out, 100, d.payload, d.len, 0) == 0);                         /* no room */
 }
 

@@ -1,5 +1,6 @@
 #include "screen_fmt.h"
 #include "ui/text.h"
+#include "ui/glyphs.h"
 
 /* In the fifth code segment: see sections.h for the rules. */
 static void Put(Char *out, UInt16 *i, const Char *s) VM_SECT5;
@@ -190,13 +191,18 @@ void ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sys)
 	PutInt(out, &i, sys);
 }
 
-void ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn)
+void ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn, Boolean favourite)
 {
 	UInt16 i = 1;
 
 	out[0] = glyph;
 	out[1] = 0;
-	Put(out, &i, " ");
+	if (favourite) {
+		out[i++] = GLYPH_HEART;
+		out[i] = 0;
+	} else {
+		Put(out, &i, " ");
+	}
 	Put(out, &i, type);
 	Put(out, &i, ", ");
 	Put(out, &i, route);
@@ -324,4 +330,18 @@ void ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW)
 	room = *badgeR - badgeW - 2 - SCR_HOME_NAME_X;
 	if (badgeW && *nameW > room)
 		*nameW = room;
+}
+
+void ScrContactsTitle(Char *out, UInt16 count, UInt16 max)
+{
+	UInt16 i = 0;
+
+	out[0] = 0;
+	Put(out, &i, "Contacts (");
+	PutNum(out, &i, count, 1);
+	if (max && count >= max - max / 10) {
+		Put(out, &i, " of ");
+		PutNum(out, &i, max, 1);
+	}
+	Put(out, &i, ")");
 }
