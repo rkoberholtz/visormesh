@@ -1,6 +1,6 @@
 # VisorMesh
 
-**[Overview and progress](#overview-and-progress)** | **[VisorMesh app](#visormesh-app)** | **[PCB](#pcb)** | **[Case](#case)**
+**[Overview and progress](#overview-and-progress)** | **[VisorMesh app](#visormesh-app)** | **[Map Picker](#map-picker)** | **[PCB](#pcb)** | **[Case](#case)**
 
 ## Overview and progress
 
@@ -55,7 +55,7 @@ The Palm OS client, in [palm-client/](palm-client/README.md): conversations, cha
 
 - **Over HotSync:** install `visormesh.prc` like any Palm app. Each release has a built copy, and `make` in `palm-client/` builds one ([how](palm-client/README.md#build)).
 - **On the module:** VM Updater writes the app to the SB-LoRa module's flash, so it installs and opens when the module goes in. `make rom` builds it, and releases after v0.3 will include it.
-- **A map of your own area** is a separate database, made with the [Map Picker](palm-client/README.md#a-map-of-your-own-area).
+- **A map of your own area** is a separate database, made with the [Map Picker](#map-picker).
 
 ### Screenshots
 
@@ -80,6 +80,34 @@ sq1 songs from [meshseq](https://github.com/gurton-thego/meshseq), as `sq1:` tex
 The MCOimg picture decoder (`palm-client/src/mcoimg.c`) follows the MCOimg v3 reference and its JavaScript codec in [HDDen/meshcore-open](https://github.com/HDDen/meshcore-open). Its palette greys (`src/mcoimg_tab.h`) and test fixtures (`tests/mcoimg_fixtures.h`) are generated from that repository's files by `palm-client/tools/mcoimg_tables.py`. The MCOimg v4 decoder and drawing (`src/mco4.c`, `src/mco4_draw.c`) are ported from the same repository's Dart codec and painter, and their test vectors (`tests/mco4_vectors.tsv`) are made by that codec (`palm-client/tools/mco4_vectors/`). The MCOtxt text decoder (`src/mcotxt.c`) is ported from its MCOtxt codec, and its language models (`src/mcotxt_tab.h`) are generated from that repository's model files by `palm-client/tools/mcotxt_tables.py`. MIT License, Copyright (c) 2025 zjs81.
 
 The sq1 song decoder (`palm-client/src/sq1.c`) follows SPEC.md and the reference decoder in [gurton-thego/meshseq](https://github.com/gurton-thego/meshseq). Its test vectors (`tests/sq1_vectors.h`) are generated from that repository's `test-vectors.json` by `palm-client/tools/sq1_vectors.py`. MIT License, Copyright (c) 2026 gurton-thego.
+
+## Map Picker
+
+The app's Map screen plots contacts that share their position on a map stored on the Visor, so it works with no connection. The Map Picker makes that map for any area, from OpenStreetMap data. It runs on macOS, Windows and Linux, needs only Python 3, and opens in the browser:
+
+```sh
+cd palm-client
+python3 tools/map_picker.py
+```
+
+![The Map Picker: a blue box for the map's area and an orange one for street level, with each zoom's size](docs/images/map-picker.png)
+
+1. Drag the **blue box** over the area to cover, with main roads, water and parks.
+2. Drag the **orange box** over the part that needs every street. It's most of the file's size, which the page estimates as you go.
+3. **Build Map** downloads the data and draws the map. The first build of an area takes a few minutes.
+4. Install `VisorMeshMap.pdb` over HotSync. It replaces the map on the Visor.
+
+The [full steps](palm-client/README.md#a-map-of-your-own-area) are in the app's README. `make map` builds the Philadelphia map without the picker.
+
+### How the maps look
+
+Central Philadelphia at the default map's four zooms. These are drawn from the map file at the size of the Visor's map area (160 x 130, shown at 2x), not captured on the Visor. The app adds the contacts on top; they're left out here because they show where people's nodes are.
+
+| Zoom 10 | Zoom 11 | Zoom 12 | Zoom 13, street level |
+|---|---|---|---|
+| ![Zoom 10: main roads and rivers](docs/images/map-zoom-10.png) | ![Zoom 11](docs/images/map-zoom-11.png) | ![Zoom 12](docs/images/map-zoom-12.png) | ![Zoom 13: every street](docs/images/map-zoom-13.png) |
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 
 ## PCB
 
