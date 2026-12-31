@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Fixed
+
+- On the Slot link, the app asks the radio for messages when the Visor wakes. It used to wait for the radio to announce one, so a missed announcement left messages in the radio until the next one came.
+
 ## [0.3.1] - 2026-12-31
 
 ### Added

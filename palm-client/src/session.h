@@ -60,6 +60,8 @@ Boolean SessionTakeLost(void);
 /* True once after the Slot link lost bytes of a message and there was nothing to show of it: tell the user. */
 Boolean SessionTakeMsgLost(void);
 Boolean SessionMessageWaiting(void);
+/* Has the next SessionPoll ask the radio for messages, announced or not. */
+void    SessionCheckMessages(void);
 
 /* What the radio last reported (valid while connected). */
 const VmDeviceInfo *SessionDevice(void);

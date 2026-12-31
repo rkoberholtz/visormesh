@@ -26,6 +26,13 @@ Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone)
 	return err;
 }
 
+UInt8 VmWakeAction(Int32 wall, Int32 run, Boolean slot, Boolean connected, Boolean wanted)
+{
+	if (wall - run <= VM_SLEEP_GAP_SECS || (!connected && !wanted))
+		return VM_WAKE_NOTHING;
+	return slot && connected ? VM_WAKE_SYNC : VM_WAKE_RECONNECT;
+}
+
 /* One download. *clean: nothing lost. *whole: got to the end, with nothing dropped by the ring. */
 static Err ListOnce(const VmContactLink *l, UInt32 *total, UInt16 *added, Boolean *clean, Boolean *whole)
 {

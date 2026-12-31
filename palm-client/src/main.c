@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "resources.h"
 #include "session.h"
+#include "request.h"
 #include "contacts.h"
 #include "channels.h"
 #include "messages.h"
@@ -171,10 +172,9 @@ static Boolean AppHandleEvent(EventType *event)
 /*
  * Sleep detection: the tick counter stops while the Visor sleeps but the
  * clock keeps going, so a clock jump well past the ticks means we slept.
- * The serial/USB link doesn't survive sleep, so reconnect then; the radio
- * queued anything that arrived meanwhile and the connect syncs it.
+ * The radio queued anything that arrived meanwhile: VmWakeAction (request.h)
+ * says how to get it.
  */
-#define VM_SLEEP_GAP_SECS 5
 
 static UInt32  gLastSecs = 0, gLastTicks = 0;
 static Boolean gWantConnection = false;   /* we were connected when the Visor slept */
@@ -318,12 +318,16 @@ static void CheckWake(void)
 	if (gLastSecs) {
 		wall = (Int32)(secs - gLastSecs);
 		run = (Int32)((ticks - gLastTicks) / SysTicksPerSecond());
-		/* USB drops while the Visor sleeps; the Slot link stays up */
-		if (wall - run > VM_SLEEP_GAP_SECS && TransportGetPort() != VM_PORT_SBLORA &&
-		    (SessionIsConnected() || SessionConnecting() || gWantConnection)) {
+		switch (VmWakeAction(wall, run, TransportGetPort() == VM_PORT_SBLORA, SessionIsConnected(),
+		                     SessionConnecting() || gWantConnection)) {
+		case VM_WAKE_SYNC:
+			SessionCheckMessages();
+			break;
+		case VM_WAKE_RECONNECT:
 			gWantConnection = true;
 			gRetries = 0;
 			StartReconnect();
+			break;
 		}
 	}
 	gLastSecs = secs;

@@ -64,6 +64,21 @@ typedef struct {
 Err VmRequestRun(const VmRequestLink *l, UInt16 tries, Boolean *linkGone);
 
 /*
+ * What to do about the radio after the Visor slept. The USB link drops, so
+ * reconnect, which syncs the messages. The Slot link stays up, but the radio
+ * announces each message once and the bytes can be lost while the Visor
+ * wakes, so ask for messages; if the link is dead, no answer shows it at once.
+ * wanted: connecting, or offline without the user having asked for it.
+ */
+#define VM_WAKE_NOTHING    0
+#define VM_WAKE_SYNC       1
+#define VM_WAKE_RECONNECT  2
+#define VM_SLEEP_GAP_SECS  5    /* clock running ahead of the ticks by more than this: it slept */
+
+/* wall, run: seconds by the clock and by the ticks (which stop during sleep) since the last look. */
+UInt8 VmWakeAction(Int32 wall, Int32 run, Boolean slot, Boolean connected, Boolean wanted);
+
+/*
  * Downloading the contact list. Frames have no checksum, so one that lost
  * bytes on the way still parses, with a blank or wrong name.
  */

@@ -328,6 +328,21 @@ int main(void)
 	  e = Run(&s, 2, &gone);
 	  CHECK(e == vmErrCancelled && !gone && s.attempts == 0); }
 
+	/* after sleep: Slot asks for messages, USB reconnects */
+	CHECK(VmWakeAction(600, 1, 1, 1, 0) == VM_WAKE_SYNC);
+	CHECK(VmWakeAction(600, 1, 0, 1, 0) == VM_WAKE_RECONNECT);
+	/* the link was already lost, or a connect was under way: start over, on either */
+	CHECK(VmWakeAction(600, 1, 1, 0, 1) == VM_WAKE_RECONNECT);
+	CHECK(VmWakeAction(600, 1, 0, 0, 1) == VM_WAKE_RECONNECT);
+	/* never connected: left alone */
+	CHECK(VmWakeAction(600, 1, 1, 0, 0) == VM_WAKE_NOTHING);
+	CHECK(VmWakeAction(600, 1, 0, 0, 0) == VM_WAKE_NOTHING);
+	/* awake all along, or the clock set back: nothing, so it isn't asked on every event */
+	CHECK(VmWakeAction(600, 600, 1, 1, 0) == VM_WAKE_NOTHING);
+	CHECK(VmWakeAction(5, 0, 1, 1, 0) == VM_WAKE_NOTHING);
+	CHECK(VmWakeAction(6, 0, 1, 1, 0) == VM_WAKE_SYNC);
+	CHECK(VmWakeAction(-3600, 1, 1, 1, 0) == VM_WAKE_NOTHING);
+
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;

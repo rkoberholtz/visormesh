@@ -1555,3 +1555,9 @@ Boolean SessionMessageWaiting(void)
 {
 	return gMsgWaiting;
 }
+
+void SessionCheckMessages(void)
+{
+	if (gConnected)
+		gMsgWaiting = true;
+}
