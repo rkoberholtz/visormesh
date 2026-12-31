@@ -11,6 +11,10 @@ Two things work the same everywhere:
 
 ## Connecting
 
+| Node | Settings |
+|---|---|
+| ![Node: the link, the radio's settings and both clocks](images/screen-node.png) | ![Node Settings: name, preset, radio settings, UTC and path hash](images/screen-node-settings.png) |
+
 Node (the button on Home) shows the radio and how the Visor reaches it. **Link** is Slot for the SB-LoRa module, or USB or Serial for a radio connected another way.
 
 Settings on that screen has the radio's name, preset, frequency, power and path hash. They're saved on the radio, and must match the rest of your mesh.
@@ -43,6 +47,8 @@ In a direct conversation, a tick means the message was delivered. Tap one that f
 - **React, reply, copy, save to Memo Pad, block or delete:** tap and hold the message. Deleting only removes the Visor's copy.
 - **See who reacted:** tap the reactions under a message.
 - **Older messages:** tap the line at the top of the list.
+
+![The reactions to pick from](images/screen-react.png)
 
 ### Pictures
 
