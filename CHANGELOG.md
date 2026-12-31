@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Added
 
 - Find Messages (the Find button on Home, or the Go menu) lists the messages with some text in them, or in their sender's name, as you write. Tap one to open its conversation there; Back returns to the results.
