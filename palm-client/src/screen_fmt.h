@@ -44,6 +44,10 @@ void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *ro
 /* Contact: "Advert 11-08 14:02 (3h ago)" */
 void   ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago) VM_SECT5;
 
+/* SB-LoRa Test: "Slot: ok, window 16 MB at 28000000": the address space the Visor gives the module, not its flash */
+void   ScrSlotLine(Char *out, const Char *base, UInt32 size) VM_SECT5;
+/* SB-LoRa Test: "Flash ID: 000122DA, 1 MB, ok"; megabytes 0 for a chip it doesn't know */
+void   ScrFlashId(Char *out, const Char *id, UInt16 megabytes) VM_SECT5;
 /* SB-LoRa Test: "Flash: check D3 D7" or "Flash: check A16 A17 A18 A19 +2", bit n of lines being <kind>n */
 void   ScrFlashLines(Char *out, Char kind, UInt32 lines) VM_SECT5;
 

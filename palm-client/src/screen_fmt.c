@@ -255,6 +255,29 @@ void ScrTraceBack(Char *out, UInt32 ms, UInt16 hops)
 	Put(out, &i, hops == 1 ? " hop" : " hops");
 }
 
+void ScrSlotLine(Char *out, const Char *base, UInt32 size)
+{
+	UInt16 i = 0;
+
+	Put(out, &i, "Slot: ok, window ");
+	PutNum(out, &i, size >> 20, 1);
+	Put(out, &i, " MB at ");
+	Put(out, &i, base);
+}
+
+void ScrFlashId(Char *out, const Char *id, UInt16 megabytes)
+{
+	UInt16 i = 0;
+
+	Put(out, &i, "Flash ID: ");
+	Put(out, &i, id);
+	if (megabytes) {
+		Put(out, &i, ", ");
+		PutNum(out, &i, megabytes, 1);
+		Put(out, &i, " MB, ok");
+	}
+}
+
 void ScrFlashLines(Char *out, Char kind, UInt32 lines)
 {
 	Char s[3];

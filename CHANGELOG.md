@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Added
 
 - Contacts has a Find field, which narrows the list to names with the text in them as you write, and a picker for people, repeaters, rooms or sensors.
@@ -15,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Changed
 
 - Busy channels and rooms no longer push out direct messages. The app still keeps 500 messages, and the newest 200 direct ones stay until newer direct ones replace them.
+- The SB-LoRa Test shows the flash chip's size, and calls the slot's address space a window, so its 16 MB no longer reads as the size of the chip.
 
 ## [0.3.3] - 2026-12-31
 

@@ -170,7 +170,7 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 | Test | Good | What a failure would point to |
 |---|---|---|
 | Slot | The OS reports a module and gives two chip-select windows | CD1\*/CD2\* (36, 67), or J1 not seated |
-| Flash ID | 000122DA (01h and 22DAh) | CS0\*, OE\*, WE\*, JP2, or an address or data line |
+| Flash ID | 000122DA (01h and 22DAh), 1 MB | CS0\*, OE\*, WE\*, JP2, or an address or data line |
 | Flash data and address lines | "ok". It writes to one 64 KB sector at 80000h (E0000h once VM Updater has written the module), only if that's blank, and leaves it blank | The lines it names. Of two shorted together it may name only one |
 | UART scratch register | 55h and AAh read back | CS1\*, U3, U2's joints, A1-A3 or D0-D7 |
 | UART loopback at 115200 | Every byte back | No clock: Y1, C6, C7 |

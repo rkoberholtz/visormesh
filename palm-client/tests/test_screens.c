@@ -175,6 +175,12 @@ static void test_flash(void)
 {
 	Char s[SCR_LINE];
 
+	ScrSlotLine(s, "28000000", 0x1000000UL);
+	CHECK(strcmp(s, "Slot: ok, window 16 MB at 28000000") == 0);
+	CHECK(wrapped(s, 154) <= 2);
+	ScrFlashId(s, "000122DA", 1);      CHECK(strcmp(s, "Flash ID: 000122DA, 1 MB, ok") == 0);
+	CHECK(wrapped(s, 154) <= 2);
+	ScrFlashId(s, "FFFFFFFF", 0);      CHECK(strcmp(s, "Flash ID: FFFFFFFF") == 0);
 	ScrFlashLines(s, 'D', 0x0088);     CHECK(strcmp(s, "Flash: check D3 D7") == 0);
 	ScrFlashLines(s, 'A', 0x100000UL); CHECK(strcmp(s, "Flash: check A20") == 0);
 	ScrFlashLines(s, 'A', 0x1FFC00UL); CHECK(strcmp(s, "Flash: check A10 A11 A12 A13 +7") == 0);

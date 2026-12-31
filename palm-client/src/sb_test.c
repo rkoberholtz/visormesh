@@ -83,7 +83,7 @@ static Boolean TestSlot(void)
 		break;
 	}
 	Hex32(hex, base);
-	StrPrintF(line, "Slot: CS0 at %s, %lu KB", hex, size / 1024);
+	ScrSlotLine(line, hex, size);
 	Add(line);
 	return true;
 }
@@ -108,7 +108,7 @@ static void TestFlash(void)
 	b[2] = (UInt8)(id[1] >> 8);
 	b[3] = (UInt8)id[1];
 	TxtHex(b, 4, hex);
-	StrPrintF(line, "Flash ID: %s%s", hex, ok ? ", ok" : "");
+	ScrFlashId(line, hex, !ok ? 0 : id[1] == SB_FLASH_AL016 ? 2 : 1);
 	Add(line);
 	if (!ok) {
 		Add("Expected 000122DA. CS0*, OE*, WE*, JP2?");
