@@ -2,7 +2,8 @@
  * The module's Welcome app: the Visor runs it from the module's flash when
  * the module goes in (its database name, CardWelcome, is what the OS looks
  * for). It installs VisorMesh into memory if need be and opens it. The rules
- * are in install_core.h.
+ * are in install_core.h. It's marked hidden (installer.def), to keep it out of
+ * the launcher, where it looks like a second VisorMesh.
  *
  * VisorMesh can't run from the module itself: its interrupt handler would go
  * away with the module.
@@ -184,13 +185,13 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		why = "The module has no VisorMesh on it. Write it again with VM Updater.";
 		break;
 	case INS_NO_ROOM:
-		why = "There isn't enough free memory. Delete something, then tap VM Module.";
+		why = "There isn't enough free memory. Delete something, then take the module out and put it back.";
 		break;
 	case INS_MISMATCH:
 		why = "The copy didn't match the module's. Take the module out, put it back and try again.";
 		break;
 	default:
-		why = "The copy failed. Reset the Visor, then tap VM Module.";
+		why = "The copy failed. Take the module out, reset the Visor, then put it back.";
 		break;
 	}
 	if (why)

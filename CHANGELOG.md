@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Changed
+
+- The module's installer no longer shows in the launcher as "VM Module", next to VisorMesh. A module already written needs VM Updater run again.
+
 ## [0.3.2] - 2026-12-31
 
 ### Fixed

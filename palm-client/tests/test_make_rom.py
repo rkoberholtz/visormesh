@@ -60,6 +60,13 @@ def main():
     check([len(r[2]) for r in dbs[0][4]] == [40, 30001, 9, 1, 2048], 'resource sizes')
     check(dbs[0][4] == make_rom.Prc(APP).resources, 'resources')
 
+    # the installer's hidden attribute gets into the image, and only there
+    im2 = make_rom.build([make_rom.Prc(prc(b'CardWelcome', b'VMin', 200, [24], 0x0109)), make_rom.Prc(APP, 'VMap')], 200)
+    make_rom.check(im2)
+    for name, want in ((b'CardWelcome', 0x010B), (b'VisorMesh\0', 0x000B)):
+        at = im2.index(name, make_rom.HEAP_AT)
+        check(struct.unpack('>H', im2[at + 32:at + 34])[0] == want, 'attributes of %r' % name)
+
     # every byte of the structures the OS walks matters to check()
     heap = make_rom.HEAP_AT
     for at in (8, 100, 113, 256, 304, 316, 521, 522, heap, heap + 4, heap + 8, heap + 18, len(im) - 14):
