@@ -1,4 +1,5 @@
 #include "map_geo.h"
+#include "map_ctx.h"
 
 #define HDR_FIXED  66      /* '>4sHHBBiiiiIHH32s' */
 #define HDR_ZOOM   16      /* '>BBHHHii' */
@@ -23,7 +24,7 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 	UInt16 i;
 	const UInt8 *z;
 
-	if (len < HDR_FIXED || p[0] != 'V' || p[1] != 'M' || p[2] != 'a' || p[3] != 'p' || Be16(p + 4) != 1)
+	if (len < HDR_FIXED || p[0] != 'V' || p[1] != 'M' || p[2] != 'a' || p[3] != 'p' || Be16(p + 4) < 1 || Be16(p + 4) > 2)
 		return 0;
 	if (Be16(p + 6) != VM_MAP_TILE)
 		return 0;
@@ -55,6 +56,12 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 	}
 	h->latTable = p + HDR_FIXED + h->zoomCount * HDR_ZOOM;
 	h->lonTable = h->latTable + 4 * h->latCount;
+	h->freq = 0;
+	if (Be16(p + 4) == 2) {
+		if (h->bpp != 2 || len < need + VM_MAP_CTX_BYTES)
+			return 0;
+		h->freq = h->lonTable + 4 * h->lonCount;
+	}
 	return 1;
 }
 
@@ -79,7 +86,7 @@ static Int32 Lookup(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int
 	}
 	a = Be32(table + 4 * i);
 	b = Be32(table + 4 * (i + 1));
-	/* (b - a) is a few hundred pixels at most and frac < step = 10000: no overflow */
+	/* no overflow: b - a is a few hundred pixels for a step of 10000, and under 100 for the world's 250000 */
 	return a + (Int32)(((b - a) * (Int32)frac) / (Int32)step);
 }
 

@@ -45,6 +45,7 @@
 #define MapMenuBar         1032   /* Go, Map (Basemap, Neighbour Lines), Options */
 #define MainMenuBasemap    1033
 #define MainMenuNeighLines 1034
+#define MainMenuOtherMap   1059
 #define MainMenuSbTest     1035   /* Options: SB-LoRa Test (sb_test.c) */
 #define MainMenuSetClock   1036   /* Node's Options: set the radio's clock to the Visor's */
 #define MainStatsButton    1040

@@ -14,7 +14,7 @@ APP     = visormesh
 NAME    = VisorMesh
 CREATOR = VMsh
 
-SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c src/msg_keep.c src/contact_find.c
+SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c src/msg_keep.c src/contact_find.c src/map_ctx.c
 OBJS = $(SRCS:src/%.c=build/%.o)
 
 # The database version, for the module's installer to tell newer from older:
@@ -143,8 +143,8 @@ test: | build
 	build/test_screens
 	gcc -std=c99 -Wall -Wextra -o build/test_scopes tests/test_scopes.c src/scope_proto.c src/protocol.c src/sha256.c
 	build/test_scopes
-	gcc -std=c99 -Wall -Wextra -D_DEFAULT_SOURCE -o build/test_map tests/test_map.c src/map_geo.c -lm
-	build/test_map
+	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -D_DEFAULT_SOURCE -o build/test_map tests/test_map.c src/map_geo.c src/map_ctx.c -lm
+	ASAN_OPTIONS=detect_leaks=0 build/test_map
 	gcc -std=c99 -Wall -Wextra -o build/test_reactions tests/test_reactions.c src/reaction_fmt.c src/rxpath.c src/sha256.c
 	build/test_reactions
 	gcc -std=c99 -Wall -Wextra -o build/test_protocol2 tests/test_protocol2.c src/protocol2.c src/protocol.c
@@ -205,6 +205,19 @@ install-map:
 	@echo "Press the HotSync button on the Visor cradle..."
 	$(PILOT_XFER) -p $(PORT) -i build/VisorMeshMap.pdb
 
+# The basic world map (tools/make_world_map.py; Natural Earth data). Needs uv, for Pillow.
+world-map: | build
+	uv run -q --with pillow python3 -B tools/make_world_map.py --cache tools/map-cache/natural-earth $(if $(wildcard tools/map-cache/natural-earth/ne_10m_roads.geojson),,--fetch) --out build/VisorMeshWorld.pdb
+
+# The app and the world map in one HotSync.
+install-world: all
+	@test -f build/VisorMeshWorld.pdb || { echo "Run make world-map first."; exit 1; }
+	@if pgrep -f tools/visor_bridge.py >/dev/null; then \
+	  echo "Stopping visor_bridge.py (it would grab the Visor during HotSync)"; \
+	  pkill -f tools/visor_bridge.py; sleep 1; fi
+	@echo "Press the HotSync button on the Visor cradle..."
+	$(PILOT_XFER) -p $(PORT) -i build/$(APP).prc build/VisorMeshWorld.pdb
+
 clean:
 	rm -rf build
 
@@ -218,4 +231,4 @@ editor: image
 	  -Wno-ignored-attributes -Wno-pragma-once-outside-header > compile_flags.txt
 	find .sdk/sdk-3.5 -type d | sed 's|^|-I|' >> compile_flags.txt
 
-.PHONY: all rom install-rom test image install clean editor map install-map shots
+.PHONY: all rom install-rom test image install clean editor map install-map world-map install-world shots

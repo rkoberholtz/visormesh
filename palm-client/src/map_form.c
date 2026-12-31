@@ -5,6 +5,7 @@
 #include "contact_form.h"
 #include "session.h"
 #include "map_geo.h"
+#include "map_ctx.h"
 #include "neigh.h"
 #include "map_form.h"
 #include "ui/draw.h"
@@ -12,6 +13,10 @@
 
 static Boolean OpenMap(void) VM_SECT4;
 static void CloseMap(void) VM_SECT4;
+static Boolean StartMap(void) VM_SECT4;
+static void EndMap(void) VM_SECT4;
+static void OtherMap(void) VM_SECT4;
+static void CentreOnNodes(void) VM_SECT4;
 static void LoadNodes(void) VM_SECT4;
 static BitmapType *Tile(UInt16 rec) VM_SECT4;
 static BitmapType *Enlarged(Int32 col, Int32 row) VM_SECT4;
@@ -30,7 +35,9 @@ static void SaveView(void) VM_SECT4;
 static Int32 FloorDiv(Int32 a, Int32 b) VM_SECT4;
 
 #define MAP_DB_NAME     "VisorMeshMap"
+#define WORLD_DB_NAME   "VisorMeshWorld"
 #define MAP_PREFS_ID    5
+#define WORLD_PREFS_ID  11     /* the views are kept apart: they're in each map's own pixels */
 #define MAP_PREFS_VER   1
 
 #define HIDE_BASEMAP    0x01   /* plain white under the nodes, to see them better */
@@ -66,6 +73,9 @@ static Boolean     gDepthSet = false;
 
 static struct { UInt16 rec; BitmapType *bmp; } gCache[CACHE_TILES];
 static UInt16 gCacheNext;
+#ifdef VM_MAP_TIMING
+static UInt16 gUnpacked;          /* tiles unpacked by this Draw */
+#endif
 static BitmapType *gBig = NULL;   /* Enlarged()'s tile */
 
 static MapNode *gNodes = NULL;
@@ -74,6 +84,8 @@ static Int16    gSel = -1;
 
 static UInt8  gZi;
 static UInt8  gHide = 0;
+static Boolean gWorld = false;    /* the basic world map is the one open */
+static Boolean gFresh;            /* no view saved for this map yet */
 static Int32  gCx, gCy;        /* view centre, world pixels at the max zoom */
 static Coord  gDownX, gDownY;
 static Boolean gPenDown;
@@ -96,7 +108,7 @@ static Char TypeGlyph(UInt8 type)
 
 static Boolean OpenMap(void)
 {
-	LocalID id = DmFindDatabase(0, MAP_DB_NAME);
+	LocalID id = DmFindDatabase(0, gWorld ? WORLD_DB_NAME : MAP_DB_NAME);
 	MapPrefs prefs;
 	UInt16 size = sizeof(prefs), i;
 	Int32 x0, x1, y0, y1;
@@ -119,7 +131,8 @@ static Boolean OpenMap(void)
 	gCacheNext = 0;
 
 	/* the last view, or the whole map at its widest zoom */
-	if (PrefGetAppPreferences(VM_CREATOR, MAP_PREFS_ID, &prefs, &size, true) != noPreferenceFound &&
+	gFresh = false;
+	if (PrefGetAppPreferences(VM_CREATOR, gWorld ? WORLD_PREFS_ID : MAP_PREFS_ID, &prefs, &size, true) != noPreferenceFound &&
 	    size == sizeof(prefs) && prefs.version == MAP_PREFS_VER && prefs.zi < gH.zoomCount) {
 		gZi = prefs.zi;
 		gHide = prefs.hide;
@@ -128,6 +141,7 @@ static Boolean OpenMap(void)
 	} else {
 		VmMapWorld(&gH, gH.latS, gH.lonW, &x0, &y1);
 		VmMapWorld(&gH, gH.latN, gH.lonE, &x1, &y0);
+		gFresh = true;
 		gZi = 0;
 		gCx = (x0 + x1) / 2;
 		gCy = (y0 + y1) / 2;
@@ -166,7 +180,7 @@ static void SaveView(void)
 	prefs.hide = gHide;
 	prefs.cx = gCx;
 	prefs.cy = gCy;
-	PrefSetAppPreferences(VM_CREATOR, MAP_PREFS_ID, MAP_PREFS_VER, &prefs, sizeof(prefs), true);
+	PrefSetAppPreferences(VM_CREATOR, gWorld ? WORLD_PREFS_ID : MAP_PREFS_ID, MAP_PREFS_VER, &prefs, sizeof(prefs), true);
 }
 
 /* Contacts with a position inside the map; the rest aren't shown at all. */
@@ -200,6 +214,74 @@ static void LoadNodes(void)
 	}
 }
 
+/* The world map's first view: our own node if it has a position, or the middle of the ones that do. */
+static void CentreOnNodes(void)
+{
+	const VmSelfInfo *self = SessionSelf();
+	Int32 x = 0, y = 0;
+	UInt16 i;
+
+	if (!(self->latE6 || self->lonE6) || !VmMapWorld(&gH, self->latE6, self->lonE6, &x, &y)) {
+		if (!gNodeCount)
+			return;
+		for (i = 0; i < gNodeCount; i++) {
+			x += gNodes[i].wx;
+			y += gNodes[i].wy;
+		}
+		x /= gNodeCount;
+		y /= gNodeCount;
+	}
+	gCx = x;
+	gCy = y;
+	gZi = gH.zoomCount - 1;
+	ClampCenter();
+}
+
+/* Opens the map gWorld says, in its grey depth if the screen can do it, and places the nodes. */
+static Boolean StartMap(void)
+{
+	UInt32 depths, want;
+
+	if (!OpenMap())
+		return false;
+	WinScreenMode(winScreenModeGet, NULL, NULL, &gOldDepth, NULL);
+	want = gH.bpp;
+	if (WinScreenMode(winScreenModeGetSupportedDepths, NULL, NULL, &depths, NULL) == errNone &&
+	    (depths & (1UL << (want - 1))) && want != gOldDepth &&
+	    WinScreenMode(winScreenModeSet, NULL, NULL, &want, NULL) == errNone)
+		gDepthSet = true;
+	LoadNodes();
+	if (gWorld && gFresh)
+		CentreOnNodes();
+	return true;
+}
+
+static void EndMap(void)
+{
+	if (gDb)
+		SaveView();
+	CloseMap();
+	if (gDepthSet)
+		WinScreenMode(winScreenModeSet, NULL, NULL, &gOldDepth, NULL);
+	gDepthSet = false;
+}
+
+/* Map > Local/World Map: the other one, if it's installed. */
+static void OtherMap(void)
+{
+	if (!DmFindDatabase(0, gWorld ? MAP_DB_NAME : WORLD_DB_NAME)) {
+		FrmCustomAlert(MapAlert, gWorld ? "There's no map of your own area installed." : "The world map isn't installed.", "", "");
+		return;
+	}
+	EndMap();
+	gWorld = !gWorld;
+	if (!StartMap()) {
+		gWorld = !gWorld;       /* it's damaged: back to the one that worked */
+		StartMap();
+	}
+	FrmUpdateForm(MapForm, frmRedrawUpdateCode);
+}
+
 /* A decoded tile, from a small cache; NULL for a blank one or on error. */
 static BitmapType *Tile(UInt16 rec)
 {
@@ -207,6 +289,8 @@ static BitmapType *Tile(UInt16 rec)
 	const UInt8 *src;
 	BitmapType *bmp;
 	UInt16 i, err;
+	UInt8 grey = 0;
+	Boolean fill;
 	UInt32 bytes = (UInt32)VM_MAP_TILE * VM_MAP_TILE * gH.bpp / 8;
 	Boolean ok;
 
@@ -216,8 +300,15 @@ static BitmapType *Tile(UInt16 rec)
 		if (gCache[i].rec == rec)
 			return gCache[i].bmp;
 	h = DmQueryRecord(gDb, rec);
-	if (!h || MemHandleSize(h) <= 1)
-		return NULL;                       /* an all-white tile */
+	if (!h || !MemHandleSize(h))
+		return NULL;
+	fill = MemHandleSize(h) == 1;              /* all one grey: that byte */
+	if (fill) {
+		grey = *(const UInt8 *)MemHandleLock(h);
+		MemHandleUnlock(h);
+		if (!grey)
+			return NULL;
+	}
 	i = gCacheNext;
 	gCacheNext = (gCacheNext + 1) % CACHE_TILES;
 	if (!gCache[i].bmp) {
@@ -227,7 +318,17 @@ static BitmapType *Tile(UInt16 rec)
 	}
 	bmp = gCache[i].bmp;
 	src = (const UInt8 *)MemHandleLock(h);
-	ok = VmUnpackBits(src, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp), bytes);
+	if (fill) {
+		MemSet(BmpGetBits(bmp), (Int32)bytes, grey);
+		ok = true;
+	} else if (gH.freq) {
+		ok = VmMapUnpackCtx(src, MemHandleSize(h), gH.freq, (UInt8 *)BmpGetBits(bmp));
+	} else {
+		ok = VmUnpackBits(src, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp), bytes);
+	}
+#ifdef VM_MAP_TIMING
+	gUnpacked += !fill;
+#endif
 	MemHandleUnlock(h);
 	gCache[i].rec = ok ? rec : 0;
 	return ok ? bmp : NULL;
@@ -452,10 +553,18 @@ static void Draw(void)
 	UInt16 rec;
 	BitmapType *bmp;
 	RectangleType t;
+#ifdef VM_MAP_TIMING
+	UInt32 start;
+	Char time[24];
+#endif
 
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
 	WinPushDrawState();
 	WinSetClip(&r);
+#ifdef VM_MAP_TIMING
+	start = TimGetTicks();
+	gUnpacked = 0;
+#endif
 	VmMapToZoom(&gH, gZi, gCx, gCy, &cx, &cy);
 	vx = cx - r.extent.x / 2;
 	vy = cy - r.extent.y / 2;
@@ -484,6 +593,14 @@ static void Draw(void)
 	DrawNodes(&r, vx, vy);
 	DrawInfo(&r);
 	WinResetClip();
+#ifdef VM_MAP_TIMING
+	start = (TimGetTicks() - start) * 10;          /* 100 ticks a second */
+	StrPrintF(time, "z%d: %d in %ld ms   ", gH.zooms[gZi].z, gUnpacked, start);
+	FntSetFont(vmSmallFont);
+	RctSetRectangle(&t, FOOTER_X, 148, 160 - FOOTER_X, 12);
+	WinEraseRectangle(&t, 0);
+	DrawCut(time, FOOTER_X, 150, 159 - FOOTER_X);
+#endif
 	WinPopDrawState();
 }
 
@@ -523,22 +640,18 @@ Boolean MapFormHandleEvent(EventType *event)
 {
 	FormType *form = FrmGetActiveForm();
 	RectangleType r;
-	UInt32 depths, want;
 	Coord dx, dy;
 	Int16 hit;
 	VmContact c;
 
 	switch (event->eType) {
 	case frmOpenEvent:
-		if (OpenMap()) {
-			/* the tiles' grey depth, if the screen can do it */
-			WinScreenMode(winScreenModeGet, NULL, NULL, &gOldDepth, NULL);
-			want = gH.bpp;
-			if (WinScreenMode(winScreenModeGetSupportedDepths, NULL, NULL, &depths, NULL) == errNone &&
-			    (depths & (1UL << (want - 1))) && want != gOldDepth &&
-			    WinScreenMode(winScreenModeSet, NULL, NULL, &want, NULL) == errNone)
-				gDepthSet = true;
-			LoadNodes();
+		if (!StartMap()) {
+			gWorld = !gWorld;
+			if (!StartMap())
+				gWorld = false;
+		}
+		if (gDb) {
 			FrmDrawForm(form);
 			DrawFooter();
 			Draw();
@@ -549,12 +662,7 @@ Boolean MapFormHandleEvent(EventType *event)
 		}
 		return true;
 	case frmCloseEvent:
-		if (gDb)
-			SaveView();
-		CloseMap();
-		if (gDepthSet)
-			WinScreenMode(winScreenModeSet, NULL, NULL, &gOldDepth, NULL);
-		gDepthSet = false;
+		EndMap();
 		break;                           /* let the form close normally */
 	case frmUpdateEvent:
 		FrmDrawForm(form);
@@ -608,6 +716,10 @@ Boolean MapFormHandleEvent(EventType *event)
 		}
 		break;
 	case menuEvent:
+		if (event->data.menu.itemID == MainMenuOtherMap) {
+			OtherMap();
+			return true;
+		}
 		if (event->data.menu.itemID == MainMenuBasemap || event->data.menu.itemID == MainMenuNeighLines) {
 			gHide ^= event->data.menu.itemID == MainMenuBasemap ? HIDE_BASEMAP : HIDE_LINES;
 			if (gDb) {

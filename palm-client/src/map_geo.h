@@ -1,8 +1,8 @@
 /*
- * The basemap database (tools/make_map.py writes it; the layout is in its
- * docstring): reading the header, placing a position on the map, and
+ * The basemap database (tools/make_map.py and make_world_map.py write it; the
+ * layout is in their docstrings): reading the header, placing a position on the map, and
  * unpacking tiles. Positions are Web Mercator pixels; the tool stores world y
- * and x at the max zoom every 0.01 degree across the map, and lower zooms are
+ * and x at the max zoom every step (0.01 degree, 0.25 for the world) across the map, and lower zooms are
  * that shifted right, so no floating point is needed here.
  *
  * Plain C with no Palm OS calls, so it also builds on the host for tests.
@@ -32,6 +32,7 @@ typedef struct {
 	Char      attribution[VM_MAP_ATTR_SIZE + 1];
 	VmMapZoom zooms[VM_MAP_MAX_ZOOMS];    /* lowest zoom first */
 	const UInt8 *latTable, *lonTable;     /* big-endian Int32s, in the header record */
+	const UInt8 *freq;                    /* the basic world map: its tiles' counts (map_ctx.h); else NULL */
 } VmMapHeader;
 
 /* The header record; the tables point into p, which must stay valid. */

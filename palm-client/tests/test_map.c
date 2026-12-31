@@ -3,6 +3,8 @@
 #include <string.h>
 #include <math.h>
 #include "../src/map_geo.h"
+#include "../src/map_ctx.h"
+#include <stdlib.h>
 
 static int failures;
 
@@ -128,8 +130,104 @@ static void test_unpack(void)
 	CHECK(!VmUnpackBits(src, 5, out, sizeof(out)));          /* input ends early */
 }
 
+/* The packing, as make_world_map.py does it: backwards, from the last pixel. */
+static UInt32 pack(const UInt8 *px, const UInt8 *freq, UInt8 *out)
+{
+	static UInt8 rev[60000];
+	UInt32 x = 0x10000, n = 0, i;
+	int k = 160 * 160, r, c, v, j;
+
+	while (k--) {
+		const UInt8 *f;
+		unsigned start = 0, fv;
+
+		r = k / 160; c = k % 160; v = px[k];
+#define AT(dy, dx) (r + (dy) < 0 || c + (dx) < 0 || c + (dx) > 159 ? 0 : px[k + (dy) * 160 + (dx)])
+		f = freq + 8 * (AT(0, -1) << 8 | AT(-1, -1) << 6 | AT(-1, 0) << 4 | AT(-1, 1) << 2 | AT(0, -2));
+		for (j = 0; j < v; j++)
+			start += f[2 * j] << 8 | f[2 * j + 1];
+		fv = f[2 * v] << 8 | f[2 * v + 1];
+		while (x >= 4096UL * fv) { rev[n++] = x; x >>= 8; }
+		x = (x / fv << 12) + x % fv + start;
+	}
+	out[0] = x >> 16; out[1] = x >> 8; out[2] = x;
+	for (i = 0; i < n; i++)
+		out[3 + i] = rev[n - 1 - i];
+	return n + 3;
+}
+
+static void test_ctx(void)
+{
+	static UInt8 px[25600], freq[VM_MAP_CTX_BYTES], out[60000], got[6402];
+	unsigned seed = 7, i, j, t;
+	UInt32 n;
+	int bad = 0;
+
+	/* four pictures: noise, all black, an outlined area, and noise with one grey very rare */
+	for (t = 0; t < 4; t++) {
+		for (i = 0; i < VM_MAP_CTX_COUNT; i++) {
+			unsigned f[4] = { 1024, 1024, 1024, 1024 };
+
+			if (t) { f[0] = 4000; f[1] = 90; f[2] = 5; f[3] = 1; }
+			for (j = 0; j < 4; j++)
+				put16(freq + 8 * i + 2 * j, f[j]);
+		}
+		for (i = 0; i < 25600; i++) {
+			seed = seed * 1103515245u + 12345u;
+			px[i] = t == 1 ? 3 : t == 2 ? (i % 160 > 80 ? 1 : i % 160 == 80 ? 3 : 0) : (seed >> 16) % 4;
+			if (t == 3 && px[i] == 3 && i % 50)
+				px[i] = 0;
+		}
+		n = pack(px, freq, out);
+		got[6400] = got[6401] = 0x5A;
+		CHECK(VmMapUnpackCtx(out, n, freq, got));
+		for (i = 0; i < 25600; i++)
+			bad += (got[i / 4] >> (6 - 2 * (i % 4)) & 3) != px[i];
+		CHECK(bad == 0 && got[6400] == 0x5A && got[6401] == 0x5A);
+		CHECK(!VmMapUnpackCtx(out, n - 1, freq, got));       /* cut short */
+		CHECK(!VmMapUnpackCtx(out, n + 1, freq, got));       /* something after it */
+	}
+	CHECK(!VmMapUnpackCtx(out, 2, freq, got));
+	CHECK(!VmMapUnpackCtx(out, 0, freq, got));
+
+	/* damage: never past the ends (the sanitizers watch) */
+	for (t = 0; t < 300; t++) {
+		UInt8 *copy = malloc(n), *dst = malloc(6400);
+
+		memcpy(copy, out, n);
+		seed = seed * 1103515245u + 12345u;
+		copy[(seed >> 8) % (t < 100 ? 3 : n)] ^= 1 + (seed >> 24) % 255;
+		VmMapUnpackCtx(copy, n, freq, dst);
+		free(copy);
+		free(dst);
+	}
+	/* counts that don't add up: refused, not looped on */
+	memset(freq, 0, sizeof(freq));
+	CHECK(!VmMapUnpackCtx(out, n, freq, got));
+}
+
+/* A version 2 header has the counts after its tables. */
+static void test_header2(void)
+{
+	static UInt8 buf[1024 + VM_MAP_CTX_BYTES];
+	UInt32 len = build_header(buf);
+	VmMapHeader h;
+
+	CHECK(VmMapParseHeader(buf, len, &h) && h.freq == 0);
+	buf[5] = 2;
+	CHECK(!VmMapParseHeader(buf, len, &h));
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES - 1, &h));
+	CHECK(VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h) && h.freq == buf + len);
+	buf[8] = 4;                                              /* only 2-bit tiles are packed this way */
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h));
+	buf[8] = 2; buf[5] = 3;
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h));
+}
+
 int main(void)
 {
+	test_ctx();
+	test_header2();
 	test_header();
 	test_projection();
 	test_tiles();

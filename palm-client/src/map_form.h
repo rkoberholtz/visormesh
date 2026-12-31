@@ -1,5 +1,6 @@
 /*
- * Map screen: the basemap (the VisorMeshMap database from tools/make_map.py)
+ * Map screen: the basemap (the VisorMeshMap database from tools/make_map.py,
+ * or without one the basic world map, VisorMeshWorld from make_world_map.py)
  * with the contacts that advertise a position plotted on it. Nodes without a
  * position aren't shown.
  */

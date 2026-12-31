@@ -102,6 +102,7 @@ BEGIN
   BEGIN
     MENUITEM "Basemap On/Off" ID MainMenuBasemap "M"
     MENUITEM "Neighbour Lines On/Off" ID MainMenuNeighLines "L"
+    MENUITEM "Local/World Map" ID MainMenuOtherMap
   END
   PULLDOWN "Options"
   BEGIN
