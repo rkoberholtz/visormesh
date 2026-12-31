@@ -10,7 +10,7 @@
 
 #define VM_CREATOR       'VMsh'
 #define VM_PREFS_ID      0
-#define VM_PREFS_VERSION 2
+#define VM_PREFS_VERSION 3    /* 3: the UTC offset can be unknown (utc.h) */
 
 /* The conversation ConvoForm shows. */
 extern VmConv gAppConv;

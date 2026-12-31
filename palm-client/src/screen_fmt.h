@@ -32,7 +32,7 @@ UInt16 ScrStatsLines(const VmStats *st, const VmBattery *batt, Boolean hasBatt, 
 /* Where a Home row's badge ends and how wide its name can be, given the widths of its age and badge (0 = none). */
 void   ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW) VM_SECT5;
 
-/* Node: "Visor 11/8 14:02 (UTC-5:00)" */
+/* Node: "Visor 11/8 14:02 (UTC-5:00)", or "(UTC not set)" */
 void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
 /* Node: "Radio 11/8 19:02 UTC, sys 300", or "... UTC: MISMATCH"; radio NULL while it's unknown. */
 void   ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sysMinutesWest) VM_SECT5;

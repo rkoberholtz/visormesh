@@ -251,6 +251,11 @@
 #define ContactShareCancelButton 3218
 #define SketchToolGroup       7
 
+#define UtcForm               3300
+#define UtcOffsetField        3301
+#define UtcOKButton           3302
+#define UtcCancelButton       3303
+
 #define TraceForm             2800
 #define TraceField            2801
 #define TraceAddButton        2802

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../src/screen_fmt.h"
+#include "../src/utc.h"
 #include "../src/ui/text.h"
 #include "../src/ui/glyphs.h"
 
@@ -126,6 +127,9 @@ static void test_node(void)
 	ScrVisorClock(s, &t, -300);
 	CHECK(strcmp(s, "Visor 12/31 23:59 (UTC-5:00)") == 0);
 	ScrVisorClock(s, &t, 765);   /* +12:45, the widest zone */
+	fits("Node clock", s, W_NODE);
+	ScrVisorClock(s, &t, VM_UTC_UNKNOWN);
+	CHECK(strcmp(s, "Visor 12/31 23:59 (UTC not set)") == 0);
 	fits("Node clock", s, W_NODE);
 	ScrRadioClock(s, &t, 0, -765);
 	CHECK(strcmp(s, "Radio 12/31 23:59 UTC, sys -765") == 0);
