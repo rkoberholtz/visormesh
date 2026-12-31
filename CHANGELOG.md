@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 
 - The title bar shows the radio's battery, to the left of "online", on Home and in conversations.
