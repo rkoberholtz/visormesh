@@ -54,7 +54,7 @@ The Palm OS client, in [palm-client/](palm-client/README.md): conversations, cha
 ### Getting it onto the Visor
 
 - **Over HotSync:** install `visormesh.prc` like any Palm app. Each release has a built copy, and `make` in `palm-client/` builds one ([how](palm-client/README.md#build)).
-- **On the module:** VM Updater writes the app to the SB-LoRa module's flash, so it installs and opens when the module goes in. `make rom` builds it, and releases after v0.3 will include it.
+- **On the module:** VM Updater writes the app to the SB-LoRa module's flash, so it installs and opens when the module goes in. `make rom` builds it, and releases from v0.3.1 on include it.
 - **A map of your own area** is a separate database, made with the [Map Picker](#map-picker).
 
 ### Screenshots
