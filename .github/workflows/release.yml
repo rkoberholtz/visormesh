@@ -13,6 +13,12 @@ on:
 permissions:
   contents: write
 
+# A tag can start two runs at once (v0.3.1 did). One at a time, so the second
+# finds the first one's release and skips.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -67,5 +73,13 @@ jobs:
         run: |
           set -eu
           tag="$GITHUB_REF_NAME"
+          # Never touch a published release. An unfinished one still fails.
+          have=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets \
+            --jq 'if .isDraft then "draft" else ([.assets[].name] | sort | join(" ")) end' || true)
+          want=$(cd dist && ls | LC_ALL=C sort | xargs)
+          if [ -n "$have" ] && [ "$have" = "$want" ]; then
+            echo "::notice::$tag is already released with all its files: skipped"
+            exit 0
+          fi
           gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "VisorMesh $tag" --notes-file notes/notes.txt
