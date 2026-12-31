@@ -1,5 +1,5 @@
 #include "map_geo.h"
-#include "map_ctx.h"
+#include "map_rows.h"
 
 #define HDR_FIXED  66      /* '>4sHHBBiiiiIHH32s' */
 #define HDR_ZOOM   16      /* '>BBHHHii' */
@@ -56,11 +56,11 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 	}
 	h->latTable = p + HDR_FIXED + h->zoomCount * HDR_ZOOM;
 	h->lonTable = h->latTable + 4 * h->latCount;
-	h->freq = 0;
+	h->codes = 0;
 	if (Be16(p + 4) == 2) {
-		if (h->bpp != 2 || len < need + VM_MAP_CTX_BYTES)
+		if (h->bpp != 2 || len < need + VM_MAP_ROWS_BYTES)
 			return 0;
-		h->freq = h->lonTable + 4 * h->lonCount;
+		h->codes = h->lonTable + 4 * h->lonCount;
 	}
 	return 1;
 }

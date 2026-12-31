@@ -9,17 +9,28 @@ of the United States and southern Canada with state lines, main roads and more
 cities. The data is Natural Earth's, which is in the public domain.
 
 The database is make_map.py's format (version 2) but for how tiles are packed,
-as it has to fit in the SB-LoRa module's flash beside the app:
+as it has to fit in the SB-LoRa module's flash beside the app. A tile that's
+all one grey is a 1-byte record holding that byte. In any other, each row is
+coded by its changes of grey, from left to right, a row starting white:
 
-  - a tile that's all one grey is a 1-byte record holding that byte;
-  - any other is coded a pixel at a time, by how often each grey follows the
-    five pixels before it (left, up-left, up, up-right, two to the left; white
-    outside the tile). The counts are the same for every tile and follow the
-    projection tables in record 0: for each of the 1024 neighbourhoods, four
-    u16s that add up to 4096. The coder is rANS: a 24-bit state, big-endian,
-    then the bytes it takes in as it runs low.
+  repeat    (only at a row's start) the row is the same as the one above
+  0 to 6    a change at 3 left .. 3 right of the next one above, to its grey;
+            3 is right under it, and with none left above, the row's end
+  pass (7)  the next change above has none like it here
+  other (8) a change spelt out: how far from the last one (from 0 at a row's
+            start), then to which grey
+
+"The next one above" is the first change of the row above that's right of the
+last change here, to another grey than the one we're in, and hasn't been passed
+since that change. The symbols are Huffman codes of up to 8 bits, first bit at
+the top of the first byte. The 16 tables follow the projection tables in record
+0: after each symbol 0 to 8, a row's start, a row's start after a repeat, how
+far (0 to 29; 30: the next 8 bits say), and the grey changed to from each of
+the four. Each is 256 u16s by the next 8 bits: symbol << 8 | bits used.
 """
 import argparse
+import collections
+import heapq
 import json
 import math
 import multiprocessing
@@ -169,51 +180,108 @@ class Zoom:
         return self.im.crop((col * TILE, row * TILE, (col + 1) * TILE, (row + 1) * TILE)).tobytes()
 
 
-SCALE_BITS, LOW = 12, 1 << 16          # rANS: counts add up to 1 << SCALE_BITS; the state stays in LOW .. LOW * 256
+PASS, OTHER, REPEAT = 7, 8, 9
+TAB_ROW, TAB_REPEAT, TAB_LEN, TAB_GREY = 9, 10, 11, 12
+LEN_LONG = 30
+TABLES = 16
 
 
-def neighbourhoods(px):
-    """(neighbourhood, grey) for each pixel in order."""
-    out = []
-    up = bytes(TILE + 2)
-    for y in range(TILE):
-        row = px[y * TILE:(y + 1) * TILE]
-        left2 = left = 0
-        for x, v in enumerate(row):
-            out.append((left << 8 | up[x] << 6 | up[x + 1] << 4 | up[x + 2] << 2 | left2, v))
-            left2, left = left, v
-        up = b'\0' + row + b'\0'
+def changes(row):
+    out, v = [], 0
+    for x, w in enumerate(row):
+        if w != v:
+            out.append((x, w))
+            v = w
     return out
 
 
+def symbols(px):
+    """A tile as (table, symbol) pairs; a table of None is 8 plain bits."""
+    out, above, table = [], [], TAB_ROW
+    end = (TILE, None)
+    for y in range(TILE):
+        row = changes(px[y * TILE:(y + 1) * TILE])
+        if row == above:
+            out.append((table, REPEAT))
+            table = TAB_REPEAT
+            continue
+        last, grey, j = -1, 0, 0
+        for x, to in row + [end]:
+            while True:
+                while j < len(above) and (above[j][0] <= last or above[j][1] == grey):
+                    j += 1
+                bx, bto = above[j] if j < len(above) else end
+                if to == bto and abs(x - bx) <= 3:
+                    s = x - bx + 3
+                else:
+                    s = PASS if x > bx else OTHER
+                out.append((table, s))
+                table = s
+                if s != PASS:
+                    break
+                j += 1
+            if s == OTHER:
+                n = x - max(last, 0)
+                out.append((TAB_LEN, min(n, LEN_LONG)))
+                if n >= LEN_LONG:
+                    out.append((None, n))
+                out.append((TAB_GREY + grey, to))
+            last, grey = x, to
+            while j > 0 and above[j - 1][0] > last:
+                j -= 1
+        above, table = row, TAB_ROW
+    return out
+
+
+def lengths(counts):
+    """Huffman code lengths, 8 at most: rare symbols are counted as less rare until they fit."""
+    floor = 1
+    while True:
+        heap = [(max(n, floor), i, [i]) for i, n in counts.items()]
+        if len(heap) == 1:
+            return {heap[0][1]: 1}
+        out = dict.fromkeys(counts, 0)
+        heapq.heapify(heap)
+        while len(heap) > 1:
+            a, b = heapq.heappop(heap), heapq.heappop(heap)
+            for i in a[2] + b[2]:
+                out[i] += 1
+            heapq.heappush(heap, (a[0] + b[0], min(a[1], b[1]), a[2] + b[2]))
+        if max(out.values()) <= 8:
+            return out
+        floor *= 2
+
+
+def codes(counts):
+    """{symbol: (code, bits)}, shortest first."""
+    out, code, was = {}, 0, 0
+    for n, s in sorted((n, s) for s, n in lengths(counts).items()):
+        code <<= n - was
+        out[s] = (code, n)
+        code, was = code + 1, n
+    return out
+
+
+def table_bytes(code):
+    t = [0] * 256
+    for s, (c, n) in code.items():
+        for i in range(c << 8 - n, c + 1 << 8 - n):
+            t[i] = s << 8 | n
+    return struct.pack('>256H', *t)
+
+
 def count(px):
-    n = [0] * 4096
-    for c, v in neighbourhoods(px):
-        n[c << 2 | v] += 1
-    return n
-
-
-def scale(counts):
-    """Four counts as shares of 1 << SCALE_BITS, none of them 0."""
-    total = 1 << SCALE_BITS
-    s = sum(counts)
-    f = [max(1, c * total // s) if s else total // 4 for c in counts]
-    f[f.index(max(f))] += total - sum(f)
-    return f
+    return collections.Counter(p for p in symbols(px) if p[0] is not None)
 
 
 def encode(job):
-    px, freq = job
-    out = bytearray()
-    x = LOW
-    for c, v in reversed(neighbourhoods(px)):
-        f = freq[c]
-        start = sum(f[:v])
-        while x >= (LOW >> SCALE_BITS << 8) * f[v]:
-            out.append(x & 255)
-            x >>= 8
-        x = (x // f[v] << SCALE_BITS) + x % f[v] + start
-    return x.to_bytes(3, 'big') + bytes(reversed(out))
+    px, code = job
+    bits = n = 0
+    for table, s in symbols(px):
+        c, k = (s, 8) if table is None else code[table][s]
+        bits, n = bits << k | c, n + k
+    pad = -n % 8
+    return (bits << pad).to_bytes((n + pad) // 8, 'big')
 
 
 def render(z, data, font):
@@ -285,9 +353,11 @@ def main():
         raw += [m.tile(c, r) for r in range(m.rows) for c in range(m.cols)]
     drawn = [i for i, px in enumerate(raw) if px != px[:1] * len(px)]
     with multiprocessing.Pool() as pool:
-        counts = [sum(c) for c in zip(*pool.map(count, [raw[i] for i in drawn], 16))]
-        freq = [scale(counts[4 * c:4 * c + 4]) for c in range(1024)]
-        coded = dict(zip(drawn, pool.map(encode, [(raw[i], freq) for i in drawn], 16)))
+        counts = [{} for _ in range(TABLES)]
+        for (t, sym), n in sorted(sum(pool.map(count, [raw[i] for i in drawn], 16), collections.Counter()).items()):
+            counts[t][sym] = n
+        code = [codes(c) if c else {} for c in counts]
+        coded = dict(zip(drawn, pool.map(encode, [(raw[i], code) for i in drawn], 16)))
     tiles = [coded.get(i, bytes([px[0] * 0x55])) for i, px in enumerate(raw)]
     rom = 0
     for z, cols, rows, first, _, _ in zooms:
@@ -307,7 +377,7 @@ def main():
         hdr += struct.pack('>BBHHHii', z, 0, cols, rows, first, ox, oy)
     hdr += b''.join(struct.pack('>i', int(round(world_xy((lat0 + i * STEP_E6) / 1e6, w, top)[1]))) for i in range(lat_n))
     hdr += b''.join(struct.pack('>i', int(round(world_xy(s, (lon0 + i * STEP_E6) / 1e6, top)[0]))) for i in range(lon_n))
-    hdr += b''.join(struct.pack('>4H', *f) for f in freq)
+    hdr += b''.join(table_bytes(c) for c in code)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     write_pdb(a.out, 'VisorMeshWorld', [hdr] + tiles)
     print('%d tiles, %.1f KB as a file, about %.1f KB in the module\'s flash'

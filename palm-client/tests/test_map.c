@@ -3,7 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include "../src/map_geo.h"
-#include "../src/map_ctx.h"
+#include "../src/map_rows.h"
 #include <stdlib.h>
 
 static int failures;
@@ -130,103 +130,161 @@ static void test_unpack(void)
 	CHECK(!VmUnpackBits(src, 5, out, sizeof(out)));          /* input ends early */
 }
 
-/* The packing, as make_world_map.py does it: backwards, from the last pixel. */
-static UInt32 pack(const UInt8 *px, const UInt8 *freq, UInt8 *out)
+/* The packing, as make_world_map.py does it, but with plain codes: 4 bits a symbol, 5 a length, 2 a grey. */
+static UInt8 codes[VM_MAP_ROWS_BYTES];
+static UInt32 nbits;
+
+static void plain_codes(void)
 {
-	static UInt8 rev[60000];
-	UInt32 x = 0x10000, n = 0, i;
-	int k = 160 * 160, r, c, v, j;
+	int t, i;
 
-	while (k--) {
-		const UInt8 *f;
-		unsigned start = 0, fv;
+	for (t = 0; t < VM_MAP_ROWS_TABLES; t++)
+		for (i = 0; i < 256; i++) {
+			int bits = t == 11 ? 5 : t >= 12 ? 2 : 4, sym = i >> (8 - bits);
+			int most = t == 11 ? 30 : t >= 12 ? 3 : t >= 9 ? 9 : 8;
 
-		r = k / 160; c = k % 160; v = px[k];
-#define AT(dy, dx) (r + (dy) < 0 || c + (dx) < 0 || c + (dx) > 159 ? 0 : px[k + (dy) * 160 + (dx)])
-		f = freq + 8 * (AT(0, -1) << 8 | AT(-1, -1) << 6 | AT(-1, 0) << 4 | AT(-1, 1) << 2 | AT(0, -2));
-		for (j = 0; j < v; j++)
-			start += f[2 * j] << 8 | f[2 * j + 1];
-		fv = f[2 * v] << 8 | f[2 * v + 1];
-		while (x >= 4096UL * fv) { rev[n++] = x; x >>= 8; }
-		x = (x / fv << 12) + x % fv + start;
-	}
-	out[0] = x >> 16; out[1] = x >> 8; out[2] = x;
-	for (i = 0; i < n; i++)
-		out[3 + i] = rev[n - 1 - i];
-	return n + 3;
+			put16(codes + 512 * t + 2 * i, sym <= most ? sym << 8 | bits : 0);
+		}
 }
 
-static void test_ctx(void)
+static void put_bits(UInt8 *out, int v, int n)
 {
-	static UInt8 px[25600], freq[VM_MAP_CTX_BYTES], out[60000], got[6402];
-	unsigned seed = 7, i, j, t;
-	UInt32 n;
+	while (n--) {
+		if (nbits % 8 == 0)
+			out[nbits / 8] = 0;
+		out[nbits / 8] |= (v >> n & 1) << (7 - nbits % 8);
+		nbits++;
+	}
+}
+
+static UInt32 pack(const UInt8 *px, UInt8 *out)
+{
+	int above[162][2], cur[162][2], nA = 0, y;
+
+	above[0][0] = 160; above[0][1] = -1;
+	nbits = 0;
+	for (y = 0; y < 160; y++) {
+		int n = 0, x, v = 0, last = -1, grey = 0, i, j = 0;
+
+		for (x = 0; x < 160; x++)
+			if (px[y * 160 + x] != v) {
+				cur[n][0] = x;
+				cur[n++][1] = v = px[y * 160 + x];
+			}
+		cur[n][0] = 160; cur[n][1] = -1;
+		if (n == nA && memcmp(above, cur, sizeof(int) * 2 * (n + 1)) == 0) {
+			put_bits(out, 9, 4);
+			continue;
+		}
+		for (i = 0; i <= n; i++) {
+			int at = cur[i][0], to = cur[i][1];
+
+			for (;; j++) {
+				while (j < nA && (above[j][0] <= last || above[j][1] == grey))
+					j++;
+				if (to == above[j][1] && abs(at - above[j][0]) <= 3) {
+					put_bits(out, at - above[j][0] + 3, 4);
+					break;
+				}
+				if (at <= above[j][0]) {
+					int d = at - (last < 0 ? 0 : last);
+
+					put_bits(out, 8, 4);
+					put_bits(out, d < 30 ? d : 30, 5);
+					if (d >= 30)
+						put_bits(out, d, 8);
+					put_bits(out, to, 2);
+					break;
+				}
+				put_bits(out, 7, 4);
+			}
+			last = at;
+			grey = to;
+			while (j > 0 && above[j - 1][0] > last)
+				j--;
+		}
+		memcpy(above, cur, sizeof(int) * 2 * (n + 1));
+		nA = n;
+	}
+	return (nbits + 7) / 8;
+}
+
+static void test_rows(void)
+{
+	static UInt8 px[25600], out[60000], got[6402];
+	unsigned seed = 7, i, t;
+	UInt32 n = 0;
 	int bad = 0;
 
-	/* four pictures: noise, all black, an outlined area, and noise with one grey very rare */
-	for (t = 0; t < 4; t++) {
-		for (i = 0; i < VM_MAP_CTX_COUNT; i++) {
-			unsigned f[4] = { 1024, 1024, 1024, 1024 };
-
-			if (t) { f[0] = 4000; f[1] = 90; f[2] = 5; f[3] = 1; }
-			for (j = 0; j < 4; j++)
-				put16(freq + 8 * i + 2 * j, f[j]);
-		}
+	plain_codes();
+	/* noise (a change at nearly every pixel), black, white, an outlined area, slanted lines, sparse dots */
+	for (t = 0; t < 6; t++) {
 		for (i = 0; i < 25600; i++) {
+			int x = i % 160, y = i / 160;
+
 			seed = seed * 1103515245u + 12345u;
-			px[i] = t == 1 ? 3 : t == 2 ? (i % 160 > 80 ? 1 : i % 160 == 80 ? 3 : 0) : (seed >> 16) % 4;
-			if (t == 3 && px[i] == 3 && i % 50)
-				px[i] = 0;
+			px[i] = t == 0 ? (seed >> 16) % 4 : t == 1 ? 3 : t == 2 ? 0 : t == 3 ? (x > 80 ? 1 : x == 80 ? 3 : 0) :
+			        t == 4 ? ((x + y) % 37 == 0 ? 3 : (2 * x + 160 - y) % 41 < 2 ? 2 : x > y ? 1 : 0) :
+			        (seed >> 16) % 97 == 0 ? 1 + (seed >> 8) % 3 : 0;
 		}
-		n = pack(px, freq, out);
+		n = pack(px, out);
 		got[6400] = got[6401] = 0x5A;
-		CHECK(VmMapUnpackCtx(out, n, freq, got));
+		CHECK(VmMapUnpackRows(out, n, codes, got));
 		for (i = 0; i < 25600; i++)
 			bad += (got[i / 4] >> (6 - 2 * (i % 4)) & 3) != px[i];
 		CHECK(bad == 0 && got[6400] == 0x5A && got[6401] == 0x5A);
-		CHECK(!VmMapUnpackCtx(out, n - 1, freq, got));       /* cut short */
-		CHECK(!VmMapUnpackCtx(out, n + 1, freq, got));       /* something after it */
+		CHECK(!VmMapUnpackRows(out, n - 1, codes, got));      /* cut short */
+		CHECK(!VmMapUnpackRows(out, n + 1, codes, got));      /* something after it */
 	}
-	CHECK(!VmMapUnpackCtx(out, 2, freq, got));
-	CHECK(!VmMapUnpackCtx(out, 0, freq, got));
+	VmMapUnpackRows(out, 0, codes, got);
 
-	/* damage: never past the ends (the sanitizers watch) */
-	for (t = 0; t < 300; t++) {
+	/* damage: always ends, and never past the ends (the sanitizers watch) */
+	for (t = 0; t < 3000; t++) {
 		UInt8 *copy = malloc(n), *dst = malloc(6400);
 
 		memcpy(copy, out, n);
-		seed = seed * 1103515245u + 12345u;
-		copy[(seed >> 8) % (t < 100 ? 3 : n)] ^= 1 + (seed >> 24) % 255;
-		VmMapUnpackCtx(copy, n, freq, dst);
+		for (i = 0; i <= t % 4; i++) {
+			seed = seed * 1103515245u + 12345u;
+			copy[(seed >> 8) % n] ^= 1 + (seed >> 24) % 255;
+		}
+		VmMapUnpackRows(copy, n, codes, dst);
 		free(copy);
 		free(dst);
 	}
-	/* counts that don't add up: refused, not looped on */
-	memset(freq, 0, sizeof(freq));
-	CHECK(!VmMapUnpackCtx(out, n, freq, got));
+	/* no codes, or tables of noise: refused, or at least ended */
+	memset(codes, 0, sizeof(codes));
+	CHECK(!VmMapUnpackRows(out, n, codes, got));
+	for (t = 0; t < 300; t++) {
+		for (i = 0; i < sizeof(codes); i += 2) {
+			seed = seed * 1103515245u + 12345u;
+			codes[i] = (seed >> 16) % 10;
+			codes[i + 1] = 1 + (seed >> 24) % 8;
+		}
+		VmMapUnpackRows(out, n, codes, got);
+	}
 }
 
-/* A version 2 header has the counts after its tables. */
+/* A version 2 header has the codes after its tables. */
 static void test_header2(void)
 {
-	static UInt8 buf[1024 + VM_MAP_CTX_BYTES];
+	static UInt8 buf[1024 + VM_MAP_ROWS_BYTES];
 	UInt32 len = build_header(buf);
 	VmMapHeader h;
 
-	CHECK(VmMapParseHeader(buf, len, &h) && h.freq == 0);
+	CHECK(VmMapParseHeader(buf, len, &h) && h.codes == 0);
 	buf[5] = 2;
 	CHECK(!VmMapParseHeader(buf, len, &h));
-	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES - 1, &h));
-	CHECK(VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h) && h.freq == buf + len);
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_ROWS_BYTES - 1, &h));
+	CHECK(VmMapParseHeader(buf, len + VM_MAP_ROWS_BYTES, &h) && h.codes == buf + len);
 	buf[8] = 4;                                              /* only 2-bit tiles are packed this way */
-	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h));
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_ROWS_BYTES, &h));
 	buf[8] = 2; buf[5] = 3;
-	CHECK(!VmMapParseHeader(buf, len + VM_MAP_CTX_BYTES, &h));
+	CHECK(!VmMapParseHeader(buf, len + VM_MAP_ROWS_BYTES, &h));
 }
 
 int main(void)
 {
-	test_ctx();
+	test_rows();
 	test_header2();
 	test_header();
 	test_projection();

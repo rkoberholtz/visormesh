@@ -32,7 +32,7 @@ typedef struct {
 	Char      attribution[VM_MAP_ATTR_SIZE + 1];
 	VmMapZoom zooms[VM_MAP_MAX_ZOOMS];    /* lowest zoom first */
 	const UInt8 *latTable, *lonTable;     /* big-endian Int32s, in the header record */
-	const UInt8 *freq;                    /* the basic world map: its tiles' counts (map_ctx.h); else NULL */
+	const UInt8 *codes;                   /* the basic world map: its tiles' codes (map_rows.h); else NULL */
 } VmMapHeader;
 
 /* The header record; the tables point into p, which must stay valid. */

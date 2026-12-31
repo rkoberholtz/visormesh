@@ -5,7 +5,7 @@
 #include "contact_form.h"
 #include "session.h"
 #include "map_geo.h"
-#include "map_ctx.h"
+#include "map_rows.h"
 #include "neigh.h"
 #include "map_form.h"
 #include "ui/draw.h"
@@ -321,8 +321,8 @@ static BitmapType *Tile(UInt16 rec)
 	if (fill) {
 		MemSet(BmpGetBits(bmp), (Int32)bytes, grey);
 		ok = true;
-	} else if (gH.freq) {
-		ok = VmMapUnpackCtx(src, MemHandleSize(h), gH.freq, (UInt8 *)BmpGetBits(bmp));
+	} else if (gH.codes) {
+		ok = VmMapUnpackRows(src, MemHandleSize(h), gH.codes, (UInt8 *)BmpGetBits(bmp));
 	} else {
 		ok = VmUnpackBits(src, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp), bytes);
 	}
