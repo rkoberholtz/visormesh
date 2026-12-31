@@ -1,6 +1,5 @@
 #include "screen_fmt.h"
 #include "ui/text.h"
-#include "ui/glyphs.h"
 
 /* In the fifth code segment: see sections.h for the rules. */
 static void Put(Char *out, UInt16 *i, const Char *s) VM_SECT5;
@@ -191,18 +190,13 @@ void ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sys)
 	PutInt(out, &i, sys);
 }
 
-void ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn, Boolean favourite)
+void ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn)
 {
 	UInt16 i = 1;
 
 	out[0] = glyph;
 	out[1] = 0;
-	if (favourite) {
-		out[i++] = GLYPH_HEART;
-		out[i] = 0;
-	} else {
-		Put(out, &i, " ");
-	}
+	Put(out, &i, " ");
 	Put(out, &i, type);
 	Put(out, &i, ", ");
 	Put(out, &i, route);

@@ -210,7 +210,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	if (c.flags & VM_CONTACT_FAVOURITE) {
 		mark = GLYPH_HEART;
 		WinDrawChars(&mark, 1, x, y);
-		x += FntCharWidth(mark) + 1;
+		x += FntCharWidth(mark) + 2;
 	}
 	DrawCut(c.name, x, y, end - x);
 	FntSetFont(old);

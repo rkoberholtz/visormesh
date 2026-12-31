@@ -2,7 +2,7 @@
  * A contact's details and signal history, and Add Contact (by key, for a node
  * the radio hasn't heard an advert from).
  *
- * Detail: type, route, last heard, the full key, then every time the radio
+ * Detail: type, route, whether it's a favourite, last heard, the full key, then every time the radio
  * heard the node directly (its own zero-hop adverts, or relaying packets for a
  * repeater) with SNR and RSSI. Message opens the DM; for a room it logs in
  * first if needed. Login asks for the password and opens a room's posts or
@@ -36,6 +36,7 @@ static void ErrorFor(Err err) VM_SECT3;
 static void FormatWhen(Char *out, UInt32 utc) VM_SECT3;
 static void LocalTime(ScrTime *t, UInt32 utc) VM_SECT3;
 static void DrawHex(const UInt8 *bytes, UInt16 n, Coord x, Coord y) VM_SECT3;
+static Boolean Favourite(void) VM_SECT3;
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT3;
 static void Load(void) VM_SECT3;
 static void Status(const Char *text) VM_SECT3;
@@ -47,7 +48,7 @@ static void More(FormType *form) VM_SECT3;
 static void ShowButtons(FormType *form) VM_SECT3;
 static Boolean Add(FormType *form) VM_SECT3;
 
-#define INFO_ROWS 6      /* type/route, heard, telemetry sharing, key x2, the Signal header */
+#define INFO_ROWS 6      /* type/route, heard, telemetry sharing, key x2, the Signal header; a favourite has one more */
 #define MAX_HIST  (VM_HEARD_MAX)
 
 static VmContact gContact;
@@ -110,6 +111,11 @@ static void DrawHex(const UInt8 *bytes, UInt16 n, Coord x, Coord y)
 	WinDrawChars(hex, (Int16)(2 * n), x, y);
 }
 
+static Boolean Favourite(void)
+{
+	return (gContact.flags & VM_CONTACT_FAVOURITE) != 0;
+}
+
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 {
 	FontID old = FntSetFont(vmSmallFont);
@@ -118,12 +124,19 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	ScrTime t;
 	UInt32 now = SessionNow();
 
+	if (Favourite() && row > 0 && --row == 0) {     /* a row of its own under the summary; the rest move down */
+		line[0] = GLYPH_HEART;
+		StrCopy(line + 1, " Favourite");
+		WinDrawChars(line, StrLen(line), x, y);
+		FntSetFont(old);
+		return;
+	}
 	switch (row) {
 	case 0:
 		/* tests/test_screens.c checks these two rows fit in the large font */
 		ContactFormatRoute(route, gContact.outPathLen);
 		ScrContactSummary(line, ContactTypeGlyph(gContact.type), ContactTypeName(gContact.type), route,
-		                  SessionIsLoggedIn(gContact.pubKey), (gContact.flags & VM_CONTACT_FAVOURITE) != 0);
+		                  SessionIsLoggedIn(gContact.pubKey));
 		DrawCut(line, x, y, right - x);
 		break;
 	case 1:
@@ -179,7 +192,7 @@ static void Load(void)
 {
 	/* a repeater is heard relaying others' packets; anything else only by its adverts */
 	gHistCount = HeardFor(gContact.pubKey, gContact.type == VM_ADV_TYPE_REPEATER, gHist, MAX_HIST);
-	RowListSetCount(&gList, INFO_ROWS + gHistCount);
+	RowListSetCount(&gList, INFO_ROWS + (Favourite() ? 1 : 0) + gHistCount);
 }
 
 /* A line of progress over the bottom of the list while the radio works. */
@@ -300,7 +313,7 @@ static void More(FormType *form)
 	ListType *list = GetObject(form, ContactMoreList);
 	Char *items[8];         /* a repeater's: all but Block */
 	UInt8 acts[8];
-	Boolean fav = (gContact.flags & VM_CONTACT_FAVOURITE) != 0;
+	Boolean fav = Favourite();
 	UInt16 n = 0;
 	UInt8 t = gContact.type;
 	Int16 pick;
@@ -349,18 +362,23 @@ static void More(FormType *form)
 	case MORE_RESET:
 		ContactResetPath(&gContact);
 		ReloadContact();
+		Load();
 		RowListDraw(&gList);
 		break;
 	case MORE_BLOCK:
 		BlocksToggleContact(&gContact);
 		break;
 	case MORE_FAV:
-		if (ContactSetFlags(&gContact, VM_CONTACT_FAVOURITE, fav ? 0 : VM_CONTACT_FAVOURITE))
+		if (ContactSetFlags(&gContact, VM_CONTACT_FAVOURITE, fav ? 0 : VM_CONTACT_FAVOURITE)) {
+			Load();
 			RowListDraw(&gList);
+		}
 		break;
 	case MORE_SHARE:
-		if (ShareContactDialog(&gContact))
+		if (ShareContactDialog(&gContact)) {
+			Load();
 			RowListDraw(&gList);
+		}
 		break;
 	case MORE_BEAM:
 		BeamContact(&gContact);

@@ -46,8 +46,8 @@ void   ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sy
 
 /* The telemetry a contact may ask for (its flags' VM_SHARE_* bits). */
 void   ScrContactShare(Char *out, UInt8 flags) VM_SECT5;
-/* Contact: "<glyph> Room server, 3 hops, logged in"; a heart after the glyph for a favourite */
-void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn, Boolean favourite) VM_SECT5;
+/* Contact: "<glyph> Room server, 3 hops, logged in" */
+void   ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn) VM_SECT5;
 /* Contacts' title: "Contacts (12)", or "Contacts (330 of 350)" once max (0: not known) is near */
 #define SCR_CONTACTS_TITLE 24
 void   ScrContactsTitle(Char *out, UInt16 count, UInt16 max) VM_SECT5;

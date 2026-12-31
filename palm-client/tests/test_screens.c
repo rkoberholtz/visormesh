@@ -142,14 +142,13 @@ static void test_contact(void)
 	Char s[SCR_LINE];
 
 	/* only repeaters and rooms are logged into; 32 hops is the most a path holds */
-	ScrContactSummary(s, GLYPH_REPEATER, "Repeater", "32 hops", 1, 1);
+	ScrContactSummary(s, GLYPH_REPEATER, "Repeater", "32 hops", 1);
 	fits("Contact summary", s, W_CONTACT);
-	ScrContactSummary(s, GLYPH_ROOM, "Room", "32 hops", 1, 1);
+	ScrContactSummary(s, GLYPH_ROOM, "Room", "32 hops", 1);
 	fits("Contact summary", s, W_CONTACT);
-	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "32 hops", 0, 1);
+	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "32 hops", 0);
 	fits("Contact summary", s, W_CONTACT);
-	CHECK(s[1] == GLYPH_HEART);
-	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "direct", 0, 0);
+	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "direct", 0);
 	CHECK(strcmp(s + 1, " Companion, direct") == 0);
 	ScrContactsTitle(s, 12, 350);
 	CHECK(strcmp(s, "Contacts (12)") == 0);
