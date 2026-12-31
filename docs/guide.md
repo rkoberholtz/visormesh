@@ -80,6 +80,8 @@ Add is for a node your radio hasn't heard yet: it needs the node's 64-digit publ
 
 The Contacts menu looks after the radio's list, which has a limited size:
 
+![Adding Contacts: what the radio adds by itself](images/screen-adding.png)
+
 - **Adding Contacts...** chooses which kinds of node the radio adds by itself, from how far away, and whether a new one replaces the oldest when the list is full.
 - **Not Added...** lists nodes heard since the app opened that the radio left out. Tap one to add it.
 - **Remove Stale Contacts...** clears out old ones. It keeps favourites, contacts you have messages with, ones never heard and ones you're logged into.
