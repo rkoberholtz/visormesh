@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### Added
 
 - Favourite contacts: More > Favourite on a contact. They're listed first in Contacts with a heart, the picker there can show only them, and Remove Stale Contacts keeps them. It's the radio's own setting, so other MeshCore apps see it too.
