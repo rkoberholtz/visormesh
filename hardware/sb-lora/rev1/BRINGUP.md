@@ -1,6 +1,6 @@
 # SB-LoRa rev 1 (v0.1) bring-up, archived
 
-> For the old board. Rev 2's plan is [here](../BRINGUP.md).
+> For the old board. Rev 2's plan is [here](../rev2/BRINGUP.md).
 
 A step-by-step plan for the first assembled board. Each step only needs the steps before it to have passed, so stop at the first failure and use the table under it. The README has the design; this is the order to prove it in.
 

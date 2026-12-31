@@ -80,6 +80,6 @@ The app is C for GCC 2.95 (prc-tools-remix) and PilRC, against the Palm OS 3.5 S
 
 ## Hardware and firmware
 
-- **SB-LoRa:** the current board (rev 2) and its case are in `hardware/sb-lora/`; rev 1 is archived in `hardware/sb-lora/rev1/`. Don't change or remove rev 1's files: rev 2's `set_project.py` also reads its KiCad project. Hardware revisions are tagged in git (`hw-v0.1`, ...) so the fab files stay recoverable.
+- **SB-LoRa:** the current board (rev 2) and its case are in `hardware/sb-lora/rev2/`; rev 1 is archived in `hardware/sb-lora/rev1/`. Don't change or remove rev 1's files: rev 2's `set_project.py` also reads its KiCad project. Hardware revisions are tagged in git (`hw-v0.1`, ...) so the fab files stay recoverable.
 - **Firmware:** `firmware/` holds the MeshCore companion patch for the XIAO (UART on D6/D7 alongside USB), with its own README and Makefile.
 - **Flashing:** flashing or rebooting the radio counts as a radio write. Ask first.

@@ -1,6 +1,6 @@
 # SB-LoRa rev 1 (v0.1), archived
 
-> **This is the old board.** The current one is rev 2, in [hardware/sb-lora/](../README.md). Rev 1 is kept as built, for reference: its connector is obsolete, its 1.6 mm board is too thick for the replacement, and VisorMesh after v0.2 doesn't drive it. It never had a case.
+> **This is the old board.** The current one is rev 2, in [rev2/](../rev2/README.md). Rev 1 is kept as built, for reference: its connector is obsolete, its 1.6 mm board is too thick for the replacement, and VisorMesh after v0.2 doesn't drive it. It never had a case.
 
 A Springboard module for the Handspring Visor that carries a Seeed XIAO nRF52840 + Wio-SX1262 stack running MeshCore companion firmware. The Visor talks to it over a bit-banged SPI link into an SC16IS740 UART bridge. The XIAO runs from its own LiPo and keeps meshing while the Visor sleeps or the module is unplugged.
 

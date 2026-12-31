@@ -1,6 +1,6 @@
 """
 VisorMesh Springboard module, rev 2: parts and connectivity. Laid out (build_board.py), not built. J1's land pattern is rev 1's, checked against an MCS-068SMA1.
-Same shape as rev1/source/netlist.py (rev 1, hw-v0.1), so its board and schematic scripts can be adapted.
+Same shape as ../rev1/source/netlist.py (rev 1, hw-v0.1), so its board and schematic scripts can be adapted.
 See README.md for the reasons behind each choice.
 
 Power domains

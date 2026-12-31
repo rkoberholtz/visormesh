@@ -16,14 +16,14 @@
 - [ ] In Visor: read/write SC16IS740 scratch register (SPR, 0x07) from Palm side
 
 ### Hardware: SB-LoRa rev 2
-- [x] Plan (hardware/sb-lora/README.md): S29AL016J flash on CS0 so the app loads on insertion, SC16C650B UART on CS1 in place of the SC16IS740, XIAO and Wio side by side, LiPo pads
+- [x] Plan (hardware/sb-lora/rev2/README.md): S29AL016J flash on CS0 so the app loads on insertion, SC16C650B UART on CS1 in place of the SC16IS740, XIAO and Wio side by side, LiPo pads
 - [x] Netlist, footprints and LCSC numbers; 4-layer layout routed, DRC 0 unconnected, verify.py passes
 - [x] Choose J1: Robinson Nugent / 3M MCS-068SMA1-TR30, female straddle receptacle; ordered from eBay 2026-11-19
 - [x] J1 laid out as a straddle (pins 1-34 on F.Cu, 35-68 on B.Cu opposite, 1.27 mm); rerouted, DRC 0 unconnected, verify.py passes; row position, pad size and thickness estimated
 - [ ] Measure J1 (row gap, tail positions, pad size, body), set `J1_ROW`, `J1_PAD` and `BOARD_T` in build_board.py, rebuild
 - [ ] Check the XIAO and Wio footprints against the boards at 1:1; check rotations in JLC's preview
 - [ ] Order; tag `hw-v0.2`
-- [x] Draft case (hardware/sb-lora/case/): two-part OpenSCAD shell for FDM, in-slot part from nkorth's CC0 slot cover, bump for the radio boards, LiPo and an FPC antenna; not printed
+- [x] Draft case (hardware/sb-lora/rev2/case/): two-part OpenSCAD shell for FDM, in-slot part from nkorth's CC0 slot cover, bump for the radio boards, LiPo and an FPC antenna; not printed
 - [ ] Print nkorth's blank and check it fits the slot
 - [ ] Measure the connector's contact height in the slot, J1's body, and the radio and LiPo heights; set them in sb_lora_case.scad and print the case
 

@@ -1,6 +1,6 @@
 # SB-LoRa rev 2 bring-up
 
-A step-by-step plan for the first rev 2 board, in the order to prove it. Each step only needs the ones before it to have passed, so stop at the first failure and use the "If not" column. The design is in [README.md](README.md); rev 1 has its own [plan](rev1/BRINGUP.md).
+A step-by-step plan for the first rev 2 board, in the order to prove it. Each step only needs the ones before it to have passed, so stop at the first failure and use the "If not" column. The design is in [README.md](README.md); rev 1 has its own [plan](../rev1/BRINGUP.md).
 
 Steps 1 to 5 are bench work and can be done now. Step 6, in the Visor, waits for a printed case and for software that isn't written yet.
 
