@@ -133,7 +133,7 @@ SB-LoRa is the Springboard module's board, in [hardware/sb-lora/](hardware/sb-lo
 
 ## Case
 
-A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/rev2/case/](hardware/sb-lora/rev2/case/README.md): a base that holds the board, a lid with the battery tray and antenna pocket, and a battery cover that slides in on rails. The part in the slot follows Handspring's module drawing. **It's a draft:** the fit in a Visor isn't confirmed yet. Print the two short test pieces first.
+A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/rev2/case/](hardware/sb-lora/rev2/case/README.md): a base that holds the board, a lid with the battery tray and antenna pocket, and a battery cover that slides in on rails. A slide switch in the end wall can disconnect the battery. The part in the slot follows Handspring's module drawing. **It's a draft:** the fit in a Visor isn't confirmed yet. Print the two short test pieces first.
 
 ![Case, exploded](hardware/sb-lora/rev2/case/case-exploded.png)
 

@@ -149,7 +149,7 @@ Then repeat step 2's checks that VSB, GND and 3V3X don't beep to each other.
 4. Check that **+** to **-** on the back doesn't beep. (A beep from a hole to its pad only tests the board's own track, not the joint to the XIAO.)
 5. With no cell fitted, plug USB in and measure from **+** to **-**: the XIAO's charger should give about 4 V, perhaps jumping about. 0 V means the BAT+ joint hasn't reached the XIAO. Unplug USB again.
 6. Check the cell's polarity with a meter. Don't trust the lead colours.
-7. Solder one lead at a time to the **+** and **-** pads on the back, with the other lead's end covered.
+7. Solder one lead at a time to the **+** and **-** pads on the back, with the other lead's end covered. If you're fitting the case's battery switch, the + lead goes by way of it: see [Fitting the switch](case/README.md#fitting-the-switch).
 
 | Check | Expect | If not |
 |---|---|---|

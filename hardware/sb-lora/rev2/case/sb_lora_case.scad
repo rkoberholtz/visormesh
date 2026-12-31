@@ -141,6 +141,25 @@ screw_head = 1.2;                                   // counterbore
 screw_pilot = bump_bot - 0.5;                       // the pilot hole's end
 assert(bump_top + screw_head + screw_l <= screw_pilot, "the screws are too long");
 assert(bump_top + screw_head + screw_l >= pcb_top + 2.5, "the screws are too short");
+// ---- battery switch (C&K PCM12SMTR, in the cell's + lead), in the end wall between the Wio and the XIAO ----
+// It sits on the base's end wall as on a board, its two pegs in holes there, and the lid closes over it. The knob
+// comes out through a slot at the split. Sizes are the datasheet's (16 Mar 22). Its terminals 1 and 2 are used:
+// they join with the knob towards the Wio (x = 0), which a dot in the lid marks as on.
+sw = [6.7, 2.6, 1.4];                               // body
+sw_feet = 7.7;                                      // length over the soldering feet
+sw_knob = [1.3, 1.5, 1.2];                          // knob: width, how far it stands out, its top above the seat
+sw_travel = 1.5;                                    // the knob moves 0.75 each way from the middle
+sw_peg = [3.0, 0.8, 0.5, 1.27];                     // pegs: spacing, diameter, length, distance behind the front
+sw_pins = 5.0;                                      // width over the terminals, at the back
+sw_clr = 0.2;                                       // clearance round it (half of it in front)
+sw_x = 26.75;                                       // middle of the gap between the radio boards
+sw_wall = 0.8;                                      // wall in front of it
+sw_y1 = bump_y1 - sw_wall;                          // pocket's front
+sw_y0 = sw_y1 - sw[1] - sw_clr;                     // pocket's back; behind it a rib at each end holds the body
+sw_half = sw_feet / 2 + sw_clr;
+sw_slot = (sw_travel + sw_knob[0]) / 2 + sw_clr;    // half the knob slot's width
+assert(sw_y0 - (pcb_y1 + clr) >= 0.8, "the ribs behind the switch are too thin");
+assert(usb_x - usb_open[0] / 2 - (sw_x + sw_half) >= 1.6, "the switch is too near the USB-C opening");
 // the antenna, over the radio boards
 ant_xy = [(slot_w - 42) / 2, pcb_y1 - 12];
 
@@ -229,6 +248,14 @@ module cavities() {
 	translate([(slot_w - j1_w) / 2, -1, conn_z - j1_h / 2]) cube([j1_w, pcb_y0 + j1_tail + clr + 1, j1_h]);
 	// USB-C opening in the far wall
 	translate([usb_x - usb_open[0] / 2, pcb_y1, usb_z0]) cube([usb_open[0], bump_y1 - pcb_y1 + 1, usb_z1 - usb_z0]);
+	// battery switch: its pocket, the way through for its terminals and wires, the knob's slot, the peg holes
+	translate([sw_x - sw_half, sw_y0, pcb_top - sw[2] - sw_clr]) cube([2 * sw_half, sw_y1 - sw_y0, sw[2] + sw_clr + e]);
+	translate([sw_x - sw_pins / 2 - 0.4, pcb_y1, pcb_top - sw[2] - sw_clr]) cube([sw_pins + 0.8, sw_y0 - pcb_y1 + e, sw[2] + sw_clr + e]);
+	translate([sw_x - sw_slot, sw_y1 - e, pcb_top - sw_knob[2] - sw_clr]) cube([2 * sw_slot, sw_wall + 1, sw_knob[2] + sw_clr + e]);
+	for (s = [-1, 1])
+		translate([sw_x + s * sw_peg[0] / 2, sw_y1 - sw_clr / 2 - sw_peg[3], pcb_top - e]) cylinder(d = sw_peg[1] + 0.3, h = sw_peg[2] + 0.3);
+	// dot over the knob's on position
+	translate([sw_x - sw_travel / 2, bump_y1 - 0.5, pcb_top - 3.2]) rotate([-90, 0, 0]) cylinder(d = 1.4, h = 1);
 	// antenna pocket in the lid's ceiling
 	translate([ant_xy[0], ant_xy[1], radio_z0 - ant[2]]) cube([ant[0], ant[1], ant[2] + e]);
 }

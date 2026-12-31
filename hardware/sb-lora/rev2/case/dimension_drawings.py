@@ -217,6 +217,7 @@ usb = (M.usb_x - M.usb_open[0] / 2, M.usb_x + M.usb_open[0] / 2)
 ay = (M.ant_xy[1], M.ant_xy[1] + M.ant[1])
 ax0 = M.ant_xy[0]
 board_end = M.pcb_y1 + M.clr
+peg_y = M.sw_y1 - M.sw_clr / 2 - M.sw_peg[3]
 
 
 def lengthwise(ax, parts, x, title, zlim):
@@ -241,6 +242,10 @@ def base():
     s.ordinates("R", -8, [(wire[0], "battery wire notch starts"), (wire[1], "battery wire notch ends")], edge=0)
     s.note((sx[0], sy), (-8, 83.2), f"Screw post hole (2), Ø1.7\n{num(sx[0])} from the side,\n{num(sy)} from the connector end,\n{num(sx[1] - sx[0])} apart", "left")
     check(["base"], 0, sx[0] - .85, sx[1] + .85)
+    hole = M.sw_peg[1] + .3
+    s.note((M.sw_x - M.sw_peg[0] / 2, peg_y), (-8, 92), f"Switch peg hole (2), Ø{num(hole)}, {num(M.sw_peg[2] + .3)} deep,\n{num(M.sw_peg[0])} apart, {num(peg_y)} from the connector end", "left")
+    check(["base"], 0, M.sw_x - M.sw_peg[0] / 2 - hole / 2, M.sw_x + M.sw_peg[0] / 2 + hole / 2)
+    check(["base"], 2, T + M.sw_peg[2] + .3)
     s.across(0, 1.8, 52, "Wall beside the wire notch", wire[0], True, -8)
     s.note((in1 - .8, .8), (W + 8, -3.5), f"Corner R{num(M.corner_r)} (2)", "right")
 
@@ -292,6 +297,10 @@ def lid():
                           (ay[0], "antenna pocket starts"), (ay[1], "antenna pocket ends"), (board_end, "radio cavity ends"), (END, "outer end")], edge=0)
     s.note((sx[1], sy), (W + 8, 82), f"Screw hole (2), Ø2.3\n{num(sx[0])} from the side,\n{num(sy)} from the connector end,\n{num(sx[1] - sx[0])} apart", "left")
     check(["lid"], 0, sx[0] - 1.15, sx[1] + 1.15)
+    s.note((M.sw_x - 2, (M.sw_y0 + M.sw_y1) / 2), (-8, 98.5), f"Switch pocket: {num(2 * M.sw_half)} wide, {num(M.sw_y1 - M.sw_y0)} long,\n{num(M.sw[2] + M.sw_clr)} deep, behind a {num(M.sw_wall)} wall", "right")
+    check(["lid"], 0, M.sw_x - M.sw_half, M.sw_x + M.sw_half)
+    check(["lid"], 1, M.sw_y0, M.sw_y1)
+    check(["lid"], 2, T - M.sw[2] - M.sw_clr)
     s.note((usb[1], 84), (W + 8, 91), f"USB opening's centre is\n{num(W - M.usb_x)} from this side", "left")
     s.note((inner[1] + .1, 38), (W + 8, 38), f"Board ledge (both sides):\noverlaps the board pocket\nby {num(pocket[1] - inner[1])}", "left")
     s.note((in1 - M.key_d + .3, 5), (W + 8, 5), f"Keying slot, {num(M.key_d)} deep\n({num(M.key_foot[0])} in the first {num(M.key_foot[1])})", "left")
@@ -439,6 +448,11 @@ def assembly():
             s.arrow((x, z0 - 1), (x, z0)); s.arrow((x, z1 + 1), (x, z1)); s.text(x + .8, z1 + 1, f"{t} {num(z1 - z0)}", ha="left")
     s.ax.annotate("", (M.usb_x, 5.6), (W, 5.6), arrowprops=dict(arrowstyle="<|-|>", color=DIM, lw=.8, shrinkA=0, shrinkB=0), zorder=6)
     s.line(M.usb_x, 4.9, M.usb_x, 6.2)
+    s.note((M.sw_x - M.sw_slot, T - .6), (-1.5, 2.2), f"Switch knob's slot, {num(2 * M.sw_slot)} x {num(M.sw_knob[2] + M.sw_clr)},\ncentre {num(M.sw_x)} from this side", "right")
+    s.ax.add_patch(plt.Circle((M.sw_x - M.sw_travel / 2, T - 3.2), .7, fc="#bbb58f", ec=INK, lw=1, zorder=6))
+    s.note((M.sw_x - M.sw_travel / 2 - .7, T - 3.2), (-1.5, -2.5), "Dot: the switch's\non side", "right")
+    check(["lid"], 0, M.sw_x - M.sw_slot, M.sw_x + M.sw_slot)
+    check(["lid"], 2, T - M.sw_knob[2] - M.sw_clr)
     s.text((M.usb_x + W) / 2, 5.6, f"USB centre to the side {num(W - M.usb_x)}")
     save(fig, "case-dimensions-assembled.png")
 
