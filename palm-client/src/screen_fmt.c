@@ -213,7 +213,7 @@ void ScrContactAdvert(Char *out, const ScrTime *when, const Char *ago)
 	PutDate(out, &i, when, '-', 1);
 	Put(out, &i, " (");
 	Put(out, &i, ago);
-	Put(out, &i, " ago)");
+	Put(out, &i, ago[0] == 'n' ? ")" : " ago)");      /* "(now)" */
 }
 
 void ScrContactShare(Char *out, UInt8 flags)

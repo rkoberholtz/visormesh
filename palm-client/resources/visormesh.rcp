@@ -406,9 +406,8 @@ BEGIN
   PUSHBUTTON "Repeater" ID ContactAddRepeaterPush AT (PREVRIGHT+1 PREVTOP 42 12) GROUP ContactAddTypeGroup
   LABEL "Public key (64 hex digits):" AUTOID AT (5 58) FONT 1
   FIELD ID ContactAddKeyField AT (5 72 150 36) UNDERLINED MULTIPLELINES EDITABLE MAXCHARS 80
-  LABEL "For a node you haven't heard an" AUTOID AT (5 112)
-  LABEL "advert from yet. Its path starts" AUTOID AT (5 123)
-  LABEL "unknown (flood)." AUTOID AT (5 134)
+  LABEL "For a node you haven't heard yet." AUTOID AT (5 115)
+  LABEL "Its path starts unknown (flood)." AUTOID AT (5 126)
   BUTTON "Add" ID ContactAddAddButton AT (5 145 AUTO AUTO)
   BUTTON "Cancel" ID ContactAddCancelButton AT (PREVRIGHT+6 PREVTOP AUTO AUTO)
   GRAFFITISTATEINDICATOR AT (145 147)

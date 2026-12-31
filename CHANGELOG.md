@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - The new node sound plays once for a node the radio doesn't add, not at each of its adverts.
 - A contact the radio replaces with a new one leaves the Visor's list too, without a refresh.
 
+### Fixed
+
+- A contact's page said "now ago" for one heard in the last minute.
+- The note on Add Contact touched the buttons under it.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

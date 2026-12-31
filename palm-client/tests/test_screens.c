@@ -163,6 +163,8 @@ static void test_contact(void)
 	ScrContactAdvert(s, &t, "364d");
 	CHECK(strcmp(s, "Advert 12-31 23:59 (364d ago)") == 0);
 	fits("Contact advert", s, W_CONTACT);
+	ScrContactAdvert(s, &t, "now");
+	CHECK(strcmp(s, "Advert 12-31 23:59 (now)") == 0);
 	ScrContactShare(s, 0xFF);
 	CHECK(strcmp(s, "Telemetry: base, location, env") == 0);
 	fits("Contact telemetry", s, W_CONTACT);
