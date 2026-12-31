@@ -38,6 +38,7 @@ The dated log is in [docs/progress.md](docs/progress.md).
 | `hardware/sb-lora/rev2/case/` | The module's 3D-printed case: OpenSCAD model, STLs and drawings. See its [README](hardware/sb-lora/rev2/case/README.md) |
 | `firmware/` | MeshCore companion firmware patch for the XIAO (UART on D6/D7 plus USB), build Makefile, bench query tool and a fake radio |
 | `palm-client/` | VisorMesh, the Palm OS client: MeshTerm-style conversations, channels, contacts, node settings. Talks to the radio through the Springboard slot, or over the Visor's USB cradle through a bridge on a Mac. See its [README](palm-client/README.md) |
+| `docs/guide.md` | User guide to the app |
 | `docs/design.md` | Architecture, protocol notes and decisions |
 | `docs/progress.md` | Status, milestones and a dated log |
 | `docs/upstream-issues.md` | Problems found in pilot-link, PilRC/prc-tools and MeshCore, with evidence and workarounds, ready to report |
@@ -62,9 +63,15 @@ The Palm OS client, in [palm-client/](palm-client/README.md): conversations, cha
 
 Taken on a Visor Neo (160 x 160, shown at 2x) on PhillyMesh.
 
-| Home | Channel | Contacts | Repeater |
+| Home | Channel | Direct messages | Contacts |
 |---|---|---|---|
-| ![Home: pinned, channels and direct conversations](docs/images/screen-home.png) | ![The Public channel](docs/images/screen-public.png) | ![Contacts list](docs/images/screen-contacts.png) | ![A repeater's page: advert, key and what was heard directly](docs/images/screen-repeater.png) |
+| ![Home: pinned, channels and direct conversations](docs/images/screen-home.png) | ![The Public channel](docs/images/screen-public.png) | ![Direct messages, with delivery marks](docs/images/screen-dm.png) | ![Contacts, favourites first](docs/images/screen-contacts.png) |
+
+| Find Messages | World map | Repeater | Radio Stats |
+|---|---|---|---|
+| ![Messages with the text written](docs/images/screen-find.png) | ![The world map, with nodes around Philadelphia](docs/images/screen-map-world.png) | ![A repeater's page: advert, key and what was heard directly](docs/images/screen-repeater.png) | ![The radio's battery, traffic and noise floor](docs/images/screen-stats.png) |
+
+The [user guide](docs/guide.md) goes through each screen.
 
 MCOimg pictures from MeshCore Open and MCO Advanced are drawn in the conversation, and a tap shows one enlarged:
 

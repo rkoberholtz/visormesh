@@ -1,0 +1,113 @@
+# VisorMesh user guide
+
+How to use the app once it's on the Visor. To install it, see [Getting it onto the Visor](../README.md#getting-it-onto-the-visor).
+
+**[Connecting](#connecting)** | **[Home](#home)** | **[Conversations](#conversations)** | **[Find Messages](#find-messages)** | **[Contacts](#contacts)** | **[Repeaters and rooms](#repeaters-and-rooms)** | **[Map](#map)** | **[Radio tools](#radio-tools)** | **[Preferences](#preferences)**
+
+Two things work the same everywhere:
+
+- **Tap and hold** a row in Home or a conversation for what you can do with it.
+- **The Go menu** moves between screens: Conversations, Contacts, Node, Map, Find Messages, Heard Packets, Radio Stats and Trace Path.
+
+## Connecting
+
+Node (the button on Home) shows the radio and how the Visor reaches it. **Link** is Slot for the SB-LoRa module, or USB or Serial for a radio connected another way.
+
+Settings on that screen has the radio's name, preset, frequency, power and path hash. They're saved on the radio, and must match the rest of your mesh.
+
+**Set UTC there to your time zone's hours from UTC**, such as -5 for US Eastern in winter. The Visor doesn't know its time zone, and a wrong value puts the wrong time on the messages you send. Change it when the clocks change.
+
+Home and conversations show "online" at the top right while connected, with the radio's battery beside it. When it isn't connected, tap that corner to connect. A warning appears when the battery is low.
+
+## Home
+
+| Home | Tap and hold a channel |
+|---|---|
+| ![Home: pinned, channels and direct conversations](images/screen-home.png) | ![A channel's actions](images/screen-home-menu.png) |
+
+Pinned conversations come first, then channels, then direct messages. A dot and a number are the unread messages, followed by the age and start of the newest. Tap a conversation to open it.
+
+Tap and hold a channel to pin or mute it, set its flood scope, leave it or clear its messages. Clearing only removes the Visor's copy. Channel > Add Channel... adds one.
+
+## Conversations
+
+| Channel | Direct messages | Tap and hold a message |
+|---|---|---|
+| ![The Public channel](images/screen-public.png) | ![Direct messages, with delivery marks](images/screen-dm.png) | ![A message's actions](images/screen-message-menu.png) |
+
+Write on the lines at the bottom and tap Send, or make the Graffiti return stroke. The count shows how much of a message you've used. Your own name has a star; the figure after a received message is its signal-to-noise ratio.
+
+In a direct conversation, a tick means the message was delivered. Tap one that failed to send it again.
+
+- **Mention someone:** tap their message on a channel, or write `@` and pick a name.
+- **React, reply, copy, save to Memo Pad, block or delete:** tap and hold the message. Deleting only removes the Visor's copy.
+- **See who reacted:** tap the reactions under a message.
+- **Older messages:** tap the line at the top of the list.
+
+### Pictures
+
+| Sketch screen | Drawn, ready to send |
+|---|---|
+| ![The empty sketch screen](images/screen-sketch.png) | ![A rabbit drawn with the pen, 137 of 141 bytes](images/screen-sketch-drawn.png) |
+
+Options > Send Picture... opens a sketch screen with a pen, lines, boxes and ovals. A picture has to fit in one message, so watch the count at the top. Picture > Undo Last takes back the last thing drawn.
+
+Pictures other people send are drawn in the conversation. Tap one to enlarge it.
+
+## Find Messages
+
+![Messages with the text written](images/screen-find.png)
+
+Tap Find on Home and write part of a message or a sender's name. The list narrows as you write. Tap a result to open its conversation at that message; Back returns to the results.
+
+## Contacts
+
+| Contacts | A favourite | Add Contact |
+|---|---|---|
+| ![Contacts, favourites first](images/screen-contacts.png) | ![A favourite contact's page](images/screen-favourite.png) | ![Adding a contact by its key](images/screen-add-contact.png) |
+
+Your own node is first, then favourites, then everyone else by name, with when each was last heard. Circles are people and triangles are repeaters. Write in Find to narrow the list, or use the picker beside it to show only favourites or one type.
+
+Tap a contact for its key and the times your radio heard it directly. **More** there has Favourite, Share Telemetry, Beam, Remove and others that suit the type.
+
+Add is for a node your radio hasn't heard yet: it needs the node's 64-digit public key.
+
+The Contacts menu looks after the radio's list, which has a limited size:
+
+- **Adding Contacts...** chooses which kinds of node the radio adds by itself, from how far away, and whether a new one replaces the oldest when the list is full.
+- **Not Added...** lists nodes heard since the app opened that the radio left out. Tap one to add it.
+- **Remove Stale Contacts...** clears out old ones. It keeps favourites, contacts you have messages with, ones never heard and ones you're logged into.
+
+## Repeaters and rooms
+
+| A repeater's page | Admin console |
+|---|---|
+| ![A repeater's page: advert, key and what was heard directly](images/screen-repeater.png) | ![Commands and replies in a repeater's console](images/screen-admin.png) |
+
+Tap Login on a repeater's or room's page and give its password. A room opens its posts; a repeater opens its admin console. There, Status and Telem ask for readings, and Cmds lists common commands. Those ending in "..." wait for you to finish them; the others are sent at once.
+
+## Map
+
+| World map | Your own area |
+|---|---|
+| ![The world map, with nodes around Philadelphia](images/screen-map-world.png) | ![A local map: roads and parks, with named nodes](images/screen-map.png) |
+
+The map shows contacts that share a position. Drag to move it, and use - and + or the scroll buttons to zoom. Tap a node to select it, and tap it again to open its page.
+
+The world map comes with the module. A detailed map of your own area is made on a computer with the [Map Picker](../README.md#map-picker). Map > Local/World Map switches between them, and the Map menu can also hide the basemap or the lines between neighbours.
+
+## Radio tools
+
+| Radio Stats | Heard Packets |
+|---|---|
+| ![The radio's battery, traffic and noise floor](images/screen-stats.png) | ![The last packets the radio received](images/screen-packets.png) |
+
+- **Radio Stats:** battery, uptime, traffic, and a graph of the noise floor over the last five minutes.
+- **Heard Packets:** what the radio received while the app was open, newest first. Tap one to see it in full.
+- **Trace Path:** sends a trace through repeaters you choose and shows how well each heard it.
+
+## Preferences
+
+![Preferences](images/screen-preferences.png)
+
+Options > Preferences... sets the text size and which events make a sound. **Check when closed** has the Visor look for new messages every so often while VisorMesh is closed.
