@@ -45,7 +45,10 @@ Boolean VmMapVecCells(const VmMapHeader *h, UInt8 zi, Int32 col, Int32 row, VmMa
  */
 Boolean VmMapVecDraw(const VmMapCells *c, UInt8 i, UInt8 j, UInt8 z, const UInt8 *rec, UInt32 len, UInt8 *dst) VM_SECT7;
 
-/* The next city in a slice's record from *at (0 to start), by the zoom it's first shown at; false after the last. */
-Boolean VmMapVecCity(const UInt8 *rec, UInt32 len, UInt32 *at, VmMapCity *out) VM_SECT7;
+/*
+ * The next city in a slice's record from *at (0 to start) that's shown at zoom
+ * z and has its x from left to right; false when there are no more.
+ */
+Boolean VmMapVecCity(const UInt8 *rec, UInt32 len, UInt32 *at, UInt8 z, UInt16 left, UInt16 right, VmMapCity *out) VM_SECT7;
 
 #endif

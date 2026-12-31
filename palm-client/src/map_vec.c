@@ -353,18 +353,26 @@ Boolean VmMapVecDraw(const VmMapCells *c, UInt8 i, UInt8 j, UInt8 z, const UInt8
 	return ok && Paths(&t, rec + from, rec + to, z, 0);
 }
 
-Boolean VmMapVecCity(const UInt8 *rec, UInt32 len, UInt32 *at, VmMapCity *out)
+Boolean VmMapVecCity(const UInt8 *rec, UInt32 len, UInt32 *at, UInt8 z, UInt16 left, UInt16 right, VmMapCity *out)
 {
-	const UInt8 *p = rec + *at;
+	const UInt8 *p = rec + *at, *end = rec + len;
+	UInt16 x;
 
-	if (*at > len || len - *at < 7 || len - *at - 7 < p[6] || p[6] > VM_MAP_CITY_NAME)
-		return 0;
-	out->x = (UInt16)(p[0] << 8 | p[1]);
-	out->y = (UInt16)(p[2] << 8 | p[3]);
-	out->zoom = p[4];
-	out->big = p[5] != 0;
-	out->len = p[6];
-	out->name = (const Char *)p + 7;
-	*at += 7UL + p[6];
-	return 1;
+	/* hundreds are passed over for each one drawn */
+	for (; end - p >= 7 && p[4] <= z; p += 7 + p[6]) {
+		if (p[6] > VM_MAP_CITY_NAME || end - p - 7 < p[6])
+			return 0;
+		x = (UInt16)(p[0] << 8 | p[1]);
+		if (x < left || x > right)
+			continue;
+		out->x = x;
+		out->y = (UInt16)(p[2] << 8 | p[3]);
+		out->zoom = p[4];
+		out->big = p[5] != 0;
+		out->len = p[6];
+		out->name = (const Char *)p + 7;
+		*at = (UInt32)(p - rec) + 7 + p[6];
+		return 1;
+	}
+	return 0;
 }

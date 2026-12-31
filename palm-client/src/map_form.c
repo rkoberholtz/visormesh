@@ -45,7 +45,7 @@ static Int32 FloorDiv(Int32 a, Int32 b) VM_SECT4;
 #define WORLD_PREFS_VER 2      /* 1: a test version, with another closest zoom */
 #define WORLD_ZOOM      8      /* its first view: about 75 km across */
 #define WORLD_NAMES     9      /* nodes are named from here */
-#define MAX_CITIES      24
+#define MAX_CITIES      14     /* each name is drawn five times over, for its outline */
 #define CITY_MARGIN     90     /* about the longest name */
 
 #define HIDE_BASEMAP    0x01   /* plain white under the nodes, to see them better */
@@ -97,6 +97,7 @@ static Boolean gFresh;            /* no view saved for this map yet */
 static Int32  gCx, gCy;        /* view centre, world pixels at the max zoom */
 static Coord  gDownX, gDownY;
 static Boolean gPenDown;
+static IndexedColorType gWhite, gBlack;   /* for Halo, set by Draw: looking them up is slow */
 
 static Int32 FloorDiv(Int32 a, Int32 b)
 {
@@ -397,15 +398,19 @@ static void DrawCities(const RectangleType *r, Int32 vx, Int32 vy)
 	right = up >= 0 ? right >> up : right << -up;
 	slice = left < 0 ? 0 : (UInt16)(left >> 12);           /* 65536 pixels in VM_MAP_CITY_SLICES */
 	last = right < 0 ? 0 : right >= 65536 ? VM_MAP_CITY_SLICES - 1 : (UInt16)(right >> 12);
+	if (left < 0)
+		left = 0;
+	if (right > 65535)
+		right = 65535;
+	if (right < left)
+		return;
 	for (; slice <= last; slice++) {
 		h = DmQueryRecord(gDb, gH.firstCity + slice);
 		if (!h)
 			continue;
 		rec = (const UInt8 *)MemHandleLock(h);
 		at = 0;
-		while (n < MAX_CITIES && VmMapVecCity(rec, MemHandleSize(h), &at, &c) && c.zoom <= zoom->z) {
-			if (c.x < left || c.x > right)
-				continue;
+		while (n < MAX_CITIES && VmMapVecCity(rec, MemHandleSize(h), &at, zoom->z, (UInt16)left, (UInt16)right, &c)) {
 			x = (up >= 0 ? c.x << up : c.x >> -up) - zoom->ox - vx;
 			y = (up >= 0 ? c.y << up : c.y >> -up) - zoom->oy - vy;
 			if (y < -2 || y > r->extent.y + 2)
@@ -496,15 +501,13 @@ static void ClampCenter(void)
 /* Text with a one-pixel white outline, so it reads over roads. */
 static void Halo(const Char *s, UInt16 len, Coord x, Coord y)
 {
-	RGBColorType white = { 0, 255, 255, 255 }, black = { 0, 0, 0, 0 };
-
 	WinSetDrawMode(winOverlay);
-	WinSetTextColor(WinRGBToIndex(&white));
+	WinSetTextColor(gWhite);
 	WinPaintChars(s, len, x - 1, y);
 	WinPaintChars(s, len, x + 1, y);
 	WinPaintChars(s, len, x, y - 1);
 	WinPaintChars(s, len, x, y + 1);
-	WinSetTextColor(WinRGBToIndex(&black));
+	WinSetTextColor(gBlack);
 	WinPaintChars(s, len, x, y);
 }
 
@@ -654,13 +657,16 @@ static void Draw(void)
 	BitmapType *bmp;
 	RectangleType t;
 #ifdef VM_MAP_TIMING
-	UInt32 start, tiles;
-	Char time[40];
+	UInt32 start, tiles, cities;
+	Char time[48];
 #endif
+	RGBColorType white = { 0, 255, 255, 255 }, black = { 0, 0, 0, 0 };
 
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
 	WinPushDrawState();
 	WinSetClip(&r);
+	gWhite = WinRGBToIndex(&white);
+	gBlack = WinRGBToIndex(&black);
 #ifdef VM_MAP_TIMING
 	start = TimGetTicks();
 	gUnpacked = 0;
@@ -695,14 +701,18 @@ static void Draw(void)
 #endif
 	if (gH.levelCount && !(gHide & HIDE_BASEMAP))
 		DrawCities(&r, vx, vy);
+#ifdef VM_MAP_TIMING
+	cities = TimGetTicks();
+#endif
 	if (!(gHide & HIDE_LINES))
 		DrawNeighbours(&r, vx, vy);
 	DrawNodes(&r, vx, vy);
 	DrawInfo(&r);
 	WinResetClip();
 #ifdef VM_MAP_TIMING
-	/* 100 ticks a second: the tiles, then the names and nodes */
-	StrPrintF(time, "z%d: %d in %ld+%ld ms", gH.zooms[gZi].z, gUnpacked, (tiles - start) * 10, (TimGetTicks() - tiles) * 10);
+	/* 100 ticks a second: the tiles, then the cities, then the nodes */
+	StrPrintF(time, "z%d: %d %ld+%ld+%ld", gH.zooms[gZi].z, gUnpacked, (tiles - start) * 10,
+	          (cities - tiles) * 10, (TimGetTicks() - cities) * 10);
 	FntSetFont(vmSmallFont);
 	RctSetRectangle(&t, FOOTER_X, 148, 160 - FOOTER_X, 12);
 	WinEraseRectangle(&t, 0);

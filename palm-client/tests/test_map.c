@@ -364,13 +364,17 @@ static void test_vec_cities(void)
 	UInt32 at = 0;
 	VmMapCity c;
 
-	CHECK(VmMapVecCity(two, sizeof(two), &at, &c));
+	CHECK(VmMapVecCity(two, sizeof(two), &at, 8, 0, 65535, &c));
 	CHECK(c.x == 256 && c.y == 512 && c.zoom == 4 && c.big && c.len == 3 && memcmp(c.name, "Abc", 3) == 0);
-	CHECK(VmMapVecCity(two, sizeof(two), &at, &c) && c.x == 65535 && !c.big && c.len == 1);
-	CHECK(!VmMapVecCity(two, sizeof(two), &at, &c));
+	CHECK(VmMapVecCity(two, sizeof(two), &at, 8, 0, 65535, &c) && c.x == 65535 && !c.big && c.len == 1);
+	CHECK(!VmMapVecCity(two, sizeof(two), &at, 8, 0, 65535, &c));
 	at = 0;
-	CHECK(!VmMapVecCity(two, 9, &at, &c));                   /* the name is cut short */
-	CHECK(!VmMapVecCity(two, 1, &at, &c));
+	CHECK(!VmMapVecCity(two, 9, &at, 8, 0, 65535, &c));                   /* the name is cut short */
+	CHECK(VmMapVecCity(two, sizeof(two), &at, 8, 257, 65535, &c) && c.len == 1);      /* past the first */
+	at = 0;
+	CHECK(!VmMapVecCity(two, sizeof(two), &at, 6, 257, 65535, &c));                  /* the second is from zoom 7 */
+	CHECK(!VmMapVecCity(two, sizeof(two), &at, 8, 0, 255, &c));
+	CHECK(!VmMapVecCity(two, 1, &at, 8, 0, 65535, &c));
 }
 
 /* Its header: levels, and zooms made from them; and which cells a tile takes. */
