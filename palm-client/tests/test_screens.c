@@ -212,9 +212,30 @@ static void test_home(void)
 	}
 }
 
+/* An actions popup stays on the screen, whichever row it's for (Home's list ends at 144, a conversation's at 120). */
+static void test_popup(void)
+{
+	static const Int16 bottoms[] = { 144, 120 };
+	static const Int16 rowHs[] = { 8, 10, 11 };
+	Int16 a, r, n, top, h, y;
+
+	for (a = 0; a < 2; a++)
+		for (r = 0; r < 3; r++)
+			for (n = 1; n <= 9; n++)
+				for (top = 16; top + rowHs[r] <= bottoms[a]; top += rowHs[r]) {
+					h = n * 11 + 2;
+					y = ScrPopupTop(top, top + rowHs[r], bottoms[a], h);
+					CHECK(y >= 1 && y + h <= bottoms[a]);
+				}
+	CHECK(ScrPopupTop(16, 26, 120, 79) == 26);       /* below */
+	CHECK(ScrPopupTop(106, 116, 120, 79) == 27);     /* above */
+	CHECK(ScrPopupTop(60, 70, 120, 79) == 41);       /* neither fits: it was at -19 */
+}
+
 int main(void)
 {
 	test_flash();
+	test_popup();
 	test_home();
 	gTxtLarge = 1;
 	test_home();

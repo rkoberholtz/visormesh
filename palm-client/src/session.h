@@ -55,6 +55,8 @@ Err     SessionConnectStart(void);
 Err     SessionConnectStep(void);
 Boolean SessionConnecting(void);
 Boolean SessionIsConnected(void);
+/* Counts the connections made: a new number means what was read from the radio may be another's. */
+UInt16  SessionConnects(void);
 /* True once after the radio stopped answering a command and the session closed itself; clears it. */
 Boolean SessionTakeLost(void);
 /* True once after the Slot link lost bytes of a message and there was nothing to show of it: tell the user. */

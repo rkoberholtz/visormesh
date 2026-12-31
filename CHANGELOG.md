@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- The title bar shows the radio's battery, to the left of "online", on Home and in conversations.
+- A warning when the radio's battery is low, and another when it's almost empty.
+- Delete Message in a message's actions, and Clear Messages for a whole conversation: in its Edit menu, or tap and hold it on Home. Only the Visor's copy goes.
+
+### Fixed
+
+- The actions popup for a message in the middle of the screen could start above its top edge.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

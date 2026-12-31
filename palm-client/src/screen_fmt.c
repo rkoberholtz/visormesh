@@ -304,6 +304,15 @@ void ScrFlashLines(Char *out, Char kind, UInt32 lines)
 	}
 }
 
+Int16 ScrPopupTop(Int16 rowTop, Int16 rowBottom, Int16 areaBottom, Int16 h)
+{
+	if (rowBottom + h <= areaBottom)
+		return rowBottom;
+	if (rowTop - h >= 1)       /* the list's frame is drawn 1 px outside it */
+		return rowTop - h;
+	return areaBottom - h;
+}
+
 void ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW)
 {
 	Int16 room;

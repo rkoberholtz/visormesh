@@ -27,6 +27,7 @@
 #include "bgcheck.h"
 #include "entropy.h"
 #include "shots.h"
+#include "battery.h"
 #include "stats_form.h"
 #include "sb_test.h"
 #include "screen_fmt.h"
@@ -346,6 +347,9 @@ static void Poll(void)
 	/* a notification sound, unless it's for the conversation on screen */
 	if (changed & VM_CHANGED_ALERT)
 		SoundsNotify(SessionTakeSounds(), formId == ConvoForm ? &gAppConv : NULL);
+	/* only these two show the battery (TitleConnState) */
+	if (BatteryTick() && (formId == HomeForm || formId == ConvoForm))
+		changed |= VM_CHANGED_MESSAGES;
 	if (changed)
 		FrmUpdateForm(formId, VM_UPDATE_DATA);
 	if (formId == ConvoForm)

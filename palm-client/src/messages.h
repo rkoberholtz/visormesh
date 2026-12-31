@@ -101,4 +101,10 @@ void    MessagesMarkRead(const VmConv *conv) VM_SECT2;
 typedef void (*MessagesConvFn)(VmConv *conv, void *ctx);
 void    MessagesRefileChannels(MessagesConvFn fn, void *ctx) VM_SECT2;
 
+/* Deleting (msg_delete.h asks first). Later records' indexes move down; unique IDs don't change. */
+Boolean MessagesDelete(UInt16 index) VM_SECT2;
+UInt16  MessagesCountIn(const VmConv *conv) VM_SECT2;
+/* A conversation's messages; returns how many went. */
+UInt16  MessagesDeleteIn(const VmConv *conv) VM_SECT2;
+
 #endif

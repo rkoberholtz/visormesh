@@ -31,6 +31,8 @@ Boolean ReactionsTake(const VmMessage *m, UInt32 now) VM_SECT4;
 void    ReactionsAddMine(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph, UInt32 now) VM_SECT4;
 /* A conversation's reactions, oldest first: fills up to max, returns how many. */
 UInt16  ReactionsFor(const VmConv *conv, VmReact *out, UInt16 max) VM_SECT4;
+/* Deletes a conversation's reactions, when its messages are cleared. */
+void    ReactionsClear(const VmConv *conv) VM_SECT4;
 
 /* What's kept after a synced message's text: its hash and, if the RX log showed it, its path. */
 void    MessageExtraFor(const VmMessage *m, UInt32 now, VmMsgExtra *ex) VM_SECT4;

@@ -170,6 +170,28 @@ UInt16 ReactionsFor(const VmConv *conv, VmReact *out, UInt16 max)
 	return found;
 }
 
+void ReactionsClear(const VmConv *conv)
+{
+	VmConv want = *conv;
+	UInt16 i;
+	MemHandle h;
+	Boolean same;
+
+	if (Open() != errNone)
+		return;
+	if (want.type == VM_CONV_CHANNEL)
+		ChannelKey(&want);
+	for (i = DmNumRecords(gDb); i > 0; i--) {
+		h = DmQueryRecord(gDb, i - 1);
+		if (!h)
+			continue;
+		same = SameConv(&((const VmReact *)MemHandleLock(h))->conv, &want);
+		MemHandleUnlock(h);
+		if (same)
+			DmRemoveRecord(gDb, i - 1);
+	}
+}
+
 Boolean MessageHash(UInt16 index, UInt8 *hash)
 {
 	VmMsgExtra ex;

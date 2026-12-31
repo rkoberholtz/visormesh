@@ -41,6 +41,7 @@
 
 static VmFrameDecoder gDecoder;
 static Boolean gConnected = false;
+static UInt16  gConnects = 0;
 static Char gDataText[MCO_DATA_TEXT];  /* a channel-data picture or song as text (DataMessage) */
 static Boolean gMsgLost = false;      /* a message came too damaged to read: see SessionTakeMsgLost */
 static Boolean gLost = false;         /* the radio stopped answering: see SessionTakeLost */
@@ -440,6 +441,7 @@ static Err OpenAndQuery(void)
 static void SetConnected(void)
 {
 	gConnected = true;
+	gConnects++;
 	gHeardAt = TimGetTicks();
 	gScopeMode = VM_SCOPE_UNKNOWN;
 }
@@ -1528,6 +1530,11 @@ void SessionDisconnect(void)
 	gConnected = false;
 	gStep = STEP_NONE;
 	gLoginCount = 0;          /* the radio keeps room sessions alive, but re-check after a reconnect */
+}
+
+UInt16 SessionConnects(void)
+{
+	return gConnects;
 }
 
 Boolean SessionIsConnected(void)

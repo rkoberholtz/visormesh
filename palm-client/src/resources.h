@@ -50,6 +50,7 @@
 #define MainMenuSetClock   1036   /* Node's Options: set the radio's clock to the Visor's */
 #define MainStatsButton    1040
 #define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
+#define MainMenuClear      1060   /* conversations' Edit: Clear Messages... (msg_delete.c) */
 #define SketchMenuBar      1042   /* Picture (Undo, Clear, Send), Options */
 #define SketchMenuUndo     1043
 #define SketchMenuClear    1044
@@ -278,6 +279,10 @@
 #define HashtagAlert          2906
 #define NoteAlert             2907   /* a plain message with an OK button (^1) */
 #define SetClockAlert         2908   /* Set Radio Clock: confirm, with the Visor's time (^1) */
+#define DeleteMessageAlert    2909
+#define ClearMessagesAlert    2910   /* ^1 how many, ^2 the conversation */
+#define BattLowAlert          2911   /* ^1 volts */
+#define BattEmptyAlert        2912
 
 #define SmallFontRes          1000
 #define LargeFontRes          1001

@@ -12,6 +12,8 @@
 #include "blocks.h"
 #include "mco_view.h"
 #include "sq1_view.h"
+#include "msg_delete.h"
+#include "screen_fmt.h"
 #include "msg_menu.h"
 
 static Int16   Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **items, UInt16 n) VM_SECT3;
@@ -30,7 +32,8 @@ static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Bo
 #define ACT_BLOCK   5
 #define ACT_VIEW    6
 #define ACT_SONG    7
-#define ACT_MAX     8
+#define ACT_DELETE  8
+#define ACT_MAX     9
 #define LIST_X      28
 #define LIST_H(n)   ((n) * 11 + 2)   /* stdFont rows and the frame */
 #define QUOTE_CHARS 10
@@ -49,12 +52,11 @@ static Int16 Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **
 	FormType *form = FrmGetActiveForm();
 	ListType *list = FrmGetObjectPtr(form, FrmGetObjectIndex(form, listId));
 	RectangleType area;
-	Coord y;
+	Coord y, bottom;
 
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, areaId), &area);
-	y = b ? b->topLeft.y + b->extent.y : area.topLeft.y + area.extent.y;
-	if (y + LIST_H(n) > area.topLeft.y + area.extent.y)
-		y = (b ? b->topLeft.y : area.topLeft.y + area.extent.y) - LIST_H(n);
+	bottom = area.topLeft.y + area.extent.y;
+	y = b ? ScrPopupTop(b->topLeft.y, b->topLeft.y + b->extent.y, bottom, LIST_H(n)) : bottom - LIST_H(n);
 	LstSetListChoices(list, items, n);
 	LstSetHeight(list, n);
 	LstSetPosition(list, LIST_X, y);
@@ -127,6 +129,8 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 		items[n] = "Block Sender";
 		acts[n++] = ACT_BLOCK;
 	}
+	items[n] = "Delete Message";
+	acts[n++] = ACT_DELETE;
 	pick = Popup(b, listId, areaId, items, n);
 	if (pick < 0 || pick >= (Int16)n)
 		return MSG_MENU_NONE;
@@ -152,6 +156,8 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	case ACT_RETRY:
 		SessionRetry(msg);
 		return MSG_MENU_REFRESH;
+	case ACT_DELETE:
+		return MsgDeleteAsk(msg) ? MSG_MENU_REFRESH : MSG_MENU_NONE;
 	case ACT_BLOCK:
 		/* a channel sender by name; a DM's by its contact */
 		if (channel)

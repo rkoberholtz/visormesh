@@ -14,6 +14,7 @@ static Boolean ReadHeader(UInt16 i, VmMsgHeader *hdr) VM_SECT2;
 static void TagChannel(VmConv *conv) VM_SECT2;
 static Boolean IsDirect(UInt16 i) VM_SECT2;
 static void MakeRoom(void) VM_SECT2;
+static Boolean InConv(UInt16 i, const VmConv *conv) VM_SECT2;
 
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshMessages";
@@ -345,4 +346,45 @@ void MessagesRefileChannels(MessagesConvFn fn, void *ctx)
 		if (MemCmp(&was, &hdr.conv, sizeof(VmConv)) != 0)
 			WriteHeader(i, &hdr);
 	}
+}
+
+/* A DM still waiting for its ack may go: an ack that finds no message is ignored, and it isn't retried. */
+Boolean MessagesDelete(UInt16 index)
+{
+	if (!gDb || DmRemoveRecord(gDb, index) != errNone)
+		return false;
+	gDirect = VM_KEEP_UNKNOWN;
+	return true;
+}
+
+static Boolean InConv(UInt16 i, const VmConv *conv)
+{
+	const VmMsgHeader *p = MessagesLock(i);
+	Boolean in;
+
+	if (!p)
+		return false;
+	in = ConvEqual(&p->conv, conv);
+	MessagesRelease(i);
+	return in;
+}
+
+UInt16 MessagesCountIn(const VmConv *conv)
+{
+	UInt16 i, n = MessagesCount(), found = 0;
+
+	for (i = 0; i < n; i++)
+		if (InConv(i, conv))
+			found++;
+	return found;
+}
+
+UInt16 MessagesDeleteIn(const VmConv *conv)
+{
+	UInt16 i, gone = 0;
+
+	for (i = MessagesCount(); i > 0; i--)
+		if (InConv(i - 1, conv) && MessagesDelete(i - 1))
+			gone++;
+	return gone;
 }

@@ -3,7 +3,7 @@
  * order, then direct conversations (most recent first). Each row: marker,
  * name, unread badge or failed mark, age, preview. Tap to open; tap and hold
  * for its actions: pin, then a channel's mute, scope and leave, or a DM's
- * contact info, reset path and remove.
+ * contact info, reset path and remove, and clearing its messages.
  */
 #include <PalmOS.h>
 #include "resources.h"
@@ -23,6 +23,7 @@
 #include "contact_form.h"
 #include "pins.h"
 #include "channels.h"
+#include "msg_delete.h"
 
 /* In the second code segment: see sections.h for the rules. */
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
@@ -78,7 +79,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	FntSetFont(old);
 }
 
-#define HOLD_MAX     4
+#define HOLD_MAX     5
 #define HOLD_LIST_X  28
 #define HOLD_LIST_H(n) ((n) * 11 + 2)   /* stdFont rows and the frame */
 
@@ -88,11 +89,10 @@ static Int16 PopupActions(const RectangleType *b, Char **items, UInt16 n)
 	FormType *form = FrmGetActiveForm();
 	ListType *list = FrmGetObjectPtr(form, FrmGetObjectIndex(form, HomeActionList));
 	RectangleType area;
-	Coord y = b->topLeft.y + b->extent.y;
+	Coord y;
 
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, HomeGadget), &area);
-	if (y + HOLD_LIST_H(n) > area.topLeft.y + area.extent.y)
-		y = b->topLeft.y - HOLD_LIST_H(n);
+	y = ScrPopupTop(b->topLeft.y, b->topLeft.y + b->extent.y, area.topLeft.y + area.extent.y, HOLD_LIST_H(n));
 	LstSetListChoices(list, items, n);
 	LstSetHeight(list, n);
 	LstSetPosition(list, HOLD_LIST_X, y);
@@ -112,7 +112,8 @@ static Boolean HoldChannel(const VmConvRow *r, const RectangleType *b)
 	items[1] = r->muted ? "Unmute" : "Mute";
 	items[2] = "Channel Scope...";
 	items[3] = "Leave Channel";
-	switch (PopupActions(b, items, 4)) {
+	items[4] = "Clear Messages";
+	switch (PopupActions(b, items, r->last ? 5 : 4)) {
 	case 0:
 		if (PinToggle(VM_CONV_CHANNEL, ch.secret))
 			Rebuild(true);
@@ -127,22 +128,35 @@ static Boolean HoldChannel(const VmConvRow *r, const RectangleType *b)
 	case 3:
 		ChannelLeave(slot);
 		break;
+	case 4:
+		if (ConvClearAsk(&r->conv))
+			Rebuild(true);
+		break;
 	}
 	return true;
 }
 
-/* A sender we have no contact for only gets Pin. */
+/* A sender we have no contact for only gets Pin and Clear Messages. */
 static Boolean HoldDirect(const VmConvRow *r, const RectangleType *b)
 {
 	Char *items[HOLD_MAX];
 	VmContact c;
 	Boolean known = ContactsFindByPrefix(r->conv.key, &c);
+	UInt16 n = known ? 4 : 1;
+	Int16 pick;
 
 	items[0] = r->pinned ? "Unpin" : "Pin";
 	items[1] = "Contact Info";
 	items[2] = "Reset Path";
 	items[3] = "Remove Contact";
-	switch (PopupActions(b, items, known ? 4 : 1)) {
+	items[n] = "Clear Messages";
+	pick = PopupActions(b, items, r->last ? n + 1 : n);
+	if (pick == (Int16)n) {
+		if (ConvClearAsk(&r->conv))
+			Rebuild(true);
+		return true;
+	}
+	switch (pick) {
 	case 0:
 		if (PinToggle(VM_CONV_DIRECT, r->conv.key))
 			Rebuild(true);

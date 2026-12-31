@@ -18,6 +18,7 @@
 #include "ui/emoji.h"
 #include "msg_menu.h"
 #include "convo_extra.h"
+#include "msg_delete.h"
 #include "protocol2.h"
 #include "mco_view.h"
 #include "sq1_view.h"
@@ -725,6 +726,11 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		if (event->data.menu.itemID == MainMenuMention) {
 			if (ConvoMentionPick(ConvoMentionList, ConvoField, false))
 				DrawCounter();
+			return true;
+		}
+		if (event->data.menu.itemID == MainMenuClear) {
+			if (gLines && ConvClearAsk(&gAppConv))
+				Refresh(true);
 			return true;
 		}
 		if (event->data.menu.itemID == MainMenuPicture) {

@@ -143,6 +143,8 @@ BEGIN
     MENUITEM "-" ID 10005
     MENUITEM "Keyboard" ID 10006 "K"
     MENUITEM "Graffiti Help" ID 10007 "G"
+    MENUITEM "-" AUTOID
+    MENUITEM "Clear Messages..." ID MainMenuClear
   END
   PULLDOWN "Options"
   BEGIN
@@ -236,6 +238,8 @@ BEGIN
     MENUITEM "-" ID 10005
     MENUITEM "Keyboard" ID 10006 "K"
     MENUITEM "Graffiti Help" ID 10007 "G"
+    MENUITEM "-" AUTOID
+    MENUITEM "Clear Messages..." ID MainMenuClear
   END
   PULLDOWN "Channel"
   BEGIN
@@ -277,7 +281,7 @@ BEGIN
   SCROLLBAR ID HomeScroll AT (153 16 7 128) VALUE 0 MIN 0 MAX 0 PAGESIZE 1
   BUTTON "Contacts" ID HomeContactsButton AT (1 147 AUTO AUTO)
   BUTTON "Node" ID HomeNodeButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
-  LIST "" ID HomeActionList AT (28 16 80 AUTO) NONUSABLE VISIBLEITEMS 4
+  LIST "" ID HomeActionList AT (28 16 80 AUTO) NONUSABLE VISIBLEITEMS 5
 END
 
 /* One conversation: transcript, compose field, send */
@@ -953,6 +957,42 @@ INFORMATION
 BEGIN
   TITLE "VisorMesh"
   MESSAGE "^1"
+  BUTTONS "OK"
+END
+
+/* Deleting messages from the Visor (msg_delete.c) */
+ALERT ID DeleteMessageAlert
+WARNING
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Delete Message"
+  MESSAGE "Delete this message from the Visor? It can't be undone. Others keep their copies."
+  BUTTONS "Delete" "Cancel"
+END
+
+ALERT ID ClearMessagesAlert
+WARNING
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Clear Messages"
+  MESSAGE "Messages with ^2 to delete from the Visor: ^1. It can't be undone. Others keep their copies."
+  BUTTONS "Delete" "Cancel"
+END
+
+/* The radio's battery (battery.c) */
+ALERT ID BattLowAlert
+WARNING
+BEGIN
+  TITLE "Radio Battery Low"
+  MESSAGE "The radio's battery is at ^1 V, about a tenth left. Charge it soon."
+  BUTTONS "OK"
+END
+
+ALERT ID BattEmptyAlert
+WARNING
+BEGIN
+  TITLE "Radio Battery Low"
+  MESSAGE "The radio's battery is at ^1 V, almost empty. Charge it now, or the radio stops."
   BUTTONS "OK"
 END
 

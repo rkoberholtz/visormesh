@@ -32,6 +32,13 @@ UInt16 ScrStatsLines(const VmStats *st, const VmBattery *batt, Boolean hasBatt, 
 /* Where a Home row's badge ends and how wide its name can be, given the widths of its age and badge (0 = none). */
 void   ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW) VM_SECT5;
 
+/*
+ * The top of an actions popup h high for the row at rowTop..rowBottom, in a
+ * list that ends at areaBottom: below the row if it fits, else above it, else
+ * as low as it goes, over the row.
+ */
+Int16  ScrPopupTop(Int16 rowTop, Int16 rowBottom, Int16 areaBottom, Int16 h) VM_SECT5;
+
 /* Node: "Visor 11/8 14:02 (UTC-5:00)" */
 void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
 /* Node: "Radio 11/8 19:02 UTC, sys 300", or "... UTC: MISMATCH"; radio NULL while it's unknown. */

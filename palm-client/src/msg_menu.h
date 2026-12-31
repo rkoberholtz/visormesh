@@ -1,7 +1,7 @@
 /*
  * What can be done with one message in a conversation (tap and hold it, or
  * Options > Message Actions): react with an emoji, reply quoting it, send
- * its sender a DM, see the path it came by. Also the reactions shown under
+ * its sender a DM, see the path it came by, delete it. Also the reactions shown under
  * messages: load a conversation's once per rebuild (MsgReactLoad), then ask
  * for each message's summary.
  */
@@ -12,7 +12,7 @@
 #include "sections.h"   /* this module is in the third code segment */
 
 #define MSG_MENU_NONE    0
-#define MSG_MENU_REFRESH 1   /* the transcript changed (a reaction, a retry): rebuild it */
+#define MSG_MENU_REFRESH 1   /* the transcript changed (a reaction, a retry, a deletion): rebuild it */
 #define MSG_MENU_TEXT    2   /* the compose field changed */
 
 /*
