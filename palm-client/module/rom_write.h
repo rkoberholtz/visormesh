@@ -15,7 +15,7 @@
 #include "../src/sb_flash.h"
 
 #define ROM_CHUNK     0x8000UL   /* bytes in each piece of the image but the last (make_rom.py) */
-#define ROM_MAX_SIZE  SB_FLASH_SPARE
+#define ROM_MAX_SIZE  SB_FLASH_LAST   /* make_rom.py's MAX_SIZE */
 
 /* RomWrite results */
 #define ROM_OK        0

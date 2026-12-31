@@ -4,6 +4,7 @@
 #include <math.h>
 #include "../src/map_geo.h"
 #include "../src/map_vec.h"
+#include "../src/map_scale.h"
 #include <stdlib.h>
 
 static int failures;
@@ -429,8 +430,56 @@ static void test_vec_header(void)
 	CHECK(!VmMapParseHeader(buf, len, &h));
 }
 
+/* The bar's length against the sphere's, at every zoom and latitude, on both kinds of map. */
+static void test_scale(void)
+{
+	static UInt8 table[4 * 700];
+	static const double steps[2] = { 0.01, 0.25 }, south[2] = { 39.7, -57 };
+	static const int top[2] = { 13, 12 }, rows[2] = { 51, 533 };
+	VmMapHeader h;
+	Char label[VM_MAP_SCALE_LABEL];
+	int k, z, i, miles, seen = 0;
+	double x, y;
+
+	for (k = 0; k < 2; k++) {
+		memset(&h, 0, sizeof(h));
+		h.latTable = table;
+		h.latCount = rows[k];
+		h.step = (UInt32)lround(steps[k] * 1e6);
+		for (i = 0; i < rows[k]; i++) {
+			world(south[k] + i * steps[k], 0, top[k], &x, &y);
+			put32(table + 4 * i, lround(y));
+		}
+		h.zoomCount = k ? 11 : 4;
+		for (z = 0; z < h.zoomCount; z++)
+			h.zooms[z].z = top[k] - h.zoomCount + 1 + z;
+		for (z = 0; z < h.zoomCount; z++)
+			for (i = 0; i < rows[k]; i += k ? 7 : 1)
+				for (miles = 0; miles < 2; miles++) {
+					double lat = south[k] + i * steps[k], metres, value, want;
+					UInt16 px;
+					char unit[4];
+
+					world(lat, 0, top[k], &x, &y);
+					px = VmMapScale(&h, z, (Int32)lround(y), 45, miles, label);
+					CHECK(px > 0 && px <= 45 && strlen(label) < sizeof(label));
+					CHECK(px > 16);          /* the next one up, at most 2.5 times, didn't fit */
+					CHECK(sscanf(label, "%lf %3s", &value, unit) == 2);
+					CHECK(strcmp(unit, "m") == 0 || strcmp(unit, "km") == 0 || strcmp(unit, "mi") == 0);
+					metres = value * (unit[0] == 'k' ? 1000 : unit[1] == 'i' ? 1609.344 : 1);
+					want = metres / (40075016.7 * cos(lat * M_PI / 180) / (256 << h.zooms[z].z));
+					CHECK(fabs(px - want) <= 1.5 + want * 0.03);
+					seen++;
+				}
+	}
+	CHECK(seen > 1000);
+	/* nothing fits */
+	CHECK(VmMapScale(&h, 10, (Int32)lround(y), 0, 0, label) == 0);
+}
+
 int main(void)
 {
+	test_scale();
 	test_vec_header();
 	test_vec_rings();
 	test_vec_cells();

@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Added
 
 - Contacts has a Find field, which narrows the list to names with the text in them as you write, and a picker for people, repeaters, rooms or sensors.
+- A basic map of the world comes with the module, for the Map screen to use when there's no map of your own area: coasts, borders and cities, with main roads and rivers in the lower 48 states and southern Canada. Map > Local/World Map switches between them. A module already written needs VM Updater run again.
+- The Map screen has a scale bar, in miles or kilometres as the Visor's Formats preferences say.
 
 ### Changed
 

@@ -3,10 +3,11 @@
  * the same pads), for the module self-test: its IDs, and whether every data
  * and address line reaches it.
  *
- * SbFlashTest writes to one 64 KB sector half-way up, SB_FLASH_SPARE, and
- * only if that holds nothing: blank, or what an earlier test left. It leaves
- * it blank. An app image starts at the bottom and is under half that size, but if one
- * ever reaches the sector the test refuses rather than erase it.
+ * SbFlashTest writes to one 64 KB sector, and only if that holds nothing:
+ * blank, or what an earlier test left. It leaves it blank. The sector is
+ * SB_FLASH_SPARE, half-way up, or if there's a module image SB_FLASH_LAST,
+ * which no image reaches. If the sector holds something anyway the test
+ * refuses rather than erase it.
  *
  * Addresses are bytes from csSlot0; the chip is 16 bits wide, so its address
  * pin An is the slot's A(n+1). Plain C: tests/test_sbflash.c supplies the bus
@@ -27,6 +28,12 @@
  * A19 is high here, so a short between any two of them (a 0 winning) shows.
  */
 #define SB_FLASH_SPARE    0x80000UL
+/*
+ * The last whole sector on the 1 MB chip. A17-A19 are all high here, so a
+ * short between two of those goes unnoticed; but then the image wouldn't have
+ * read back right when it was written.
+ */
+#define SB_FLASH_LAST     0xE0000UL
 #define SB_FLASH_SECTOR   0x10000UL
 
 /* SbFlashTest results */

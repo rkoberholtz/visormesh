@@ -196,7 +196,7 @@ static void test_good(void)
 		CHECK(!RomPresent(CS0, &version));
 		CHECK(Write() == ROM_OK && Written() && lastPercent == 100);
 		CHECK(RomPresent(CS0, &version) && version == 200);
-		CHECK(highest < SB_FLASH_SPARE >> 1);   /* the SB-LoRa Test's sector and above */
+		CHECK(highest < SB_FLASH_LAST >> 1);   /* the SB-LoRa Test's sector and above */
 		CHECK(highest - (sizes[k] / 2 - 1) < SECT);
 		Old();
 		Restart();

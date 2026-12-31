@@ -308,7 +308,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--cache', required=True)
     ap.add_argument('--fetch', action='store_true')
-    ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'build', 'VisorMeshWorld.pdb'))
+    ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'resources', 'VisorMeshWorld.pdb'))
     a = ap.parse_args()
     if a.fetch:
         os.makedirs(a.cache, exist_ok=True)

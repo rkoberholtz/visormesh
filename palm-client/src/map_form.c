@@ -6,6 +6,9 @@
 #include "session.h"
 #include "map_geo.h"
 #include "map_vec.h"
+#include "map_scale.h"
+#include "hs_card.h"
+#include "transport.h"
 #include "neigh.h"
 #include "map_form.h"
 #include "ui/draw.h"
@@ -13,6 +16,12 @@
 
 static Boolean OpenMap(void) VM_SECT4;
 static void CloseMap(void) VM_SECT4;
+static Boolean FindWorld(UInt16 *card, LocalID *id) VM_SECT4;
+static Boolean CopyHeader(void) VM_SECT4;
+static Boolean ReadWorld(void) VM_SECT4;
+static Boolean OpenWorld(void) VM_SECT4;
+static void DrawScale(const RectangleType *r) VM_SECT4;
+static void DrawMap(const RectangleType *r) VM_SECT4;
 static Boolean StartMap(void) VM_SECT4;
 static void EndMap(void) VM_SECT4;
 static void OtherMap(void) VM_SECT4;
@@ -46,6 +55,7 @@ static Int32 FloorDiv(Int32 a, Int32 b) VM_SECT4;
 #define WORLD_ZOOM      8      /* its first view: about 75 km across */
 #define WORLD_NAMES     9      /* nodes are named from here */
 #define MAX_CITIES      14     /* each name is drawn five times over, for its outline */
+#define SCALE_PX        45     /* the longest scale bar */
 #define CITY_MARGIN     90     /* about the longest name */
 
 #define HIDE_BASEMAP    0x01   /* plain white under the nodes, to see them better */
@@ -75,6 +85,8 @@ typedef struct {
 
 static DmOpenRef   gDb = NULL;
 static MemHandle   gHdrH = NULL;
+static MemPtr      gHdrCopy = NULL;  /* the world map's: the module it came from may be gone */
+static Boolean     gOpen = false;    /* a map is on the screen */
 static VmMapHeader gH;
 static UInt32      gOldDepth = 0;
 static Boolean     gDepthSet = false;
@@ -92,7 +104,9 @@ static Int16    gSel = -1;
 
 static UInt8  gZi;
 static UInt8  gHide = 0;
-static Boolean gWorld = false;    /* the basic world map is the one open */
+static Boolean gWorld = false;    /* the basic world map is the one open; its database only is while drawing */
+static Boolean gGone;             /* the module was pulled out: the form is closing */
+static UInt16  gWorldCard;        /* where it is: hsCardSlot, or 0 for a HotSynced one */
 static Boolean gFresh;            /* no view saved for this map yet */
 static Int32  gCx, gCy;        /* view centre, world pixels at the max zoom */
 static Coord  gDownX, gDownY;
@@ -115,24 +129,103 @@ static Char TypeGlyph(UInt8 type)
 	}
 }
 
+/* The world map: on the module, or HotSynced into memory. A Visor with no module has only card 0. */
+static Boolean FindWorld(UInt16 *card, LocalID *id)
+{
+	UInt32 base, size;
+
+	*card = hsCardSlot;
+	if (SbSlotState(&base, &size) == SB_SLOT_READY && MemNumCards() > hsCardSlot &&
+	    (*id = DmFindDatabase(hsCardSlot, WORLD_DB_NAME)) != 0)
+		return true;
+	*card = 0;
+	return (*id = DmFindDatabase(0, WORLD_DB_NAME)) != 0;
+}
+
+/*
+ * Opens the world map's database for one drawing. Never longer: it may be on
+ * the module, and closing it once that's gone would be a bus error.
+ */
+static Boolean OpenWorld(void)
+{
+	UInt16 card;
+	LocalID id;
+
+	if (!FindWorld(&card, &id) || card != gWorldCard)
+		return false;
+	return (gDb = DmOpenDatabase(card, id, dmModeReadOnly)) != NULL;
+}
+
+/* Copies the world map's header into memory. */
+static Boolean CopyHeader(void)
+{
+	MemHandle h;
+	UInt32 size;
+	Boolean ok = false;
+
+	if (!OpenWorld())
+		return false;
+	h = DmQueryRecord(gDb, 0);
+	size = h ? MemHandleSize(h) : 0;
+	if (size && (gHdrCopy = MemPtrNew(size)) != NULL) {
+		MemMove(gHdrCopy, MemHandleLock(h), size);
+		MemHandleUnlock(h);
+		ok = VmMapParseHeader((const UInt8 *)gHdrCopy, size, &gH) && gH.levelCount;
+	}
+	DmCloseDatabase(gDb);
+	return ok;
+}
+
+static Boolean ReadWorld(void)
+{
+	volatile Boolean ok = false;
+	LocalID id;
+
+	if (!FindWorld(&gWorldCard, &id))
+		return false;
+	if (gWorldCard == 0) {             /* maybe not a Handspring: it has no HsCardErrTry */
+		ok = CopyHeader();
+	} else {
+		HsCardErrTry {
+			ok = CopyHeader();
+		} HsCardErrCatch {
+			ok = false;
+		} HsCardErrEnd
+	}
+	gDb = NULL;
+	return ok;
+}
+
 static Boolean OpenMap(void)
 {
-	LocalID id = DmFindDatabase(0, gWorld ? WORLD_DB_NAME : MAP_DB_NAME);
+	LocalID id;
 	MapPrefs prefs;
 	UInt16 size = sizeof(prefs), i;
 	Int32 x0, x1, y0, y1;
 
-	if (!id || (gDb = DmOpenDatabase(0, id, dmModeReadOnly)) == NULL)
-		return false;
-	gHdrH = DmQueryRecord(gDb, 0);
-	if (!gHdrH || !VmMapParseHeader((const UInt8 *)MemHandleLock(gHdrH), MemHandleSize(gHdrH), &gH)) {
-		if (gHdrH)
-			MemHandleUnlock(gHdrH);
-		gHdrH = NULL;
-		DmCloseDatabase(gDb);
-		gDb = NULL;
-		return false;
+	if (gWorld) {
+		if (!ReadWorld()) {
+			if (gHdrCopy)
+				MemPtrFree(gHdrCopy);
+			gHdrCopy = NULL;
+			return false;
+		}
+	} else {
+		id = DmFindDatabase(0, MAP_DB_NAME);
+		if (!id || (gDb = DmOpenDatabase(0, id, dmModeReadOnly)) == NULL)
+			return false;
+		gHdrH = DmQueryRecord(gDb, 0);
+		if (!gHdrH || !VmMapParseHeader((const UInt8 *)MemHandleLock(gHdrH), MemHandleSize(gHdrH), &gH) || gH.levelCount) {
+			if (gHdrH)
+				MemHandleUnlock(gHdrH);
+			gHdrH = NULL;
+			DmCloseDatabase(gDb);
+			gDb = NULL;
+			return false;
+		}
 	}
+	gOpen = true;
+	gGone = false;
 	for (i = 0; i < CACHE_TILES; i++) {
 		gCache[i].key = 0;
 		gCache[i].bmp = NULL;
@@ -172,9 +265,13 @@ static void CloseMap(void)
 	if (gHdrH)
 		MemHandleUnlock(gHdrH);
 	gHdrH = NULL;
+	if (gHdrCopy)
+		MemPtrFree(gHdrCopy);
+	gHdrCopy = NULL;
 	if (gDb)
 		DmCloseDatabase(gDb);
 	gDb = NULL;
+	gOpen = false;
 	if (gNodes)
 		MemPtrFree(gNodes);
 	gNodes = NULL;
@@ -268,7 +365,7 @@ static Boolean StartMap(void)
 
 static void EndMap(void)
 {
-	if (gDb)
+	if (gOpen)
 		SaveView();
 	CloseMap();
 	if (gDepthSet)
@@ -279,8 +376,11 @@ static void EndMap(void)
 /* Map > Local/World Map: the other one, if it's installed. */
 static void OtherMap(void)
 {
-	if (!DmFindDatabase(0, gWorld ? MAP_DB_NAME : WORLD_DB_NAME)) {
-		FrmCustomAlert(MapAlert, gWorld ? "There's no map of your own area installed." : "The world map isn't installed.", "", "");
+	UInt16 card;
+	LocalID id;
+
+	if (gWorld ? !DmFindDatabase(0, MAP_DB_NAME) : !FindWorld(&card, &id)) {
+		FrmCustomAlert(MapAlert, gWorld ? "There's no map of your own area installed." : "There's no world map: it comes with the module's copy of VisorMesh.", "", "");
 		return;
 	}
 	EndMap();
@@ -648,10 +748,8 @@ static void DrawFooter(void)
 	FntSetFont(old);
 }
 
-static void Draw(void)
+static void DrawMap(const RectangleType *r)
 {
-	FormType *form = FrmGetActiveForm();
-	RectangleType r;
 	Int32 cx, cy, vx, vy, col, row, col0, col1, row0, row1;
 	UInt16 rec;
 	BitmapType *bmp;
@@ -660,28 +758,22 @@ static void Draw(void)
 	UInt32 start, tiles, cities;
 	Char time[48];
 #endif
-	RGBColorType white = { 0, 255, 255, 255 }, black = { 0, 0, 0, 0 };
 
-	FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
-	WinPushDrawState();
-	WinSetClip(&r);
-	gWhite = WinRGBToIndex(&white);
-	gBlack = WinRGBToIndex(&black);
 #ifdef VM_MAP_TIMING
 	start = TimGetTicks();
 	gUnpacked = 0;
 #endif
 	VmMapToZoom(&gH, gZi, gCx, gCy, &cx, &cy);
-	vx = cx - r.extent.x / 2;
-	vy = cy - r.extent.y / 2;
+	vx = cx - r->extent.x / 2;
+	vy = cy - r->extent.y / 2;
 	col0 = FloorDiv(vx, VM_MAP_TILE);
-	col1 = FloorDiv(vx + r.extent.x - 1, VM_MAP_TILE);
+	col1 = FloorDiv(vx + r->extent.x - 1, VM_MAP_TILE);
 	row0 = FloorDiv(vy, VM_MAP_TILE);
-	row1 = FloorDiv(vy + r.extent.y - 1, VM_MAP_TILE);
+	row1 = FloorDiv(vy + r->extent.y - 1, VM_MAP_TILE);
 	for (row = row0; row <= row1; row++) {
 		for (col = col0; col <= col1; col++) {
-			t.topLeft.x = r.topLeft.x + (Coord)(col * VM_MAP_TILE - vx);
-			t.topLeft.y = r.topLeft.y + (Coord)(row * VM_MAP_TILE - vy);
+			t.topLeft.x = r->topLeft.x + (Coord)(col * VM_MAP_TILE - vx);
+			t.topLeft.y = r->topLeft.y + (Coord)(row * VM_MAP_TILE - vy);
 			t.extent.x = t.extent.y = VM_MAP_TILE;
 			rec = gH.levelCount ? 0 : VmMapTileRecord(&gH, gZi, col, row);
 			if (gHide & HIDE_BASEMAP)
@@ -700,15 +792,15 @@ static void Draw(void)
 	tiles = TimGetTicks();
 #endif
 	if (gH.levelCount && !(gHide & HIDE_BASEMAP))
-		DrawCities(&r, vx, vy);
+		DrawCities(r, vx, vy);
 #ifdef VM_MAP_TIMING
 	cities = TimGetTicks();
 #endif
 	if (!(gHide & HIDE_LINES))
-		DrawNeighbours(&r, vx, vy);
-	DrawNodes(&r, vx, vy);
-	DrawInfo(&r);
-	WinResetClip();
+		DrawNeighbours(r, vx, vy);
+	DrawNodes(r, vx, vy);
+	DrawScale(r);
+	DrawInfo(r);
 #ifdef VM_MAP_TIMING
 	/* 100 ticks a second: the tiles, then the cities, then the nodes */
 	StrPrintF(time, "z%d: %d %ld+%ld+%ld", gH.zooms[gZi].z, gUnpacked, (tiles - start) * 10,
@@ -718,7 +810,71 @@ static void Draw(void)
 	WinEraseRectangle(&t, 0);
 	DrawCut(time, FOOTER_X, 150, 159 - FOOTER_X);
 #endif
+}
+
+/* The scale, bottom left: above the selected node's bar if that's there. In miles if the Visor's set to those. */
+static void DrawScale(const RectangleType *r)
+{
+	RectangleType bar;
+	Char label[VM_MAP_SCALE_LABEL];
+	Boolean miles = PrefGetPreference(prefMeasurementSystem) == unitsEnglish;
+	UInt16 px = VmMapScale(&gH, gZi, gCy, SCALE_PX, miles, label);
+	Coord x = r->topLeft.x + 3, y = r->topLeft.y + r->extent.y - 4;
+
+	if (!px)
+		return;
+	if (gSel >= 0)
+		y -= gUiFontHeight + 2;
+	RctSetRectangle(&bar, x - 1, y - 4, px + 3, 6);
+	WinEraseRectangle(&bar, 0);
+	RctSetRectangle(&bar, x, y - 3, 1, 4);
+	WinDrawRectangle(&bar, 0);
+	RctSetRectangle(&bar, x + px, y - 3, 1, 4);
+	WinDrawRectangle(&bar, 0);
+	RctSetRectangle(&bar, x, y, px + 1, 1);
+	WinDrawRectangle(&bar, 0);
+	FntSetFont(vmSmallFont);
+	Halo(label, StrLen(label), x + px + 4, y - gUiFontHeight + 2);
+}
+
+static void Draw(void)
+{
+	FormType *form = FrmGetActiveForm();
+	RectangleType r;
+	RGBColorType white = { 0, 255, 255, 255 }, black = { 0, 0, 0, 0 };
+	volatile Boolean gone = false;
+
+	if (gGone)
+		return;
+	FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
+	WinPushDrawState();
+	WinSetClip(&r);
+	gWhite = WinRGBToIndex(&white);
+	gBlack = WinRGBToIndex(&black);
+	if (!gWorld) {
+		DrawMap(&r);
+	} else if (!OpenWorld()) {
+		gone = true;
+	} else if (gWorldCard == 0) {
+		DrawMap(&r);
+		DmCloseDatabase(gDb);
+	} else {
+		HsCardErrTry {
+			DrawMap(&r);
+			DmCloseDatabase(gDb);
+		} HsCardErrCatch {
+			gone = true;
+		} HsCardErrEnd
+	}
+	if (gWorld)
+		gDb = NULL;                /* after a catch it can't be closed: that would read the module */
+	WinResetClip();
 	WinPopDrawState();
+	if (gone) {
+		gGone = true;
+		FrmCustomAlert(MapAlert, "The module was taken out, and the world map with it.", "", "");
+		FrmGotoForm(HomeForm);
+	}
 }
 
 static Int16 NodeAt(Coord px, Coord py)
@@ -768,14 +924,14 @@ Boolean MapFormHandleEvent(EventType *event)
 			if (!StartMap())
 				gWorld = false;
 		}
-		if (gDb) {
+		if (gOpen) {
 			FrmDrawForm(form);
 			DrawFooter();
 			Draw();
 		} else {
 			FrmDrawForm(form);
-			FrmCustomAlert(MapAlert, "No map installed. Build one with palm-client/tools/make_map.py "
-			               "and HotSync build/VisorMeshMap.pdb.", "", "");
+			FrmCustomAlert(MapAlert, "No map installed. The SB-LoRa module has one of the world, or make one of your area with "
+			               "palm-client/tools/map_picker.py.", "", "");
 		}
 		return true;
 	case frmCloseEvent:
@@ -783,13 +939,13 @@ Boolean MapFormHandleEvent(EventType *event)
 		break;                           /* let the form close normally */
 	case frmUpdateEvent:
 		FrmDrawForm(form);
-		if (gDb) {
+		if (gOpen) {
 			DrawFooter();
 			Draw();
 		}
 		return true;
 	case penDownEvent:
-		if (!gDb)
+		if (!gOpen)
 			break;
 		FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
 		if (!RctPtInRectangle(event->screenX, event->screenY, &r))
@@ -821,7 +977,7 @@ Boolean MapFormHandleEvent(EventType *event)
 		Draw();
 		return true;
 	case keyDownEvent:
-		if (!gDb)
+		if (!gOpen)
 			break;
 		if (event->data.keyDown.chr == pageUpChr) {
 			Zoom(1);
@@ -839,7 +995,7 @@ Boolean MapFormHandleEvent(EventType *event)
 		}
 		if (event->data.menu.itemID == MainMenuBasemap || event->data.menu.itemID == MainMenuNeighLines) {
 			gHide ^= event->data.menu.itemID == MainMenuBasemap ? HIDE_BASEMAP : HIDE_LINES;
-			if (gDb) {
+			if (gOpen) {
 				SaveView();
 				Draw();
 			}
@@ -848,8 +1004,8 @@ Boolean MapFormHandleEvent(EventType *event)
 		break;
 	case ctlSelectEvent:
 		switch (event->data.ctlSelect.controlID) {
-		case MapInButton:   if (gDb) Zoom(1);  return true;
-		case MapOutButton:  if (gDb) Zoom(-1); return true;
+		case MapInButton:   if (gOpen) Zoom(1);  return true;
+		case MapOutButton:  if (gOpen) Zoom(-1); return true;
 		case MapDoneButton: FrmGotoForm(HomeForm); return true;
 		}
 		break;

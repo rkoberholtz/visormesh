@@ -15,6 +15,7 @@ sys.path.insert(0, 'tools')
 import make_rom  # noqa: E402
 
 GOLDEN = 0xB29D231F
+GOLDEN_RECORDS = 0x5E2B5CA2   # (2026-12-31) the same, with pdb(RECORDS) too
 
 
 def prc(name, creator, version, sizes, attributes=0x0009):
@@ -29,6 +30,17 @@ def prc(name, creator, version, sizes, attributes=0x0009):
     return head + entries + b'\0\0' + body
 
 
+def pdb(sizes):
+    head = struct.pack('>32sHHIIIIII4s4sIIH', b'World', 0x0008, 1, 5, 6, 0, 0, 0, 0, b'Map ', b'VMsh', 0, 0, len(sizes))
+    at = 80 + 8 * len(sizes)
+    entries = body = b''
+    for i, n in enumerate(sizes):
+        entries += struct.pack('>IBBH', at + len(body), 0x40 + i, 0, i + 1)
+        body += bytes((i * 13 + k * 5) & 0xFF for k in range(n))
+    return head + entries + b'\0\0' + body
+
+
+RECORDS = [16, 9001, 1, 40000]
 INSTALLER = prc(b'CardWelcome', b'VMin', 200, [24, 1501, 7])
 APP = prc(b'VisorMesh', b'VMsh', 200, [40, 30001, 9, 1, 2048])
 
@@ -74,9 +86,21 @@ def main():
         bad[at] ^= 0x55
         check(rejected(make_rom.check, bytes(bad)), 'damage at 0x%x not seen' % at)
 
-    big = make_rom.Prc(prc(b'VisorMesh', b'VMsh', 1, [60000] * 9))
+    big = make_rom.Prc(prc(b'VisorMesh', b'VMsh', 1, [60000] * 16))
     check(rejected(make_rom.build, [big], 1), 'an image over the limit')
-    check(rejected(make_rom.Prc, prc(b'Data', b'VMsh', 1, [4], attributes=8)), 'a record database')
+    check(rejected(make_rom.Prc, prc(b'Data', b'VMsh', 1, [])), 'an empty database')
+    check(rejected(make_rom.Prc, pdb([5, 0, 7])), 'an empty record')
+
+    # a database of records, as the world map is
+    world = make_rom.Prc(pdb(RECORDS))
+    im3 = make_rom.build([make_rom.Prc(INSTALLER), make_rom.Prc(APP, 'VMap'), world], 200)
+    check(binascii.crc32(im3) == GOLDEN_RECORDS, 'records differ from MakeROM: crc32 0x%08x' % binascii.crc32(im3))
+    dbs3 = make_rom.check(im3)
+    check(dbs3[0][:4] == ('World', b'Map ', b'VMsh', 1), 'the record database comes first')
+    check([(a, u, len(d)) for a, u, d in dbs3[0][4]] ==
+          [(0x40 + i, bytes([0, 0, i + 1]), n) for i, n in enumerate(RECORDS)], 'records')
+    check(dbs3[0][4] == world.resources, 'record data')
+    check(dbs3[1:] == dbs, 'the others are as they were')
     check(make_rom.crc16(b'123456789') == 0x31C3, 'crc16')
 
     for f in fails:

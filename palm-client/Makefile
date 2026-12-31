@@ -14,7 +14,7 @@ APP     = visormesh
 NAME    = VisorMesh
 CREATOR = VMsh
 
-SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c src/msg_keep.c src/contact_find.c src/map_vec.c
+SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c src/msg_keep.c src/contact_find.c src/map_vec.c src/map_scale.c
 OBJS = $(SRCS:src/%.c=build/%.o)
 
 # The database version, for the module's installer to tell newer from older:
@@ -25,7 +25,9 @@ VERNUM := $(shell sed -n 's/^VERSION ID 1 "\([0-9.]*\)".*/\1/p' resources/$(APP)
 # goes into the image with the app, and the image into the updater.
 INSTALLER_SRCS = module/installer.c module/install_core.c
 UPDATER_SRCS   = module/updater.c module/rom_write.c src/sb_flash.c
-MODULE_DEPS    = $(INSTALLER_SRCS) $(UPDATER_SRCS) module/*.h module/*.rcp module/*.def src/hs_card.h src/sb_flash.h src/sb_uart.h src/sections.h tools/make_rom.py
+# The basic world map for the module. Kept in the repo: `make world-map` needs Natural Earth's data and Shapely.
+WORLD_MAP      = resources/VisorMeshWorld.pdb
+MODULE_DEPS    = $(INSTALLER_SRCS) $(UPDATER_SRCS) module/*.h module/*.rcp module/*.def src/hs_card.h src/sb_flash.h src/sb_uart.h src/sections.h tools/make_rom.py $(WORLD_MAP)
 
 CC      = m68k-palmos-gcc
 CFLAGS  = -palmos3.5 -O2 -Wall -Isrc
@@ -109,12 +111,12 @@ build/VMInstaller.prc: $(INSTALLER_SRCS) $(MODULE_DEPS) resources/$(APP).rcp | b
 	python3 tools/check_ui.py build/res-installer resources/largefont.nfnt $(INSTALLER_SRCS)
 	build-prc -v $(VERNUM) -o $@ module/installer.def build/installer build/res-installer/*.bin
 
-build/VMUpdater.prc: build/$(APP).prc build/VMInstaller.prc $(UPDATER_SRCS)
+build/VMUpdater.prc: build/$(APP).prc build/VMInstaller.prc $(UPDATER_SRCS) $(WORLD_MAP)
 	rm -rf build/res-updater && mkdir -p build/res-updater
 	$(PILRC) -q -I module module/updater.rcp build/res-updater
 	$(CC) $(CFLAGS) -DVM_ONE_SEGMENT -o build/updater $(UPDATER_SRCS)
 	python3 tools/check_ui.py build/res-updater resources/largefont.nfnt $(UPDATER_SRCS)
-	python3 tools/make_rom.py --version $(VERNUM) --out build/module.bin --chunks build/res-updater build/VMInstaller.prc build/$(APP).prc:VMap
+	python3 tools/make_rom.py --version $(VERNUM) --out build/module.bin --chunks build/res-updater build/VMInstaller.prc build/$(APP).prc:VMap $(WORLD_MAP)
 	build-prc -v $(VERNUM) -o $@ module/updater.def build/updater build/res-updater/*.bin
 
 test: | build
@@ -143,7 +145,7 @@ test: | build
 	build/test_screens
 	gcc -std=c99 -Wall -Wextra -o build/test_scopes tests/test_scopes.c src/scope_proto.c src/protocol.c src/sha256.c
 	build/test_scopes
-	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -D_DEFAULT_SOURCE -o build/test_map tests/test_map.c src/map_geo.c src/map_vec.c -lm
+	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -D_DEFAULT_SOURCE -o build/test_map tests/test_map.c src/map_geo.c src/map_vec.c src/map_scale.c -lm
 	ASAN_OPTIONS=detect_leaks=0 build/test_map
 	gcc -std=c99 -Wall -Wextra -o build/test_reactions tests/test_reactions.c src/reaction_fmt.c src/rxpath.c src/sha256.c
 	build/test_reactions
@@ -206,17 +208,16 @@ install-map:
 	$(PILOT_XFER) -p $(PORT) -i build/VisorMeshMap.pdb
 
 # The basic world map (tools/make_world_map.py; Natural Earth data). Needs uv, for Shapely.
-world-map: | build
-	uv run -q --with shapely python3 -B tools/make_world_map.py --cache tools/map-cache/natural-earth $(if $(wildcard tools/map-cache/natural-earth/ne_10m_roads.geojson),,--fetch) --out build/VisorMeshWorld.pdb
+world-map:
+	uv run -q --with shapely python3 -B tools/make_world_map.py --cache tools/map-cache/natural-earth $(if $(wildcard tools/map-cache/natural-earth/ne_10m_roads.geojson),,--fetch) --out $(WORLD_MAP)
 
-# The app and the world map in one HotSync.
+# The app and the world map in one HotSync, for a Visor without the module.
 install-world: all
-	@test -f build/VisorMeshWorld.pdb || { echo "Run make world-map first."; exit 1; }
 	@if pgrep -f tools/visor_bridge.py >/dev/null; then \
 	  echo "Stopping visor_bridge.py (it would grab the Visor during HotSync)"; \
 	  pkill -f tools/visor_bridge.py; sleep 1; fi
 	@echo "Press the HotSync button on the Visor cradle..."
-	$(PILOT_XFER) -p $(PORT) -i build/$(APP).prc build/VisorMeshWorld.pdb
+	$(PILOT_XFER) -p $(PORT) -i build/$(APP).prc $(WORLD_MAP)
 
 clean:
 	rm -rf build

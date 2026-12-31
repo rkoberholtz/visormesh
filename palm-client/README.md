@@ -53,6 +53,10 @@ The Makefile uses `~/.local/bin/pilot-xfer` when it exists. On Linux, use the ke
 
 Verified: `pilot-xfer -p usb: -l` lists the Visor Neo's databases from macOS on Apple Silicon. The Visor is behind a USB hub, so a hub works.
 
+## The world map
+
+`resources/VisorMeshWorld.pdb` is a basic map of the world, which `make rom` puts on the module with the app. Without the module, `make install-world` HotSyncs it with the app (324 KB of memory). `make world-map` makes it again from Natural Earth's data; it needs [uv](https://docs.astral.sh/uv/). The format is described in `tools/make_world_map.py`.
+
 ## A map of your own area
 
 The Map screen's basemap is a separate database, `VisorMeshMap.pdb`. `make map` builds the Philadelphia one. For any other place, run the Map Picker. It works on macOS, Windows and Linux, and needs only Python 3:

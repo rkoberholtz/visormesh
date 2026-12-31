@@ -2,12 +2,13 @@
 """Builds the SB-LoRa module's flash image: what the Visor needs to find at the
 start of csSlot0 to mount the module and run its Welcome app.
 
-    make_rom.py --version N --out image.bin [--chunks DIR] INSTALLER.prc APP.prc:TYPE
+    make_rom.py --version N --out image.bin [--chunks DIR] INSTALLER.prc APP.prc:TYPE [MAP.pdb]
 
 A PRC given as FILE:TYPE goes in under that database type instead of its own.
 VisorMesh is stored as 'VMap', not 'appl', so the Visor never runs it from the
 module: its interrupt handler has to be in RAM (module/installer.c copies it
-there). --chunks also writes the image as RomI resources for the updater.
+there). The basic world map goes in as it is, and is read where it lies.
+--chunks also writes the image as RomI resources for the updater.
 
 The layout is that of Handspring's MakeROM (Handspring_SDK.zip, Handspring
 Tools/MakeROM/Src): card header, store header, RAM block list, heap list, one
@@ -22,7 +23,7 @@ import struct
 import sys
 
 HDR_OFFSET = 0x08000000     # csSlot0 - the card's logical base; the updater checks it
-MAX_SIZE = 0x80000          # above this is the SB-LoRa Test's spare sector (sb_flash.h)
+MAX_SIZE = 0xE0000          # above this is the SB-LoRa Test's sector once there's an image (sb_flash.h)
 CHUNK = 0x8000              # ROM_CHUNK in module/rom_write.h
 ACCESS_NS = '250'           # for the slower of the flash and the UART; the slot's most is 300
 CARD_SIG, STORE_SIG = 0xFEEDBEEF, 0xFEEDFACE
@@ -42,12 +43,10 @@ def crc16(data, crc=0):
 
 
 class Prc:
-    """A resource database read from a .prc file."""
+    """A database read from a .prc or .pdb file: resources as (type, id, data), records as (attributes, unique ID, data)."""
     def __init__(self, data, newtype=None):
         self.header = bytearray(data[:72])
         self.attributes = struct.unpack('>H', data[32:34])[0]
-        if not self.attributes & RSRC_DB:
-            raise ValueError('not a resource database')
         if data[52:60] != bytes(8):
             raise ValueError('app info and sort info blocks are not supported')
         if newtype:
@@ -56,10 +55,17 @@ class Prc:
         self.type, self.creator = bytes(self.header[60:64]), bytes(self.header[64:68])
         self.version = struct.unpack('>H', data[34:36])[0]
         count = struct.unpack('>H', data[76:78])[0]
-        entries = [struct.unpack('>4sHI', data[78 + 10 * i:88 + 10 * i]) for i in range(count)]
+        if self.attributes & RSRC_DB:
+            entries = [struct.unpack('>4sHI', data[78 + 10 * i:88 + 10 * i]) for i in range(count)]
+        else:
+            entries = [(data[82 + 8 * i], bytes(data[83 + 8 * i:86 + 8 * i]), struct.unpack('>I', data[78 + 8 * i:82 + 8 * i])[0])
+                       for i in range(count)]
         if not entries:
-            raise ValueError('no resources')
+            raise ValueError('nothing in it')
         ends = [e[2] for e in entries[1:]] + [len(data)]
+        if any(end <= e[2] for e, end in zip(entries, ends)):
+            raise ValueError('an empty resource or record, or offsets out of order')
+        self.entry = 10 if self.attributes & RSRC_DB else 8
         self.resources = [(t, i, bytes(data[at:end])) for (t, i, at), end in zip(entries, ends)]
 
 
@@ -109,7 +115,7 @@ def build(dbs, version, name='SB-LoRa', manuf='VisorMesh', date=0):
     dir_len = 6 + 4 * len(dbs)
     heap_size = 16 + 8 + 4 + chunk_size(dir_len)
     for db in dbs:
-        heap_size += chunk_size(80 + 10 * len(db.resources))
+        heap_size += chunk_size(80 + db.entry * len(db.resources))
         heap_size += sum(chunk_size(len(r[2])) for r in db.resources)
     size = HEAP_AT + heap_size + len(tok)
     if size > MAX_SIZE:
@@ -119,14 +125,16 @@ def build(dbs, version, name='SB-LoRa', manuf='VisorMesh', date=0):
     dir_id = heap.alloc(bytes(dir_len), MGR, at_end=True)
     ids = []
     for db in dbs:
-        hdr = bytearray(80 + 10 * len(db.resources))
+        hdr = bytearray(80 + db.entry * len(db.resources))
         hdr[:72] = db.header
         hdr[32:34] = struct.pack('>H', db.attributes | READ_ONLY)
         hdr[76:78] = struct.pack('>H', len(db.resources))
         hdr_id = heap.alloc(hdr, MGR, at_end=True)
-        for i, (rtype, rid, data) in enumerate(db.resources):
-            at = hdr_id - HDR_OFFSET + 78 + 10 * i
-            im[at:at + 10] = struct.pack('>4sHI', rtype, rid, heap.alloc(data, REC))
+        for i, (kind, rid, data) in enumerate(db.resources):
+            at = hdr_id - HDR_OFFSET + 78 + db.entry * i
+            chunk = heap.alloc(data, REC)
+            im[at:at + db.entry] = struct.pack('>4sHI', kind, rid, chunk) if db.entry == 10 else \
+                struct.pack('>IB3s', chunk, kind, rid)
         ids.append(((db.type, db.creator, -db.version), hdr_id))
     ids = [i for _, i in sorted(ids, key=lambda k: k[0])]     # the OS searches them in this order
     at = dir_id - HDR_OFFSET
@@ -150,7 +158,8 @@ def build(dbs, version, name='SB-LoRa', manuf='VisorMesh', date=0):
 
 
 def check(im):
-    """Reads an image back as the OS would. Returns [(name, type, creator, version, [(type, id, data)])]."""
+    """Reads an image back as the OS would. Returns [(name, type, creator, version, [(type, id, data)])],
+    or (attributes, unique ID, data) for a database of records."""
     def need(ok, what):
         if not ok:
             raise ValueError('bad image: ' + what)
@@ -210,11 +219,17 @@ def check(im):
         db, size = chunk(directory + 6 + 4 * i)
         need(u16(db + 32) & READ_ONLY, 'a writable database')
         count = u16(db + 76)
-        need(size == 80 + 10 * count, 'database header')
         res = []
-        for e in range(db + 78, db + 78 + 10 * count, 10):
-            at, n = chunk(e + 6)
-            res.append((im[e:e + 4], u16(e + 4), im[at:at + n]))
+        if not u16(db + 32) & RSRC_DB:
+            need(size == 80 + 8 * count, 'database header')
+            for e in range(db + 78, db + 78 + 8 * count, 8):
+                at, n = chunk(e)
+                res.append((im[e + 4], im[e + 5:e + 8], im[at:at + n]))
+        else:
+            need(size == 80 + 10 * count, 'database header')
+            for e in range(db + 78, db + 78 + 10 * count, 10):
+                at, n = chunk(e + 6)
+                res.append((im[e:e + 4], u16(e + 4), im[at:at + n]))
         out.append((im[db:db + 32].split(b'\0')[0].decode('latin1'), im[db + 60:db + 64],
                     im[db + 64:db + 68], u16(db + 34), res))
     return out

@@ -42,6 +42,7 @@ typedef Boolean (*HsCardEvtHandlerPtr)(UInt32 cardParam, UInt16 evtNum, UInt16 e
 #define hsSelCardAttrGet       0x6
 #define hsSelCardAttrSet       0x7
 #define hsSelCardEventPost     0x8
+#define hsSelPrvErrCatchListP  0x9
 #define hsSelEvtResetAutoOffTimer 0x14
 
 /* Two levels so table/vector/selector are macro-expanded before _Str. */
@@ -59,11 +60,35 @@ Err HsCardAttrSet(UInt16 cardNo, UInt16 attr, void *valueP)
 Err HsDatabaseCopy(UInt16 srcCard, LocalID srcID, UInt16 dstCard, const Char *name, UInt32 flags,
                    const Char *tmpName, LocalID *dstID)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelDatabaseCopy);
+MemPtr *HsPrvErrCatchListP(void)
+	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelPrvErrCatchListP);
 /* From an interrupt handler only with *sysAwakeP true. */
 Err HsCardEventPost(UInt16 cardNo, UInt16 evtNum, UInt16 evtParam)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelCardEventPost);
 /* How long to stay awake after an interrupt (-1: the auto-off time), and whether to turn the screen on. */
 Err HsEvtResetAutoOffTimer(Int32 stayAwakeTicks, Boolean userOn)
 	VM_HS_SEL_TRAP(sysTrapOEMDispatch, hsSelEvtResetAutoOffTimer);
+
+/*
+ * For code that reads the module: if it's pulled out meanwhile, the catch block
+ * runs, instead of the OS ending the app. As in HsExt.h. Never return or jump
+ * out of either block, and declare variables used in or after the catch volatile.
+ *   HsCardErrTry { ... } HsCardErrCatch { ... } HsCardErrEnd
+ */
+#define HsCardErrTry                                                            \
+	{                                                                       \
+		ErrExceptionType _tryObject;                                    \
+		MemPtr *volatile _listP = HsPrvErrCatchListP();                 \
+		_tryObject.err = 0;                                             \
+		_tryObject.nextP = (ErrExceptionPtr)*_listP;                    \
+		*_listP = (MemPtr)&_tryObject;                                  \
+		if (ErrSetJump(_tryObject.state) == 0) {
+#define HsCardErrCatch                                                          \
+			*_listP = (MemPtr)_tryObject.nextP;                     \
+		} else {                                                        \
+			*_listP = (MemPtr)_tryObject.nextP;
+#define HsCardErrEnd                                                            \
+		}                                                               \
+	}
 
 #endif

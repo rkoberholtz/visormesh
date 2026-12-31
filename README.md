@@ -55,6 +55,7 @@ The Palm OS client, in [palm-client/](palm-client/README.md): conversations, cha
 
 - **Over HotSync:** install `visormesh.prc` like any Palm app. Each release has a built copy, and `make` in `palm-client/` builds one ([how](palm-client/README.md#build)).
 - **On the module:** VM Updater writes the app to the SB-LoRa module's flash, so it installs and opens when the module goes in. `make rom` builds it, and releases from v0.3.1 on include it.
+- **A map of the world** comes with the module: coasts, borders and cities, with main roads and rivers in the lower 48 states and southern Canada. The Map screen uses it when there's no map of your own area, and Map > Local/World Map switches between them.
 - **A map of your own area** is a separate database, made with the [Map Picker](#map-picker).
 
 ### Screenshots
@@ -111,7 +112,7 @@ The default map's four zooms, over central Philadelphia. These are drawn from th
 |---|---|---|---|
 | ![Zoom 10: main roads and rivers](docs/images/map-zoom-10.png) | ![Zoom 11](docs/images/map-zoom-11.png) | ![Zoom 12](docs/images/map-zoom-12.png) | ![Zoom 13: every street](docs/images/map-zoom-13.png) |
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The world map is made from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain.
 
 ## PCB
 

@@ -16,7 +16,7 @@ static int failures;
 } while (0)
 
 #define CS0   0x28000000UL
-#define SPARE (SB_FLASH_SPARE >> 1)
+static UInt32 SPARE = SB_FLASH_SPARE >> 1;     /* the sector the test should use */
 #define SECT  (SB_FLASH_SECTOR >> 1)
 
 static UInt16 mem[0x100000];   /* words */
@@ -178,6 +178,18 @@ static void Image(void)
 		mem[i] = (UInt16)rand();
 }
 
+/* As VM Updater writes it: a card header at the start, the world map past the middle of the chip. */
+static void Programmed(void)
+{
+	UInt32 i;
+
+	srand(3);
+	for (i = 0; i < (SB_FLASH_LAST >> 1); i++)
+		mem[i] = (UInt16)rand();
+	mem[4] = 0xFEED;
+	mem[5] = 0xBEEF;
+}
+
 static void test_id(void)
 {
 	UInt16 id[2];
@@ -214,6 +226,46 @@ static void test_good(void)
 		CHECK(!idMode && !stuck);
 		CHECK(Test(&bad) == SB_FLASH_OK);     /* Run Again */
 	}
+}
+
+/* With an image there the test moves to the top sector, and still finds a bad line. */
+static void test_programmed(void)
+{
+	static UInt16 before[0x100000];
+	UInt32 bad;
+	UInt8 r;
+	int d, line;
+
+	SPARE = SB_FLASH_LAST >> 1;
+	for (d = 0; d < 2; d++) {
+		UInt16 dev = d ? SB_FLASH_AL016 : SB_FLASH_AL008;
+
+		Chip(dev);
+		Programmed();
+		memcpy(before, mem, sizeof(before));
+		CHECK(Test(&bad) == SB_FLASH_OK && bad == 0 && lowest == 0 && programs == 31);
+		CHECK(memcmp(before, mem, sizeof(before)) == 0);
+		for (line = 11; line < (d ? 20 : 19); line++) {
+			Chip(dev);
+			Programmed();
+			memcpy(before, mem, sizeof(before));
+			addrLow = 1UL << line;
+			r = Test(&bad);
+			CHECK(r != SB_FLASH_OK);
+			CHECK(memcmp(before, mem, sizeof(before)) == 0);      /* never at the image's cost */
+			Chip(dev);
+			Programmed();
+			memcpy(before, mem, sizeof(before));
+			addrHigh = 1UL << line;
+			CHECK(Test(&bad) != SB_FLASH_OK);
+			CHECK(memcmp(before, mem, sizeof(before)) == 0);
+		}
+	}
+	Chip(SB_FLASH_AL008);
+	Programmed();
+	mem[SPARE + 100] = 0x1234;
+	CHECK(Test(&bad) == SB_FLASH_USED && programs == 0 && erases == 0);
+	SPARE = SB_FLASH_SPARE >> 1;
 }
 
 /* Whatever is in the sector stays, unless it's what this test writes. */
@@ -382,6 +434,7 @@ int main(void)
 	test_pins();
 	test_id();
 	test_good();
+	test_programmed();
 	test_used();
 	test_data_lines();
 	test_addr_lines();
