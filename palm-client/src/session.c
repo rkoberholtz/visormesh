@@ -22,7 +22,6 @@
 #include "reactions.h"
 #include "reaction_fmt.h"
 #include "protocol2.h"
-#include "utc.h"
 #include "packets_form.h"
 #include "blocks.h"
 #include "mcoimg.h"
@@ -63,8 +62,7 @@ static UInt16 gRxPos, gRxLen;
  * The Visor's clock is local time with no time zone (Palm OS 3.5), so the
  * offset to UTC is an app preference. Everything stored and sent is UTC.
  */
-static Int32 gUtcOffsetSecs = 0;      /* local minus UTC; 0 while it's unknown */
-static Boolean gUtcKnown = false;
+static Int32 gUtcOffsetSecs = 0;      /* local minus UTC */
 
 static void NoteSound(UInt8 kind, const VmMessage *m);
 static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m);
@@ -93,13 +91,12 @@ static UInt8 gScopeKey[VM_SCOPE_KEY_SIZE];
 
 void SessionSetUtcOffset(Int16 minutes)
 {
-	gUtcKnown = minutes != VM_UTC_UNKNOWN;
-	gUtcOffsetSecs = gUtcKnown ? (Int32)minutes * 60 : 0;
+	gUtcOffsetSecs = (Int32)minutes * 60;
 }
 
 Int16 SessionUtcOffset(void)
 {
-	return gUtcKnown ? (Int16)(gUtcOffsetSecs / 60) : VM_UTC_UNKNOWN;
+	return (Int16)(gUtcOffsetSecs / 60);
 }
 
 UInt32 SessionNow(void)
@@ -363,9 +360,6 @@ void SessionSyncClock(void)
 		return;
 	gRadioTime = radio;
 	gRadioTimeAt = TimGetSeconds();
-	gClockMismatch = false;
-	if (!gUtcKnown)
-		return;            /* ours could be hours off, and the radio's can't be set back */
 	/*
 	 * The radio's clock can only move forward, so a wrong Visor date (a slip in
 	 * the date picker set it 11 months ahead once) can't be undone short of a
@@ -387,8 +381,6 @@ UInt8 SessionSetClock(void)
 	UInt32 radio, now = SessionNow();
 	UInt16 len = VmBuildGetTime(frame, sizeof(frame));
 
-	if (!gUtcKnown)
-		return VM_CLOCK_FAILED;     /* the caller asks first (UtcEnsure) */
 	if (Request(frame, len, VM_RESP_CURR_TIME, 2) != errNone ||
 	    !VmParseCurrTime(gDecoder.payload, gDecoder.len, &radio))
 		return VM_CLOCK_FAILED;

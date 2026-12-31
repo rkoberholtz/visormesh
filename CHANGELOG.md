@@ -10,10 +10,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 - Releases include VM Updater (`VMUpdater-<version>.prc`), which writes VisorMesh to an SB-LoRa rev 2 module's flash. Until now it had to be built.
 
-### Fixed
-
-- The radio's clock could be set hours off: with no UTC offset saved, VisorMesh used 0 without saying so and sent local time as UTC. It now asks for the offset when it connects, and doesn't set the radio's clock until it has one. If yours was saved as 0, it asks once more.
-
 ## [0.3] - 2026-12-27
 
 ### Added

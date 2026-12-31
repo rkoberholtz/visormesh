@@ -122,7 +122,7 @@ Err     SessionGetContacts(UInt32 since, SessionContactFn fn, void *ctx, UInt32 
 UInt32  SessionNow(void);
 /* A UTC Unix time as the Visor's local clock reads it (for TimSecondsToDateTime). */
 UInt32  SessionLocalPalm(UInt32 utc);
-/* Local time minus UTC, in minutes (e.g. -300 for EST), or VM_UTC_UNKNOWN (utc.h): then the radio's clock is never set. */
+/* Local time minus UTC, in minutes (e.g. -300 for EST). */
 void    SessionSetUtcOffset(Int16 minutes);
 Int16   SessionUtcOffset(void);
 /* Sets the radio's clock to ours (UTC) if it's behind; it can only move forward. */

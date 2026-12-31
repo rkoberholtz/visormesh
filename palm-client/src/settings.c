@@ -11,7 +11,6 @@
 #include "session.h"
 #include "settings.h"
 #include "app.h"
-#include "utc.h"
 
 /* In the fourth code segment: see sections.h for the rules. */
 static void *GetObject(FormType *form, UInt16 id) VM_SECT4;
@@ -23,6 +22,8 @@ static void SelectHashSize(FormType *form, UInt8 bytes) VM_SECT4;
 static UInt8 SelectedHashSize(FormType *form) VM_SECT4;
 static void SetRadioFields(FormType *form, UInt32 freqKHz, UInt32 bwHz, UInt8 sf, UInt8 cr) VM_SECT4;
 static Int16 FindPreset(UInt32 freqKHz, UInt32 bwHz, UInt8 sf, UInt8 cr) VM_SECT4;
+static void FormatUtcOffset(Char *out, Int16 minutes) VM_SECT4;
+static Boolean ParseUtcOffset(const Char *s, Int16 *minutes) VM_SECT4;
 static void InitForm(FormType *form) VM_SECT4;
 static void ApplyPreset(FormType *form, UInt16 index) VM_SECT4;
 static Boolean Send(FormType *form, const UInt8 *frame, UInt16 len, const Char *what) VM_SECT4;
@@ -115,6 +116,37 @@ static Int16 FindPreset(UInt32 freqKHz, UInt32 bwHz, UInt8 sf, UInt8 cr)
 	return -1;
 }
 
+/* Minutes to hours: -300 -> "-5", 330 -> "5.5", 345 -> "5.75". */
+static void FormatUtcOffset(Char *out, Int16 minutes)
+{
+	UInt16 m = (UInt16)(minutes < 0 ? -minutes : minutes);
+	Char digits[8];
+
+	VmFormatDecimal(digits, (UInt32)m * 100 / 60, 2);
+	StrPrintF(out, "%s%s", minutes < 0 ? "-" : "", digits);
+}
+
+/* "-5", "+5.5", "5.75" (quarter hours) to minutes, -12..+14 h. */
+static Boolean ParseUtcOffset(const Char *s, Int16 *minutes)
+{
+	Boolean neg = false;
+	UInt32 hundredths;
+
+	if (*s == '-' || *s == '+') {
+		neg = *s == '-';
+		s++;
+	}
+	if (!VmParseDecimal(s, 2, &hundredths) || hundredths % 25 != 0 || hundredths > 1400)
+		return false;
+	*minutes = (Int16)(hundredths * 60 / 100);
+	if (neg) {
+		if (*minutes > 720)
+			return false;
+		*minutes = -*minutes;
+	}
+	return true;
+}
+
 static void InitForm(FormType *form)
 {
 	const VmSelfInfo *self = SessionSelf();
@@ -136,7 +168,7 @@ static void InitForm(FormType *form)
 	SetRadioFields(form, self->freqKHz, self->bwHz, self->sf, self->cr);
 	StrIToA(buf, self->txPowerDbm);
 	SetFieldText(form, SettingsPowerField, buf);
-	UtcFormat(buf, SessionUtcOffset());
+	FormatUtcOffset(buf, SessionUtcOffset());
 	SetFieldText(form, SettingsUtcField, buf);
 	SelectHashSize(form, (UInt8)(dev->pathHashMode + 1));
 	if (!dev->hasPathHashMode) {
@@ -230,7 +262,7 @@ static Boolean Save(FormType *form)
 		return false;
 	}
 
-	if (!UtcParse(GetFieldText(form, SettingsUtcField), &utcOffset)) {
+	if (!ParseUtcOffset(GetFieldText(form, SettingsUtcField), &utcOffset)) {
 		ShowError("UTC offset: hours from -12 to +14, e.g. -5 or 5.5.");
 		return false;
 	}

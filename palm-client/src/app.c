@@ -3,8 +3,6 @@
 #include "transport.h"
 #include "session.h"
 #include "app.h"
-#include "utc.h"
-#include "utc_form.h"
 #include "sounds.h"
 #include "mutes.h"
 #include "scopes.h"
@@ -16,7 +14,7 @@ Boolean gAppAutoConnectTried = false;
 typedef struct {
 	UInt16 version;
 	UInt32 port;       /* VM_PORT_USB, VM_PORT_SERIAL or VM_PORT_SBLORA */
-	Int16  utcOffset;  /* local minus UTC, minutes, or VM_UTC_UNKNOWN */
+	Int16  utcOffset;  /* local minus UTC, minutes */
 } AppPrefs;
 
 void AppOpenConversation(const VmConv *conv)
@@ -29,6 +27,7 @@ void AppLoadPrefs(void)
 {
 	AppPrefs prefs;
 	UInt16 size = sizeof(prefs);
+	Int32 west;
 	UInt32 base, csSize;
 
 	SoundsLoad();
@@ -36,7 +35,7 @@ void AppLoadPrefs(void)
 	ScopesLoad();
 	PinsLoad();
 	if (PrefGetAppPreferences(VM_CREATOR, VM_PREFS_ID, &prefs, &size, true) != noPreferenceFound &&
-	    size == sizeof(prefs) && (prefs.version == VM_PREFS_VERSION || prefs.version == 2)) {
+	    size == sizeof(prefs) && prefs.version == VM_PREFS_VERSION) {
 		/*
 		 * Slot only while the OS reports a module: with the slot empty, the
 		 * first bus read at csSlot0 is a bus error that resets the Visor, and
@@ -45,10 +44,15 @@ void AppLoadPrefs(void)
 		 */
 		if (prefs.port != VM_PORT_SBLORA || SbSlotState(&base, &csSize) == SB_SLOT_READY)
 			TransportSetPort(prefs.port);
-		SessionSetUtcOffset(UtcFromPrefs(prefs.version, prefs.utcOffset));
+		SessionSetUtcOffset(prefs.utcOffset);
 		return;
 	}
-	SessionSetUtcOffset(VM_UTC_UNKNOWN);     /* AppConnect asks */
+	/*
+	 * No saved offset yet: start from the system's, if it's a real zone. The
+	 * Neo's held 1140 (19 h), which made times 19 h off; ignore anything past +-14 h.
+	 */
+	west = (Int32)PrefGetPreference(prefMinutesWestOfGMT);
+	SessionSetUtcOffset(west >= -840 && west <= 720 ? (Int16)-west : 0);
 }
 
 void AppSavePrefs(void)
@@ -94,7 +98,6 @@ Err AppConnect(AppStatusFn status, Boolean quiet)
 
 	if (SessionIsConnected())
 		return errNone;
-	UtcEnsure();      /* if cancelled, connect anyway: the radio's clock is left alone */
 	if (status)
 		status("Connecting...");
 	err = SessionConnect();

@@ -821,24 +821,6 @@ BEGIN
   BUTTON "Cancel" ID ShareCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
 END
 
-FORM ID UtcForm AT (2 40 156 118)
-MODAL
-DEFAULTBTNID UtcCancelButton
-BEGIN
-  TITLE "Time Zone"
-  LABEL "The Visor's clock has no time" AUTOID AT (5 15)
-  LABEL "zone. How far is it from UTC?" AUTOID AT (5 26)
-  LABEL "UTC offset:" AUTOID AT (5 41) FONT 1
-  FIELD ID UtcOffsetField AT (68 41 32 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 6
-  LABEL "hours" AUTOID AT (104 41)
-  LABEL "New York is -5, in summer -4." AUTOID AT (5 57)
-  LABEL "Until it's set, the radio's" AUTOID AT (5 71)
-  LABEL "clock is left alone." AUTOID AT (5 82)
-  BUTTON "OK" ID UtcOKButton AT (5 101 36 12)
-  BUTTON "Cancel" ID UtcCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
-  GRAFFITISTATEINDICATOR AT (140 103)
-END
-
 FORM ID ContactShareForm AT (2 29 156 129)
 MODAL
 DEFAULTBTNID ContactShareCancelButton

@@ -1,5 +1,4 @@
 #include "screen_fmt.h"
-#include "utc.h"
 #include "ui/text.h"
 
 /* In the fifth code segment: see sections.h for the rules. */
@@ -166,10 +165,6 @@ void ScrVisorClock(Char *out, const ScrTime *local, Int16 off)
 	out[0] = 0;
 	Put(out, &i, "Visor ");
 	PutDate(out, &i, local, '/', 0);
-	if (off == VM_UTC_UNKNOWN) {
-		Put(out, &i, " (UTC not set)");
-		return;
-	}
 	Put(out, &i, off < 0 ? " (UTC-" : " (UTC+");
 	PutNum(out, &i, a / 60, 1);
 	Put(out, &i, ":");

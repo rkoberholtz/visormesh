@@ -35,7 +35,6 @@
 #include "beam.h"
 #include "blocks.h"
 #include "stale.h"
-#include "utc_form.h"
 #include "sq1_view.h"
 #include "ui/draw.h"
 #include "ui/title.h"
@@ -250,8 +249,6 @@ static void SetRadioClock(void)
 		FrmCustomAlert(NoteAlert, "Connect to the radio first.", "", "");
 		return;
 	}
-	if (!UtcEnsure())
-		return;
 	TimSecondsToDateTime(TimGetSeconds(), &dt);
 	t.month = (UInt8)dt.month;
 	t.day = (UInt8)dt.day;
