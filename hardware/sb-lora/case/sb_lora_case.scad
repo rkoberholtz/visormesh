@@ -16,7 +16,7 @@
 // the base holds the board; the lid covers the parts and the radio boards, carries the antenna pocket, and
 // has a tray on the back, over the slot, for a flat LiPo. The battery cover closes the tray: it slides in
 // from the outer end on two rails and forms the bump's outer face, where the two screws hold it. The base
-// and lid print flat on the split face, the cover on its outer face.
+// and lid print leaning at 45 degrees on a long side, with supports, the cover flat on its outer face (README.md).
 //
 // Render one part with: openscad -D 'part="base"' -o base.stl sb_lora_case.scad  (part = base|lid|cover|both,
 // or test-base|test-lid for the first 15 mm of each, to try J1 and the keying)

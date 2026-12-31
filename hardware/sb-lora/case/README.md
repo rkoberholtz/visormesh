@@ -1,6 +1,6 @@
 # SB-LoRa rev 2 case
 
-A three-part 3D-printed Springboard module shell for the rev 2 board, for FDM printing (PLA or PETG, 0.4 mm nozzle). **Draft:** it hasn't been printed, and the values marked MEASURE in `sb_lora_case.scad` are guesses.
+A three-part 3D-printed Springboard module shell for the rev 2 board, for FDM printing (PLA or PETG, 0.4 mm nozzle). **Draft:** the lid has been printed (in PETG, see [Print settings](#print-settings)), its fit isn't confirmed, and the values marked MEASURE in `sb_lora_case.scad` are guesses.
 
 ![Exploded view from the back: battery cover, lid, base](case-exploded.png)
 
@@ -39,7 +39,7 @@ One sheet per part and one for the assembled case, in millimetres: [base](case-d
 - **The bump:** past the slot opening, a box, flat against the Visor and rounded beyond, holds the XIAO and the Wio above the board. It allows for a XIAO left on its pin header, 2 to 2.5 mm off the board, as on the first one (`xiao_lift`). Past the module's inner face it stands 2.2 mm, for 3 mm of space under the board (`under_h`) for the pin stubs and the battery wires.
 - **The LiPo:** a flat cell (`cell`: a Jauch LP503040JH with protection board, 600 mAh, 5 x 30 x 40 mm, given 42 mm for its leads) lies across the back of the in-slot part, in a tray sunk into the lid as far as the radio boards allow: the cover slides in over them, so their height sets how far the back stands out. It runs from just past the recessed connector end, which goes under the Visor's housing, to the antenna bay. The tray is 47.6 mm wide, inside the slot's lips. Its leads go through the cross wall, at either end, into the antenna bay, then down past the board's edge to the BT1 pads underneath.
 - **Size:** the back is flat from the tray to the bump's end and stands 7.2 mm proud of the Visor's back. Assembled, the case is 54.6 x 86.2 x 15.4 mm at the bump and 13.2 mm over the slot. With the XIAO flat on the board (`xiao_lift = 0`, `screw_l = 10`) it's 1.65 mm thinner.
-- **Split:** the case splits at the board's top face, and the battery cover is a third part. The base and lid print flat on the split face and the cover on its outer face, with no supports. The lid bears on the board's long edges. The cover slides in from the bump's far end, its two rails running in grooves along the tray's walls, and two M2 x 12 self-tapping screws at the far corners hold all three parts together. The XIAO's USB-C is reached through the far end, by an opening that the cover closes on one side. Seen from the back with the connector end down, it's on the left, over the XIAO.
+- **Split:** the case splits at the board's top face, and the battery cover is a third part. The base and lid print leaning at 45 degrees, with supports, and the cover flat on its outer face without (see [Print settings](#print-settings)). The lid bears on the board's long edges. The cover slides in from the bump's far end, its two rails running in grooves along the tray's walls, and two M2 x 12 self-tapping screws at the far corners hold all three parts together. The XIAO's USB-C is reached through the far end, by an opening that the cover closes on one side. Seen from the back with the connector end down, it's on the left, over the XIAO.
 - **Antenna:** a pocket for a 42 x 10 mm 915 MHz FPC antenna on the lid's ceiling, over the radio boards, fed from the Wio's u.FL. The plug reaches about 3 mm past the board's slot opening line, so the radio cavity goes on to the battery tray, 10.7 mm past the line, 44.4 mm wide and down to the board: the antenna bay (`bay_x`, `bay_y0`), which also holds the antenna's 50 mm of wire.
 
 ## Before printing the real case
@@ -54,4 +54,22 @@ One sheet per part and one for the assembled case, in millimetres: [base](case-d
 
 ## Print settings
 
-0.2 mm layers, 4 perimeters (the bump walls are 1.6 mm), 20% infill. The base and lid print split face down, the cover outer face down.
+0.2 mm layers, 4 perimeters (the bump walls are 1.6 mm), 20% infill.
+
+**Base and lid: on a long side, leaning at 45 degrees, with supports.** The lid printed successfully this way in PETG on a Bambu Lab X1 Carbon. The base hasn't been confirmed.
+
+1. Stand the part on one of its 86 mm long sides, then tilt it 45 degrees about that side. In Bambu Studio: Lay on Face, then Rotate. It should be about 46 mm tall (lid) or 42 mm (base), with its full length along the bed.
+2. Turn on supports, and use an outer brim of about 6 mm.
+3. In PETG, use dry filament and a clean textured plate at 75-80 °C.
+4. Afterwards, clear any support from the rail grooves, the J1 pocket and the keying, and go gently around the 0.7 mm wall over J1.
+
+Either way up works out in the slicer. These use the least support (X1C 0.20 mm Standard profile in OrcaSlicer, PLA, tree supports), but which way up the successful lid was isn't recorded:
+
+| Part | Split face | Tree supports | The other way up |
+|---|---|---|---|
+| Base | up | 0.3 g | 0.5 g |
+| Lid | down | 0.4 g | 0.7 g |
+
+**What didn't work:** the lid standing on its outer end, 86 mm tall. It failed repeatedly about a third of the way up, when the tall, thin tree supports came off the bed. Don't print the base or lid flat on the split face without supports either: the board pocket and radio cavity are then ceilings about 47 mm wide.
+
+**Cover:** flat, outer face down, no supports.
