@@ -5,7 +5,7 @@
 #include "contact_form.h"
 #include "session.h"
 #include "map_geo.h"
-#include "map_rows.h"
+#include "map_vec.h"
 #include "neigh.h"
 #include "map_form.h"
 #include "ui/draw.h"
@@ -18,7 +18,10 @@ static void EndMap(void) VM_SECT4;
 static void OtherMap(void) VM_SECT4;
 static void CentreOnNodes(void) VM_SECT4;
 static void LoadNodes(void) VM_SECT4;
+static BitmapType *NewTile(UInt16 *slot) VM_SECT4;
 static BitmapType *Tile(UInt16 rec) VM_SECT4;
+static BitmapType *WorldTile(Int32 col, Int32 row) VM_SECT4;
+static void DrawCities(const RectangleType *r, Int32 vx, Int32 vy) VM_SECT4;
 static BitmapType *Enlarged(Int32 col, Int32 row) VM_SECT4;
 static void ClampCenter(void) VM_SECT4;
 static void Draw(void) VM_SECT4;
@@ -39,6 +42,11 @@ static Int32 FloorDiv(Int32 a, Int32 b) VM_SECT4;
 #define MAP_PREFS_ID    5
 #define WORLD_PREFS_ID  11     /* the views are kept apart: they're in each map's own pixels */
 #define MAP_PREFS_VER   1
+#define WORLD_PREFS_VER 2      /* 1: a test version, with another closest zoom */
+#define WORLD_ZOOM      8      /* its first view: about 75 km across */
+#define WORLD_NAMES     9      /* nodes are named from here */
+#define MAX_CITIES      24
+#define CITY_MARGIN     90     /* about the longest name */
 
 #define HIDE_BASEMAP    0x01   /* plain white under the nodes, to see them better */
 #define HIDE_LINES      0x02   /* the repeater neighbour lines */
@@ -71,10 +79,10 @@ static VmMapHeader gH;
 static UInt32      gOldDepth = 0;
 static Boolean     gDepthSet = false;
 
-static struct { UInt16 rec; BitmapType *bmp; } gCache[CACHE_TILES];
+static struct { UInt32 key; BitmapType *bmp; } gCache[CACHE_TILES];
 static UInt16 gCacheNext;
 #ifdef VM_MAP_TIMING
-static UInt16 gUnpacked;          /* tiles unpacked by this Draw */
+static UInt16 gUnpacked;          /* tiles unpacked or drawn by this Draw */
 #endif
 static BitmapType *gBig = NULL;   /* Enlarged()'s tile */
 
@@ -125,7 +133,7 @@ static Boolean OpenMap(void)
 		return false;
 	}
 	for (i = 0; i < CACHE_TILES; i++) {
-		gCache[i].rec = 0;
+		gCache[i].key = 0;
 		gCache[i].bmp = NULL;
 	}
 	gCacheNext = 0;
@@ -133,7 +141,7 @@ static Boolean OpenMap(void)
 	/* the last view, or the whole map at its widest zoom */
 	gFresh = false;
 	if (PrefGetAppPreferences(VM_CREATOR, gWorld ? WORLD_PREFS_ID : MAP_PREFS_ID, &prefs, &size, true) != noPreferenceFound &&
-	    size == sizeof(prefs) && prefs.version == MAP_PREFS_VER && prefs.zi < gH.zoomCount) {
+	    size == sizeof(prefs) && prefs.version == (gWorld ? WORLD_PREFS_VER : MAP_PREFS_VER) && prefs.zi < gH.zoomCount) {
 		gZi = prefs.zi;
 		gHide = prefs.hide;
 		gCx = prefs.cx;
@@ -175,7 +183,7 @@ static void SaveView(void)
 {
 	MapPrefs prefs;
 
-	prefs.version = MAP_PREFS_VER;
+	prefs.version = gWorld ? WORLD_PREFS_VER : MAP_PREFS_VER;
 	prefs.zi = gZi;
 	prefs.hide = gHide;
 	prefs.cx = gCx;
@@ -233,7 +241,8 @@ static void CentreOnNodes(void)
 	}
 	gCx = x;
 	gCy = y;
-	gZi = gH.zoomCount - 1;
+	while (gZi + 1 < gH.zoomCount && gH.zooms[gZi].z < WORLD_ZOOM)
+		gZi++;
 	ClampCenter();
 }
 
@@ -282,56 +291,145 @@ static void OtherMap(void)
 	FrmUpdateForm(MapForm, frmRedrawUpdateCode);
 }
 
+/* The cache slot to use next, with a bitmap in it and marked empty; NULL if there's no memory. */
+static BitmapType *NewTile(UInt16 *slot)
+{
+	UInt16 i = gCacheNext, err;
+
+	gCacheNext = (gCacheNext + 1) % CACHE_TILES;
+	gCache[i].key = 0;
+	if (!gCache[i].bmp)
+		gCache[i].bmp = BmpCreate(VM_MAP_TILE, VM_MAP_TILE, gH.bpp, NULL, &err);
+	*slot = i;
+	return gCache[i].bmp;
+}
+
 /* A decoded tile, from a small cache; NULL for a blank one or on error. */
 static BitmapType *Tile(UInt16 rec)
 {
 	MemHandle h;
 	const UInt8 *src;
 	BitmapType *bmp;
-	UInt16 i, err;
-	UInt8 grey = 0;
-	Boolean fill;
+	UInt16 i;
 	UInt32 bytes = (UInt32)VM_MAP_TILE * VM_MAP_TILE * gH.bpp / 8;
 	Boolean ok;
 
 	if (rec == 0)
 		return NULL;                       /* outside the zoom's area (record 0 is the header) */
 	for (i = 0; i < CACHE_TILES; i++)
-		if (gCache[i].rec == rec)
+		if (gCache[i].key == rec)
 			return gCache[i].bmp;
 	h = DmQueryRecord(gDb, rec);
-	if (!h || !MemHandleSize(h))
+	if (!h || MemHandleSize(h) <= 1)
+		return NULL;                       /* an all-white tile */
+	if ((bmp = NewTile(&i)) == NULL)
 		return NULL;
-	fill = MemHandleSize(h) == 1;              /* all one grey: that byte */
-	if (fill) {
-		grey = *(const UInt8 *)MemHandleLock(h);
-		MemHandleUnlock(h);
-		if (!grey)
-			return NULL;
-	}
-	i = gCacheNext;
-	gCacheNext = (gCacheNext + 1) % CACHE_TILES;
-	if (!gCache[i].bmp) {
-		gCache[i].bmp = BmpCreate(VM_MAP_TILE, VM_MAP_TILE, gH.bpp, NULL, &err);
-		if (!gCache[i].bmp)
-			return NULL;
-	}
-	bmp = gCache[i].bmp;
 	src = (const UInt8 *)MemHandleLock(h);
-	if (fill) {
-		MemSet(BmpGetBits(bmp), (Int32)bytes, grey);
-		ok = true;
-	} else if (gH.codes) {
-		ok = VmMapUnpackRows(src, MemHandleSize(h), gH.codes, (UInt8 *)BmpGetBits(bmp));
-	} else {
-		ok = VmUnpackBits(src, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp), bytes);
-	}
-#ifdef VM_MAP_TIMING
-	gUnpacked += !fill;
-#endif
+	ok = VmUnpackBits(src, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp), bytes);
 	MemHandleUnlock(h);
-	gCache[i].rec = ok ? rec : 0;
+	if (ok)
+		gCache[i].key = rec;
+#ifdef VM_MAP_TIMING
+	gUnpacked++;
+#endif
 	return ok ? bmp : NULL;
+}
+
+/* A tile of the world map, drawn from its lines; NULL outside it. */
+static BitmapType *WorldTile(Int32 col, Int32 row)
+{
+	VmMapCells cells;
+	MemHandle h;
+	const UInt8 *rec;
+	BitmapType *bmp;
+	UInt16 i, slot;
+	UInt8 x, y;
+	UInt32 key;
+
+	if (!VmMapVecCells(&gH, gZi, col, row, &cells))
+		return NULL;
+	key = (UInt32)(gZi + 1) << 28 | (UInt32)row << 14 | (UInt32)col;
+	for (i = 0; i < CACHE_TILES; i++)
+		if (gCache[i].key == key)
+			return gCache[i].bmp;
+	if ((bmp = NewTile(&slot)) == NULL)
+		return NULL;
+	MemSet(BmpGetBits(bmp), VM_MAP_TILE_BYTES, 0);
+	for (y = 0; y < cells.n; y++) {
+		h = DmQueryRecord(gDb, cells.level->first + cells.row + y);
+		if (!h)
+			continue;
+		rec = (const UInt8 *)MemHandleLock(h);
+		for (x = 0; x < cells.n; x++)
+			VmMapVecDraw(&cells, x, y, gH.zooms[gZi].z, rec, MemHandleSize(h), (UInt8 *)BmpGetBits(bmp));
+		MemHandleUnlock(h);
+	}
+	gCache[slot].key = key;
+#ifdef VM_MAP_TIMING
+	gUnpacked++;
+#endif
+	return bmp;
+}
+
+/*
+ * The world map's cities: the ones for this zoom, the larger first, leaving
+ * out names that would run into one already there.
+ */
+static void DrawCities(const RectangleType *r, Int32 vx, Int32 vy)
+{
+	RectangleType names[MAX_CITIES], o;
+	UInt16 n = 0, i, slice, last;
+	const VmMapZoom *zoom = &gH.zooms[gZi];
+	VmMapCity c;
+	MemHandle h;
+	const UInt8 *rec;
+	UInt32 at;
+	Int32 x, y, left, right;
+	Int16 up = (Int16)zoom->z - VM_MAP_CITY_ZOOM;
+	Coord sx, sy;
+	Boolean clear;
+
+	FntSetFont(vmSmallFont);
+	/* from far enough left that a name reaching into view is there */
+	left = vx + zoom->ox - CITY_MARGIN;
+	right = vx + zoom->ox + r->extent.x;
+	left = up >= 0 ? left >> up : left << -up;
+	right = up >= 0 ? right >> up : right << -up;
+	slice = left < 0 ? 0 : (UInt16)(left >> 12);           /* 65536 pixels in VM_MAP_CITY_SLICES */
+	last = right < 0 ? 0 : right >= 65536 ? VM_MAP_CITY_SLICES - 1 : (UInt16)(right >> 12);
+	for (; slice <= last; slice++) {
+		h = DmQueryRecord(gDb, gH.firstCity + slice);
+		if (!h)
+			continue;
+		rec = (const UInt8 *)MemHandleLock(h);
+		at = 0;
+		while (n < MAX_CITIES && VmMapVecCity(rec, MemHandleSize(h), &at, &c) && c.zoom <= zoom->z) {
+			if (c.x < left || c.x > right)
+				continue;
+			x = (up >= 0 ? c.x << up : c.x >> -up) - zoom->ox - vx;
+			y = (up >= 0 ? c.y << up : c.y >> -up) - zoom->oy - vy;
+			if (y < -2 || y > r->extent.y + 2)
+				continue;
+			sx = r->topLeft.x + (Coord)x;
+			sy = r->topLeft.y + (Coord)y;
+			names[n].topLeft.x = sx - 1;
+			names[n].topLeft.y = sy - gUiFontHeight / 2;
+			names[n].extent.x = FntCharsWidth(c.name, c.len) + 5;
+			names[n].extent.y = gUiFontHeight;
+			clear = true;
+			for (i = 0; i < n && clear; i++) {
+				RctGetIntersection(&names[i], &names[n], &o);
+				clear = o.extent.x <= 0 || o.extent.y <= 0;
+			}
+			if (!clear)
+				continue;
+			RctSetRectangle(&o, sx - 1, sy - 1, c.big ? 3 : 2, c.big ? 3 : 2);
+			WinDrawRectangle(&o, 0);
+			Halo(c.name, c.len, sx + 4, names[n].topLeft.y);
+			n++;
+		}
+		MemHandleUnlock(h);
+	}
 }
 
 /*
@@ -461,9 +559,11 @@ static void DrawNodes(const RectangleType *r, Int32 vx, Int32 vy)
 	Int32 x, y;
 	Coord sx, sy, w;
 	Char g;
-	Boolean clear, named = gZi + 2 >= gH.zoomCount;   /* names at the two closest zooms */
+	Boolean clear, named;
 	MapNode *n;
 
+	/* names at the two closest zooms of a local map */
+	named = gH.levelCount ? gH.zooms[gZi].z >= WORLD_NAMES : gZi + 2 >= gH.zoomCount;
 	FntSetFont(vmSmallFont);
 	for (i = 0; i < gNodeCount; i++) {
 		n = &gNodes[i];
@@ -554,8 +654,8 @@ static void Draw(void)
 	BitmapType *bmp;
 	RectangleType t;
 #ifdef VM_MAP_TIMING
-	UInt32 start;
-	Char time[24];
+	UInt32 start, tiles;
+	Char time[40];
 #endif
 
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
@@ -577,9 +677,11 @@ static void Draw(void)
 			t.topLeft.x = r.topLeft.x + (Coord)(col * VM_MAP_TILE - vx);
 			t.topLeft.y = r.topLeft.y + (Coord)(row * VM_MAP_TILE - vy);
 			t.extent.x = t.extent.y = VM_MAP_TILE;
-			rec = VmMapTileRecord(&gH, gZi, col, row);
+			rec = gH.levelCount ? 0 : VmMapTileRecord(&gH, gZi, col, row);
 			if (gHide & HIDE_BASEMAP)
 				bmp = NULL;
+			else if (gH.levelCount)
+				bmp = WorldTile(col, row);
 			else
 				bmp = rec ? Tile(rec) : Enlarged(col, row);
 			if (bmp)
@@ -588,14 +690,19 @@ static void Draw(void)
 				WinEraseRectangle(&t, 0);
 		}
 	}
+#ifdef VM_MAP_TIMING
+	tiles = TimGetTicks();
+#endif
+	if (gH.levelCount && !(gHide & HIDE_BASEMAP))
+		DrawCities(&r, vx, vy);
 	if (!(gHide & HIDE_LINES))
 		DrawNeighbours(&r, vx, vy);
 	DrawNodes(&r, vx, vy);
 	DrawInfo(&r);
 	WinResetClip();
 #ifdef VM_MAP_TIMING
-	start = (TimGetTicks() - start) * 10;          /* 100 ticks a second */
-	StrPrintF(time, "z%d: %d in %ld ms   ", gH.zooms[gZi].z, gUnpacked, start);
+	/* 100 ticks a second: the tiles, then the names and nodes */
+	StrPrintF(time, "z%d: %d in %ld+%ld ms", gH.zooms[gZi].z, gUnpacked, (tiles - start) * 10, (TimGetTicks() - tiles) * 10);
 	FntSetFont(vmSmallFont);
 	RctSetRectangle(&t, FOOTER_X, 148, 160 - FOOTER_X, 12);
 	WinEraseRectangle(&t, 0);

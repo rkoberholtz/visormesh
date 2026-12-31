@@ -1,12 +1,13 @@
 #include "map_geo.h"
-#include "map_rows.h"
 
 #define HDR_FIXED  66      /* '>4sHHBBiiiiIHH32s' */
 #define HDR_ZOOM   16      /* '>BBHHHii' */
+#define HDR_WORLD  4       /* '>BBH', after the world map's levels */
 
 static UInt16 Be16(const UInt8 *p) VM_SECT4;
 static Int32 Be32(const UInt8 *p) VM_SECT4;
 static Int32 Lookup(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int32 v, Boolean *ok) VM_SECT4;
+static Boolean Levels(const UInt8 *p, VmMapHeader *h) VM_SECT4;
 
 static UInt16 Be16(const UInt8 *p)
 {
@@ -18,13 +19,66 @@ static Int32 Be32(const UInt8 *p)
 	return (Int32)(((UInt32)p[0] << 24) | ((UInt32)p[1] << 16) | ((UInt32)p[2] << 8) | p[3]);
 }
 
+/*
+ * The world map's levels, which the header has in place of zooms, and the
+ * zooms it's shown at: all of them cover what the first level does.
+ */
+static Boolean Levels(const UInt8 *p, VmMapHeader *h)
+{
+	UInt8 i, z, low, high;
+	VmMapLevel *l;
+	VmMapZoom *m;
+
+	h->levelCount = h->zoomCount;
+	if (h->bpp != 2 || h->levelCount > VM_MAP_MAX_LEVELS)
+		return 0;
+	for (i = 0; i < h->levelCount; i++) {
+		l = &h->levels[i];
+		l->z = h->zooms[i].z;
+		l->cols = h->zooms[i].cols;
+		l->rows = h->zooms[i].rows;
+		l->first = h->zooms[i].first;
+		l->col0 = h->zooms[i].ox / VM_MAP_TILE;
+		l->row0 = h->zooms[i].oy / VM_MAP_TILE;
+	}
+	low = p[0];
+	high = p[1];
+	h->firstCity = Be16(p + 2);
+	l = &h->levels[0];
+	/* the first level is drawn at half size at most, and none at over 128 times */
+	if (low + 1 < l->z || low > l->z || high < low || high - low >= VM_MAP_MAX_ZOOMS || high > l->z + 9 ||
+	    l->cols > 64 || l->rows > 64)
+		return 0;
+	h->zoomCount = (UInt8)(high - low + 1);
+	for (z = low; z <= high; z++) {
+		m = &h->zooms[z - low];
+		m->z = z;
+		m->first = 0;
+		if (z < l->z) {
+			m->cols = l->cols / 2;
+			m->rows = l->rows / 2;
+			m->ox = l->col0 * VM_MAP_TILE / 2;
+			m->oy = l->row0 * VM_MAP_TILE / 2;
+		} else {
+			m->cols = l->cols << (z - l->z);
+			m->rows = l->rows << (z - l->z);
+			m->ox = (l->col0 * VM_MAP_TILE) << (z - l->z);
+			m->oy = (l->row0 * VM_MAP_TILE) << (z - l->z);
+		}
+	}
+	return 1;
+}
+
 Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 {
 	UInt32 need;
-	UInt16 i;
+	UInt16 i, version;
 	const UInt8 *z;
 
-	if (len < HDR_FIXED || p[0] != 'V' || p[1] != 'M' || p[2] != 'a' || p[3] != 'p' || Be16(p + 4) < 1 || Be16(p + 4) > 2)
+	if (len < HDR_FIXED || p[0] != 'V' || p[1] != 'M' || p[2] != 'a' || p[3] != 'p')
+		return 0;
+	version = Be16(p + 4);
+	if (version != 1 && version != 3)           /* 2 was never released */
 		return 0;
 	if (Be16(p + 6) != VM_MAP_TILE)
 		return 0;
@@ -42,7 +96,8 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 	for (i = 0; i < VM_MAP_ATTR_SIZE; i++)
 		h->attribution[i] = (Char)p[34 + i];
 	h->attribution[VM_MAP_ATTR_SIZE] = 0;
-	need = HDR_FIXED + (UInt32)h->zoomCount * HDR_ZOOM + 4UL * (h->latCount + h->lonCount);
+	need = HDR_FIXED + (UInt32)h->zoomCount * HDR_ZOOM + 4UL * ((UInt32)h->latCount + h->lonCount) +
+	       (version == 3 ? HDR_WORLD : 0);
 	if (len < need || h->step == 0 || h->latCount < 2 || h->lonCount < 2)
 		return 0;
 	for (i = 0; i < h->zoomCount; i++) {
@@ -54,15 +109,10 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h)
 		h->zooms[i].ox = Be32(z + 8);
 		h->zooms[i].oy = Be32(z + 12);
 	}
-	h->latTable = p + HDR_FIXED + h->zoomCount * HDR_ZOOM;
+	h->latTable = p + HDR_FIXED + h->zoomCount * HDR_ZOOM + (version == 3 ? HDR_WORLD : 0);
 	h->lonTable = h->latTable + 4 * h->latCount;
-	h->codes = 0;
-	if (Be16(p + 4) == 2) {
-		if (h->bpp != 2 || len < need + VM_MAP_ROWS_BYTES)
-			return 0;
-		h->codes = h->lonTable + 4 * h->lonCount;
-	}
-	return 1;
+	h->levelCount = 0;
+	return version == 1 || Levels(h->latTable - HDR_WORLD, h);
 }
 
 /* Linear interpolation in a table of values at v0, v0 + step, ... */
@@ -86,7 +136,7 @@ static Int32 Lookup(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int
 	}
 	a = Be32(table + 4 * i);
 	b = Be32(table + 4 * (i + 1));
-	/* no overflow: b - a is a few hundred pixels for a step of 10000, and under 100 for the world's 250000 */
+	/* no overflow: b - a is a few hundred pixels for a step of 10000, and about 3000 at most for the world's 250000 */
 	return a + (Int32)(((b - a) * (Int32)frac) / (Int32)step);
 }
 

@@ -1,48 +1,53 @@
 #!/usr/bin/env python3
-"""Builds VisorMesh's basic world map, the one the Map screen can fall back on
+"""Builds VisorMesh's basic world map, the one the Map screen falls back on
 when no map of the user's own area is installed (make_map.py, map_picker.py).
 
-    uv run --with pillow tools/make_world_map.py --cache DIR [--fetch] [--out FILE.pdb] [--preview DIR]
+    uv run --with shapely python3 tools/make_world_map.py --cache DIR [--fetch] [--out FILE.pdb]
 
-Coasts, lakes, borders and the bigger cities for the world, and closer zooms
-of the United States and southern Canada with state lines, main roads and more
-cities. The data is Natural Earth's, which is in the public domain.
+Coasts, lakes, borders and cities for the world, and in the lower 48 states
+and southern Canada finer coasts, rivers and main roads. The data is Natural
+Earth's, which is in the public domain.
 
-The database is make_map.py's format (version 2) but for how tiles are packed,
-as it has to fit in the SB-LoRa module's flash beside the app. A tile that's
-all one grey is a 1-byte record holding that byte. In any other, each row is
-coded by its changes of grey, from left to right, a row starting white:
+It's lines, not pictures as make_map.py's are: half the size, since it has to
+fit in the SB-LoRa module's flash beside the app, and it can be drawn closer
+than its own detail. src/map_vec.c draws it.
 
-  repeat    (only at a row's start) the row is the same as the one above
-  0 to 6    a change at 3 left .. 3 right of the next one above, to its grey;
-            3 is right under it, and with none left above, the row's end
-  pass (7)  the next change above has none like it here
-  other (8) a change spelt out: how far from the last one (from 0 at a row's
-            start), then to which grey
-
-"The next one above" is the first change of the row above that's right of the
-last change here, to another grey than the one we're in, and hasn't been passed
-since that change. The symbols are Huffman codes of up to 8 bits, first bit at
-the top of the first byte. The 16 tables follow the projection tables in record
-0: after each symbol 0 to 8, a row's start, a row's start after a repeat, how
-far (0 to 29; 30: the next 8 bits say), and the grey changed to from each of
-the four. Each is 256 u16s by the next 8 bits: symbol << 8 | bits used.
+Database layout (big-endian). The lines are there three times, simplified for
+zooms 3, 5 and 7 (a "level"; the last only for part of the world), each cut
+into cells of 160 x 160 pixels at its zoom.
+  record 0: header, as make_map.py's with version 3; its zoom list is the levels:
+              zoom u8, pad u8, cols u16, rows u16, first record u16,
+              origin x i32, origin y i32 (world pixels at that zoom, multiples of 320)
+            then lowest and highest zoom to show (u8 each), first city record u16
+            then the lat and lon tables, at the highest zoom to show
+  a level's records: a row of cells each. cols + 1 u16s, where each cell's data
+            starts and the last one ends (from the record's start), then the data.
+            A cell with none is all water. Otherwise:
+              u8: 1 if it's land where no ring says otherwise, or 0
+              paths, in drawing order: kind u8 (KINDS), points u8 (255: a u16
+              follows with the number), the first point x u8, y u8 (0 to 160),
+              then for each other point a byte (dx + 8) << 4 | (dy + 8) if both
+              are within 7, or 0 and its x and y.
+            A ring closes itself, and turns the land inside it to water or water
+            to land. The parts of a ring along the cell's edge aren't coast.
+  city records: 16, a slice of longitude each. Per city, by the zoom it first
+            shows at: x u16, y u16 (world pixels at zoom 8), that zoom u8,
+            1 if it's over a million people u8, name length u8, name (Latin-1).
 """
 import argparse
 import collections
-import heapq
 import json
 import math
-import multiprocessing
 import os
 import struct
 import sys
 import urllib.request
 
-from PIL import Image, ImageDraw
+from shapely import make_valid
+from shapely.geometry import shape
+from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_font import decode_nfnt                                   # noqa: E402
 from make_map import TILE, world_xy, write_pdb  # noqa: E402
 
 SOURCE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/'
@@ -50,25 +55,16 @@ FILES = ('ne_50m_land', 'ne_50m_lakes', 'ne_50m_admin_0_boundary_lines_land', 'n
          'ne_10m_admin_0_boundary_lines_land', 'ne_10m_admin_1_states_provinces_lines',
          'ne_10m_rivers_lake_centerlines', 'ne_10m_roads', 'ne_10m_populated_places_simple')
 ATTRIBUTION = 'Natural Earth'
-BPP = 2
-WHITE, LIGHT, DARK, BLACK = 0, 1, 2, 3          # LIGHT: water
-STEP_E6 = 250000                                # projection table step: at zoom 7 it's right to a pixel
+STEP_E6 = 250000                                # projection table step
 WORLD = (-57.0, -180.0, 76.0, 180.0)            # S, W, N, E: Antarctica and the far Arctic left out
 NEAR = (24.0, -125.5, 50.5, -66.0)              # the lower 48 states and southern Canada
-# zoom: (area, 1:10m data?, cities up to this Natural Earth min_zoom)
-ZOOMS = {2: (WORLD, False, 1.7), 3: (WORLD, False, 2.1), 4: (WORLD, False, 3.7),
-         5: (WORLD, False, 4.7), 6: (NEAR, True, 6.0), 7: (NEAR, True, 7.0)}
-
-
-class Font:
-    """The app's small font (resources/smallfont.nfnt)."""
-    def __init__(self):
-        with open(os.path.join(os.path.dirname(__file__), '..', 'resources', 'smallfont.nfnt'), 'rb') as f:
-            self.glyphs = decode_nfnt(f.read())
-
-    def rows(self, text):
-        g = [self.glyphs[ord(c)] for c in text if ord(c) in self.glyphs]
-        return [''.join(r) for r in zip(*g)] if g else []
+LEVELS = ((3, WORLD), (5, WORLD), (7, NEAR))
+MIN_ZOOM, MAX_ZOOM = 2, 12
+CITY_ZOOM, CITY_SLICES = 8, 16
+# a city first shows at the first of these zooms whose limit its Natural Earth min_zoom is within
+CITY_LIMITS = ((2, 1.7), (3, 2.1), (4, 3.7), (5, 4.7), (6, 6.0), (7, 7.0), (8, 8.0))
+COAST, LAKE, RIVER, LESSER_ROAD, ROAD, STATE, BORDER = KINDS = range(7)
+TOLERANCE = 0.6                                 # pixels a simplified line may be off
 
 
 def load(cache, name):
@@ -76,254 +72,236 @@ def load(cache, name):
         return json.load(f)['features']
 
 
-def lines_of(geometry):
-    if not geometry:
+def parts(feature):
+    """A feature's lines or rings."""
+    g = feature['geometry']
+    if not g:
         return []
-    c = geometry['coordinates']
-    return [c] if geometry['type'] == 'LineString' else c if geometry['type'] == 'MultiLineString' else []
+    c = g['coordinates']
+    if g['type'] == 'MultiPolygon':
+        return [r for p in c for r in p]
+    return c if g['type'] in ('Polygon', 'MultiLineString') else [c]
 
 
-def polygons_of(geometry):
-    if not geometry:
+def merged(features):
+    return unary_union([make_valid(shape(f['geometry'])) for f in features if f['geometry']])
+
+
+def rings(area):
+    for p in getattr(area, 'geoms', [area]):
+        if p.geom_type == 'Polygon' and not p.is_empty:
+            yield list(p.exterior.coords)
+            for hole in p.interiors:
+                yield list(hole.coords)
+
+
+def simplify(pts, tolerance):
+    """Douglas-Peucker."""
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    todo = [(0, len(pts) - 1)]
+    while todo:
+        a, b = todo.pop()
+        (x0, y0), (x1, y1) = pts[a], pts[b]
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
+        far, at = tolerance, None
+        for i in range(a + 1, b):
+            x, y = pts[i]
+            d = abs(dy * (x - x0) - dx * (y - y0)) / length if length > 1e-9 else math.hypot(x - x0, y - y0)
+            if d > far:
+                far, at = d, i
+        if at:
+            keep[at] = True
+            todo += [(a, at), (at, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def rounded(pts):
+    out = []
+    for x, y in pts:
+        p = (int(round(x)), int(round(y)))
+        if not out or p != out[-1]:
+            out.append(p)
+    return out
+
+
+def cut(ring, axis, at, above):
+    """The part of a ring on one side of a line (Sutherland-Hodgman)."""
+    out = []
+    for i, b in enumerate(ring):
+        a = ring[i - 1]
+        ina, inb = (a[axis] >= at, b[axis] >= at) if above else (a[axis] <= at, b[axis] <= at)
+        if ina != inb:
+            lo, hi = (a, b) if a < b else (b, a)              # the same point whichever way it's crossed
+            o = 1 - axis
+            v = int(round(lo[o] + (hi[o] - lo[o]) * (at - lo[axis]) / (hi[axis] - lo[axis])))
+            out.append((at, v) if axis == 0 else (v, at))
+        if inb:
+            out.append(b)
+    return out
+
+
+def band(ring, axis, at):
+    lo, hi = min(p[axis] for p in ring), max(p[axis] for p in ring)
+    if hi <= at or lo >= at + TILE:
         return []
-    c = geometry['coordinates']
-    return [c] if geometry['type'] == 'Polygon' else c
+    if lo < at:
+        ring = cut(ring, axis, at, True)
+    if ring and hi > at + TILE:
+        ring = cut(ring, axis, at + TILE, False)
+    return ring
 
 
-class Zoom:
+def tidy(ring):
+    out = []
+    for p in ring:
+        if not out or p != out[-1]:
+            out.append(p)
+    while len(out) > 1 and out[0] == out[-1]:
+        out.pop()
+    return out
+
+
+class Level:
     def __init__(self, z, area):
         s, w, n, e = area
-        size = 256 << z
         x0, y0 = world_xy(n, w, z)
         x1, y1 = world_xy(s, e, z)
-        c0, r0 = int(x0 // TILE), int(y0 // TILE)
         self.z = z
-        self.cols = min(int(math.ceil(x1 / TILE)), -(-size // TILE)) - c0
-        self.rows = int(math.ceil(y1 / TILE)) - r0
-        self.ox, self.oy = c0 * TILE, r0 * TILE
-        self.w, self.h = self.cols * TILE, self.rows * TILE
-        self.im = Image.new('L', (self.w, self.h), LIGHT)
-        self.d = ImageDraw.Draw(self.im)
-        self.d.fontmode = '1'
-        self.taken = []
+        self.c0, self.r0 = int(x0 // TILE) & ~1, int(y0 // TILE) & ~1      # even: a tile of the zoom below is 2 x 2
+        self.cols = (int(math.ceil(x1 / TILE)) - self.c0 + 1) & ~1
+        self.rows = (int(math.ceil(y1 / TILE)) - self.r0 + 1) & ~1
+        self.cells = collections.defaultdict(list)
 
-    def pt(self, p):
-        x, y = world_xy(max(-85.0, min(85.0, p[1])), p[0], self.z)
-        return int(round(x - self.ox)), int(round(y - self.oy))
+    def project(self, line):
+        return [world_xy(max(-85.0, min(85.0, p[1])), p[0], self.z) for p in line]
 
-    def path(self, pts):
-        """The points in pixels, without repeats; [] if they're all off one side."""
-        out = []
-        for p in pts:
-            q = self.pt(p)
-            if not out or q != out[-1]:
-                out.append(q)
-        xs, ys = [p[0] for p in out], [p[1] for p in out]
-        if max(xs) < 0 or min(xs) >= self.w or max(ys) < 0 or min(ys) >= self.h:
-            return []
-        return out
+    def range(self, pts, axis):
+        first, count = (self.c0, self.cols) if axis == 0 else (self.r0, self.rows)
+        lo, hi = min(p[axis] for p in pts), max(p[axis] for p in pts)
+        return range(max(int(lo // TILE), first), min(int(hi // TILE), first + count - 1) + 1)
 
-    def area(self, polygon, inside, outside, edge):
-        for i, ring in enumerate(polygon):
-            p = self.path(ring)
-            if len(p) < 3:
+    def ring(self, kind, line):
+        p = tidy(rounded(simplify(self.project(line), TOLERANCE)))
+        if len(p) < 3 or max(max(q[a] for q in p) - min(q[a] for q in p) for a in (0, 1)) < 2:
+            return
+        for r in self.range(p, 1):
+            strip = band(p, 1, r * TILE)
+            if not strip:
                 continue
-            self.d.polygon(p, fill=outside if i else inside)
-            if edge is not None:
-                self.d.line(p + p[:1], fill=edge)
+            for c in self.range(strip, 0):
+                q = tidy([(x - c * TILE, y - r * TILE) for x, y in band(strip, 0, c * TILE)])
+                if len(q) >= 3:
+                    self.cells[c, r].append((kind, q))
 
-    def line(self, pts, v, width=1, dash=0):
-        p = self.path(pts)
-        if len(p) < 2:
-            return
-        if not dash:
-            self.d.line(p, fill=v, width=width)
-            return
-        n = 0
-        for (x0, y0), (x1, y1) in zip(p, p[1:]):
-            steps = max(abs(x1 - x0), abs(y1 - y0))
-            for i in range(steps):
-                if n // dash % 2 == 0:
-                    x, y = x0 + (x1 - x0) * i // steps, y0 + (y1 - y0) * i // steps
-                    if 0 <= x < self.w and 0 <= y < self.h:
-                        self.im.putpixel((x, y), v)
-                n += 1
+    def line(self, kind, line):
+        p = rounded(simplify(self.project(line), TOLERANCE))
+        run = {}
+        for a, b in zip(p, p[1:]):
+            now = {}
+            for r in self.range((a, b), 1):
+                for c in self.range((a, b), 0):
+                    s = self.inside(a, b, c * TILE, r * TILE)
+                    if not s:
+                        continue
+                    old = run.get((c, r))
+                    if old and old[-1] == s[0]:
+                        old.append(s[1])
+                        now[c, r] = old
+                    else:
+                        now[c, r] = s
+                        self.cells[c, r].append((kind, s))
+            run = now
 
-    def city(self, place, font, big):
-        """A dot and the name, unless they'd cover another's."""
-        x, y = self.pt(place['geometry']['coordinates'])
-        rows = font.rows(place['properties']['name'].encode('cp1252', 'ignore').decode('cp1252'))
-        if not rows or not (0 <= x < self.w and 0 <= y < self.h):
-            return
-        tw, th = len(rows[0]), len(rows)
-        for tx, ty in ((x + 4, y - th // 2), (x - 4 - tw, y - th // 2), (x - tw // 2, y + 3), (x - tw // 2, y - 3 - th)):
-            box = (min(tx, x - 2) - 1, min(ty, y - 2) - 1, max(tx + tw, x + 2) + 1, max(ty + th, y + 2) + 1)
-            if box[0] < 0 or box[1] < 0 or box[2] >= self.w or box[3] >= self.h:
+    @staticmethod
+    def inside(a, b, x, y):
+        """The part of a-b in a cell, in the cell's pixels; None if there's nothing of it."""
+        t0, t1 = 0.0, 1.0
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        for d, near, far in ((dx, x - a[0], x + TILE - a[0]), (dy, y - a[1], y + TILE - a[1])):
+            if d == 0:
+                if near > 0 or far < 0:
+                    return None
                 continue
-            if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in self.taken):
+            u, v = sorted((near / d, far / d))
+            t0, t1 = max(t0, u), min(t1, v)
+        if t0 >= t1:
+            return None
+        s = [(int(round(a[0] + dx * t)) - x, int(round(a[1] + dy * t)) - y) for t in (t0, t1)]
+        return s if s[0] != s[1] else None
+
+    def cell(self, c, r):
+        paths = sorted(self.cells.get((c, r), []), key=lambda p: p[0])
+        land, out = 0, b''
+        corners = {(0, 0), (TILE, 0), (0, TILE), (TILE, TILE)}
+        for kind, p in paths:
+            if kind in (COAST, LAKE) and len(p) == 4 and set(p) == corners:
+                land ^= 1
                 continue
-            break
-        else:
-            return
-        self.taken.append(box)
-        ink = [(tx + i, ty + j) for j, row in enumerate(rows) for i, c in enumerate(row) if c == '#']
-        for px, py in ink:                          # a white outline, as the app gives node names
-            self.d.rectangle((px - 1, py - 1, px + 1, py + 1), fill=WHITE)
-        r = 2 if big else 1
-        self.d.rectangle((x - r - 1, y - r - 1, x + r + 1, y + r + 1), fill=WHITE)
-        self.d.rectangle((x - r, y - r, x + r, y + r), fill=BLACK)
-        for p in ink:
-            self.im.putpixel(p, BLACK)
+            assert all(0 <= v <= TILE for q in p for v in q)
+            out += bytes([kind]) + (bytes([len(p)]) if len(p) < 255 else struct.pack('>BH', 255, len(p)))
+            out += bytes(p[0])
+            for (x0, y0), (x1, y1) in zip(p, p[1:]):
+                dx, dy = x1 - x0, y1 - y0
+                out += bytes([dx + 8 << 4 | dy + 8]) if abs(dx) <= 7 and abs(dy) <= 7 else bytes([0, x1, y1])
+        return bytes([land]) + out if land or out else b''
 
-    def tile(self, col, row):
-        """A byte per pixel."""
-        return self.im.crop((col * TILE, row * TILE, (col + 1) * TILE, (row + 1) * TILE)).tobytes()
-
-
-PASS, OTHER, REPEAT = 7, 8, 9
-TAB_ROW, TAB_REPEAT, TAB_LEN, TAB_GREY = 9, 10, 11, 12
-LEN_LONG = 30
-TABLES = 16
+    def records(self):
+        for r in range(self.r0, self.r0 + self.rows):
+            cells = [self.cell(c, r) for c in range(self.c0, self.c0 + self.cols)]
+            at = [2 * (self.cols + 1)]
+            for c in cells:
+                at.append(at[-1] + len(c))
+            yield struct.pack('>%dH' % len(at), *at) + b''.join(cells)
 
 
-def changes(row):
-    out, v = [], 0
-    for x, w in enumerate(row):
-        if w != v:
-            out.append((x, w))
-            v = w
-    return out
-
-
-def symbols(px):
-    """A tile as (table, symbol) pairs; a table of None is 8 plain bits."""
-    out, above, table = [], [], TAB_ROW
-    end = (TILE, None)
-    for y in range(TILE):
-        row = changes(px[y * TILE:(y + 1) * TILE])
-        if row == above:
-            out.append((table, REPEAT))
-            table = TAB_REPEAT
-            continue
-        last, grey, j = -1, 0, 0
-        for x, to in row + [end]:
-            while True:
-                while j < len(above) and (above[j][0] <= last or above[j][1] == grey):
-                    j += 1
-                bx, bto = above[j] if j < len(above) else end
-                if to == bto and abs(x - bx) <= 3:
-                    s = x - bx + 3
-                else:
-                    s = PASS if x > bx else OTHER
-                out.append((table, s))
-                table = s
-                if s != PASS:
-                    break
-                j += 1
-            if s == OTHER:
-                n = x - max(last, 0)
-                out.append((TAB_LEN, min(n, LEN_LONG)))
-                if n >= LEN_LONG:
-                    out.append((None, n))
-                out.append((TAB_GREY + grey, to))
-            last, grey = x, to
-            while j > 0 and above[j - 1][0] > last:
-                j -= 1
-        above, table = row, TAB_ROW
-    return out
-
-
-def lengths(counts):
-    """Huffman code lengths, 8 at most: rare symbols are counted as less rare until they fit."""
-    floor = 1
-    while True:
-        heap = [(max(n, floor), i, [i]) for i, n in counts.items()]
-        if len(heap) == 1:
-            return {heap[0][1]: 1}
-        out = dict.fromkeys(counts, 0)
-        heapq.heapify(heap)
-        while len(heap) > 1:
-            a, b = heapq.heappop(heap), heapq.heappop(heap)
-            for i in a[2] + b[2]:
-                out[i] += 1
-            heapq.heappush(heap, (a[0] + b[0], min(a[1], b[1]), a[2] + b[2]))
-        if max(out.values()) <= 8:
-            return out
-        floor *= 2
-
-
-def codes(counts):
-    """{symbol: (code, bits)}, shortest first."""
-    out, code, was = {}, 0, 0
-    for n, s in sorted((n, s) for s, n in lengths(counts).items()):
-        code <<= n - was
-        out[s] = (code, n)
-        code, was = code + 1, n
-    return out
-
-
-def table_bytes(code):
-    t = [0] * 256
-    for s, (c, n) in code.items():
-        for i in range(c << 8 - n, c + 1 << 8 - n):
-            t[i] = s << 8 | n
-    return struct.pack('>256H', *t)
-
-
-def count(px):
-    return collections.Counter(p for p in symbols(px) if p[0] is not None)
-
-
-def encode(job):
-    px, code = job
-    bits = n = 0
-    for table, s in symbols(px):
-        c, k = (s, 8) if table is None else code[table][s]
-        bits, n = bits << k | c, n + k
-    pad = -n % 8
-    return (bits << pad).to_bytes((n + pad) // 8, 'big')
-
-
-def render(z, data, font):
-    area, fine, cities = ZOOMS[z]
-    m = Zoom(z, area)
+def draw(level, data):
+    z, fine = level.z, level.z >= 7
     res = 'ne_10m_' if fine else 'ne_50m_'
-    for f in data[res + 'land']:
-        for p in polygons_of(f['geometry']):
-            m.area(p, WHITE, LIGHT, DARK)
-    if z >= 3:
-        for f in data[res + 'lakes']:
-            if f['properties'].get('scalerank', 9) <= (z - 2 if z < 6 else z):
-                for p in polygons_of(f['geometry']):
-                    m.area(p, LIGHT, WHITE, DARK if z >= 6 else None)
+    # Some lakes are in the data twice, or overlap (Georgian Bay is in Lake Huron as well), and a
+    # ring within a ring would turn the water back to land: they're merged first.
+    land = merged(data[res + 'land'])
+    lakes = merged(f for f in data[res + 'lakes'] if f['properties'].get('scalerank', 9) <= (z if fine else z - 2))
+    for ring in rings(land.difference(lakes) if fine else land):
+        level.ring(COAST, ring)
+    if not fine:
+        for ring in rings(lakes.intersection(land)):
+            level.ring(LAKE, ring)
+    for f in data[res + 'admin_0_boundary_lines_land']:
+        for ln in parts(f):
+            level.line(BORDER, ln)
+    if z >= 5:
+        for f in data['ne_10m_admin_1_states_provinces_lines']:
+            if f['properties'].get('ADM0_A3') in ('USA', 'CAN', 'MEX', 'AUS', 'BRA'):
+                for ln in parts(f):
+                    level.line(STATE, ln)
     if fine:
         for f in data['ne_10m_rivers_lake_centerlines']:
             if (f['properties'].get('scalerank') or 99) <= z and f['properties'].get('featurecla') == 'River':
-                for ln in lines_of(f['geometry']):
-                    m.line(ln, LIGHT, 2)
+                for ln in parts(f):
+                    level.line(RIVER, ln)
         for f in data['ne_10m_roads']:
             p = f['properties']
-            if p.get('continent') == 'North America' and p.get('featurecla') == 'Road' and \
-                    (p.get('type') == 'Major Highway' and (p.get('expressway') or z >= 7)):
-                for ln in lines_of(f['geometry']):
-                    m.line(ln, DARK)
-    if z >= 4:
-        for f in data['ne_10m_admin_1_states_provinces_lines']:
-            if f['properties'].get('ADM0_A3') in ('USA', 'CAN', 'MEX', 'AUS', 'BRA'):
-                for ln in lines_of(f['geometry']):
-                    m.line(ln, DARK if z < 6 else BLACK, dash=1 if z < 6 else 2)
-    if z >= 2:
-        for f in data[res + 'admin_0_boundary_lines_land']:
-            for ln in lines_of(f['geometry']):
-                m.line(ln, DARK if z < 4 else BLACK, dash=0 if z < 6 else 4)
-    places = [f for f in data['ne_10m_populated_places_simple'] if f['properties']['min_zoom'] <= cities]
-    for f in sorted(places, key=lambda f: (f['properties']['min_zoom'], -f['properties']['pop_max'])):
-        m.city(f, font, f['properties']['pop_max'] >= 1000000)
-    return m
+            if p.get('continent') == 'North America' and p.get('featurecla') == 'Road' and p.get('type') == 'Major Highway':
+                for ln in parts(f):
+                    level.line(ROAD if p.get('expressway') else LESSER_ROAD, ln)
 
 
-def write_preview(m, path):
-    m.im.point([255, 170, 85, 0] + [0] * 252).save(path)
+def city_records(places):
+    slices = [[] for _ in range(CITY_SLICES)]
+    s, _, n, _ = WORLD
+    for f in places:
+        p = f['properties']
+        lon, lat = f['geometry']['coordinates'][:2]
+        zoom = next((z for z, limit in CITY_LIMITS if p['min_zoom'] <= limit), None)
+        name = p['name'].encode('cp1252', 'ignore')
+        if zoom is None or not name or not s <= lat <= n:
+            continue
+        x, y = (min(65535, int(v)) for v in world_xy(lat, lon, CITY_ZOOM))
+        slices[x * CITY_SLICES >> 16].append((zoom, -p['pop_max'], x, y, p['pop_max'] >= 1000000, name[:30]))
+    return [b''.join(struct.pack('>HHBBB', x, y, zoom, big, len(name)) + name
+                     for zoom, _, x, y, big, name in sorted(sl)) or b'\0' for sl in slices]
 
 
 def main():
@@ -331,7 +309,6 @@ def main():
     ap.add_argument('--cache', required=True)
     ap.add_argument('--fetch', action='store_true')
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'build', 'VisorMeshWorld.pdb'))
-    ap.add_argument('--preview')
     a = ap.parse_args()
     if a.fetch:
         os.makedirs(a.cache, exist_ok=True)
@@ -340,48 +317,31 @@ def main():
                     open(os.path.join(a.cache, f + '.geojson'), 'wb') as out:
                 out.write(r.read())
     data = {f: load(a.cache, f) for f in FILES}
-    font = Font()
-    if a.preview:
-        os.makedirs(a.preview, exist_ok=True)
 
-    zooms, raw = [], []
-    for z in sorted(ZOOMS):
-        m = render(z, data, font)
-        if a.preview:
-            write_preview(m, os.path.join(a.preview, 'world-z%d.png' % z))
-        zooms.append((z, m.cols, m.rows, 1 + len(raw), m.ox, m.oy))
-        raw += [m.tile(c, r) for r in range(m.rows) for c in range(m.cols)]
-    drawn = [i for i, px in enumerate(raw) if px != px[:1] * len(px)]
-    with multiprocessing.Pool() as pool:
-        counts = [{} for _ in range(TABLES)]
-        for (t, sym), n in sorted(sum(pool.map(count, [raw[i] for i in drawn], 16), collections.Counter()).items()):
-            counts[t][sym] = n
-        code = [codes(c) if c else {} for c in counts]
-        coded = dict(zip(drawn, pool.map(encode, [(raw[i], code) for i in drawn], 16)))
-    tiles = [coded.get(i, bytes([px[0] * 0x55])) for i, px in enumerate(raw)]
-    rom = 0
-    for z, cols, rows, first, _, _ in zooms:
-        part = tiles[first - 1:first - 1 + cols * rows]
-        size = sum(16 + (len(t) + 1 & ~1) for t in part)  # with its heap chunk and list entry, in the module's flash
-        rom += size
-        print('zoom %d: %d x %d tiles (%d all one grey), %.1f KB'
-              % (z, cols, rows, sum(len(t) == 1 for t in part), size / 1024), flush=True)
+    records, levels = [], b''
+    for z, area in LEVELS:
+        level = Level(z, area)
+        draw(level, data)
+        rows = list(level.records())
+        levels += struct.pack('>BBHHHii', z, 0, level.cols, level.rows, 1 + len(records), level.c0 * TILE, level.r0 * TILE)
+        records += rows
+        print('level %d: %d x %d cells, %.1f KB' % (z, level.cols, level.rows, sum(map(len, rows)) / 1024), flush=True)
+    cities = city_records(data['ne_10m_populated_places_simple'])
+    print('cities: %.1f KB' % (sum(map(len, cities)) / 1024))
 
     s, w, n, e = WORLD
-    top = max(ZOOMS)
     lat0, lon0 = int(s * 1e6), int(w * 1e6)
     lat_n, lon_n = int((n - s) * 1e6 // STEP_E6) + 1, int((e - w) * 1e6 // STEP_E6) + 1
-    hdr = struct.pack('>4sHHBBiiiiIHH32s', b'VMap', 2, TILE, BPP, len(zooms), lat0, lon0, int(n * 1e6), int(e * 1e6),
+    hdr = struct.pack('>4sHHBBiiiiIHH32s', b'VMap', 3, TILE, 2, len(LEVELS), lat0, lon0, int(n * 1e6), int(e * 1e6),
                       STEP_E6, lat_n, lon_n, ATTRIBUTION.encode('latin-1'))
-    for z, cols, rows, first, ox, oy in zooms:
-        hdr += struct.pack('>BBHHHii', z, 0, cols, rows, first, ox, oy)
-    hdr += b''.join(struct.pack('>i', int(round(world_xy((lat0 + i * STEP_E6) / 1e6, w, top)[1]))) for i in range(lat_n))
-    hdr += b''.join(struct.pack('>i', int(round(world_xy(s, (lon0 + i * STEP_E6) / 1e6, top)[0]))) for i in range(lon_n))
-    hdr += b''.join(table_bytes(c) for c in code)
+    hdr += levels + struct.pack('>BBH', MIN_ZOOM, MAX_ZOOM, 1 + len(records))
+    hdr += b''.join(struct.pack('>i', int(round(world_xy((lat0 + i * STEP_E6) / 1e6, w, MAX_ZOOM)[1]))) for i in range(lat_n))
+    hdr += b''.join(struct.pack('>i', int(round(world_xy(s, (lon0 + i * STEP_E6) / 1e6, MAX_ZOOM)[0]))) for i in range(lon_n))
+    records = [hdr] + records + cities
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    write_pdb(a.out, 'VisorMeshWorld', [hdr] + tiles)
-    print('%d tiles, %.1f KB as a file, about %.1f KB in the module\'s flash'
-          % (len(tiles), os.path.getsize(a.out) / 1024, (rom + len(hdr) + 100) / 1024))
+    assert max(map(len, records)) < 65000
+    write_pdb(a.out, 'VisorMeshWorld', records)
+    print('%d records, the largest %d bytes; %.1f KB' % (len(records), max(map(len, records)), os.path.getsize(a.out) / 1024))
 
 
 if __name__ == '__main__':
