@@ -28,6 +28,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -58,6 +59,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -93,6 +95,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -128,6 +131,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -190,6 +194,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -223,6 +228,7 @@ BEGIN
     MENUITEM "Contacts" ID MainMenuContacts "T"
     MENUITEM "Node" ID MainMenuNode "N"
     MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
     MENUITEM "-" AUTOID
     MENUITEM "Heard Packets" ID MainMenuPackets
     MENUITEM "Radio Stats" ID MainMenuStats
@@ -281,7 +287,23 @@ BEGIN
   SCROLLBAR ID HomeScroll AT (153 16 7 128) VALUE 0 MIN 0 MAX 0 PAGESIZE 1
   BUTTON "Contacts" ID HomeContactsButton AT (1 147 AUTO AUTO)
   BUTTON "Node" ID HomeNodeButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
+  BUTTON "Find" ID HomeFindButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
   LIST "" ID HomeActionList AT (28 16 80 AUTO) NONUSABLE VISIBLEITEMS 5
+END
+
+/* Find Messages: results, and the text to look for (search_form.c) */
+FORM ID SearchForm AT (0 0 160 160)
+NOFRAME
+USABLE
+MENUID EditMenuBar
+BEGIN
+  TITLE "Find Messages"
+  GADGET ID SearchGadget AT (0 16 153 114)
+  SCROLLBAR ID SearchScroll AT (153 16 7 114) VALUE 0 MIN 0 MAX 0 PAGESIZE 1
+  LABEL "Find:" AUTOID AT (1 132) FONT 1
+  FIELD ID SearchField AT (28 132 130 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 20
+  BUTTON "Done" ID SearchDoneButton AT (1 147 AUTO AUTO)
+  GRAFFITISTATEINDICATOR AT (150 148)
 END
 
 /* One conversation: transcript, compose field, send */

@@ -13,6 +13,7 @@
 #include "mco_view.h"
 #include "sq1_view.h"
 #include "msg_delete.h"
+#include "msg_copy.h"
 #include "screen_fmt.h"
 #include "msg_menu.h"
 
@@ -33,7 +34,9 @@ static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Bo
 #define ACT_VIEW    6
 #define ACT_SONG    7
 #define ACT_DELETE  8
-#define ACT_MAX     9
+#define ACT_COPY    9
+#define ACT_MEMO    10
+#define ACT_MAX     9     /* most at once: a picture has no Copy or Memo */
 #define LIST_X      28
 #define LIST_H(n)   ((n) * 11 + 2)   /* stdFont rows and the frame */
 #define QUOTE_CHARS 10
@@ -119,6 +122,12 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 		items[n] = "Send DM";
 		acts[n++] = ACT_DM;
 	}
+	if (!picture) {
+		items[n] = "Copy Text";
+		acts[n++] = ACT_COPY;
+		items[n] = "Save to Memo";
+		acts[n++] = ACT_MEMO;
+	}
 	items[n] = "Path Details";
 	acts[n++] = ACT_PATH;
 	if (failed) {
@@ -156,6 +165,8 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	case ACT_RETRY:
 		SessionRetry(msg);
 		return MSG_MENU_REFRESH;
+	case ACT_COPY:  MsgCopyText(msg); break;
+	case ACT_MEMO:  MsgSaveMemo(msg); break;
 	case ACT_DELETE:
 		return MsgDeleteAsk(msg) ? MSG_MENU_REFRESH : MSG_MENU_NONE;
 	case ACT_BLOCK:

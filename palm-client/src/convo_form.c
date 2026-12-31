@@ -38,6 +38,7 @@ static void DrawStatus(void) VM_SECT2;
 static UInt8 ConnState(void) VM_SECT2;
 static UInt32 FirstUnread(void) VM_SECT2;
 static void ScrollToNew(void) VM_SECT2;
+static UInt16 ShowForFound(void) VM_SECT2;
 static void Refresh(Boolean toEnd) VM_SECT2;
 static void Send(FormType *form) VM_SECT2;
 static void InsertMention(const Char *sender) VM_SECT2;
@@ -83,6 +84,7 @@ static RowList gList;
 static Char    gTitle[VM_NAME_SIZE + 2];
 static Coord   gTitleEnd;       /* where the title's tab ends */
 static UInt8   gShownState;     /* what DrawStatus showed: ConnState() */
+static UInt32  gFound = 0;          /* unique ID of the message a search opened this at: its time is marked */
 static UInt32  gNewFrom = NO_NEW;   /* unique ID of the first message unread at open */
 
 static const Char *kDays[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
@@ -311,6 +313,7 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 	Coord x = b->topLeft.x, y = b->topLeft.y + 1;
 	Char buf[VM_NAME_SIZE + 4];
 	DateTimeType dt;
+	RectangleType r;
 
 	if (!h) {
 		FntSetFont(old);
@@ -336,6 +339,10 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 			TimSecondsToDateTime(SessionLocalPalm(h->received), &dt);
 			StrPrintF(buf, "%02u:%02u", dt.hour, dt.minute);
 			WinDrawChars(buf, StrLen(buf), x + TIME_X, y);
+			if (gFound && MessagesUniqueId(l->msg) == gFound) {
+				RctSetRectangle(&r, x + 1, b->topLeft.y, FntCharsWidth(buf, StrLen(buf)) + 1, LINE_H - 1);
+				WinInvertRectangle(&r, 0);
+			}
 		}
 		if (l->kind == L_IMAGE) {
 			McoViewDrawSlice(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off,
@@ -419,11 +426,38 @@ static UInt32 FirstUnread(void)
 	return found;
 }
 
-/* Opens at the "new" divider (one line of context above it), or at the end. */
+/* How many messages to show for the found one to be among them. */
+static UInt16 ShowForFound(void)
+{
+	UInt16 i, back = 0, show = MAX_MSGS;
+	Boolean at = false;
+
+	for (i = MessagesCount(); i > 0 && gFound && !at; i--) {
+		const VmMsgHeader *h = MessagesLock(i - 1);
+
+		if (h) {
+			if (ConvEqual(&h->conv, &gAppConv))
+				back++;
+			at = MessagesUniqueId(i - 1) == gFound;
+			MessagesRelease(i - 1);
+		}
+	}
+	while (at && show < back)
+		show += MAX_MSGS;
+	return show > VM_MAX_MESSAGES ? VM_MAX_MESSAGES : show;
+}
+
+/* Opens at the message a search found, at the "new" divider (one line of context above it), or at the end. */
 static void ScrollToNew(void)
 {
 	UInt16 i;
 
+	for (i = 0; i < gCount && gFound; i++) {
+		if (gLines[i].kind != L_MORE && MessagesUniqueId(gLines[i].msg) == gFound) {
+			RowListScrollTo(&gList, i > 0 ? i - 1 : 0);
+			return;
+		}
+	}
 	for (i = 0; i < gCount; i++) {
 		if (gLines[i].kind == L_NEW) {
 			RowListScrollTo(&gList, i > 0 ? i - 1 : 0);
@@ -655,9 +689,14 @@ Boolean ConvoFormHandleEvent(EventType *event)
 
 	switch (event->eType) {
 	case frmOpenEvent:
-		gShow = MAX_MSGS;
-		if (!AllocLines())
-			return false;
+		gFound = gAppFoundMsg;
+		gAppFoundMsg = 0;
+		gShow = ShowForFound();
+		if (!AllocLines()) {
+			gShow = MAX_MSGS;       /* no memory to go back that far */
+			if (!AllocLines())
+				return false;
+		}
 		ConvName(&gAppConv, gTitle, VM_NAME_SIZE);
 		gTitleEnd = TitleFit(gTitle);
 		FrmCopyTitle(form, gTitle);
@@ -712,7 +751,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 			Send(form);
 			return true;
 		case ConvoBackButton:
-			FrmGotoForm(HomeForm);
+			FrmGotoForm(gAppBackForm);
 			return true;
 		}
 		break;

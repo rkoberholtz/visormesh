@@ -258,6 +258,9 @@ Boolean HomeFormHandleEvent(EventType *event)
 		case HomeContactsButton:
 			FrmGotoForm(ContactsForm);
 			return true;
+		case HomeFindButton:
+			FrmGotoForm(SearchForm);
+			return true;
 		case HomeNodeButton:
 			FrmGotoForm(MainForm);
 			return true;

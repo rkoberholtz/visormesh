@@ -9,6 +9,8 @@
 #include "pins.h"
 
 VmConv  gAppConv;
+UInt16  gAppBackForm = HomeForm;
+UInt32  gAppFoundMsg = 0;
 Boolean gAppAutoConnectTried = false;
 
 typedef struct {
@@ -20,6 +22,8 @@ typedef struct {
 void AppOpenConversation(const VmConv *conv)
 {
 	gAppConv = *conv;
+	gAppBackForm = HomeForm;
+	gAppFoundMsg = 0;
 	FrmGotoForm(ConvoForm);
 }
 

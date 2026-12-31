@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- Find Messages (the Find button on Home, or the Go menu) lists the messages with some text in them, or in their sender's name, as you write. Tap one to open its conversation there; Back returns to the results.
+- The Visor's own Find button looks in VisorMesh's messages too. Like other apps' results, it finds words that start with the text.
+- Copy Text and Save to Memo in a message's actions. The memo has the text, who sent it, where and when.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added

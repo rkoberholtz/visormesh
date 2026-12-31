@@ -1,7 +1,8 @@
 /*
  * What can be done with one message in a conversation (tap and hold it, or
  * Options > Message Actions): react with an emoji, reply quoting it, send
- * its sender a DM, see the path it came by, delete it. Also the reactions shown under
+ * its sender a DM, copy it, save it to
+ * Memo Pad, see the path it came by, delete it. Also the reactions shown under
  * messages: load a conversation's once per rebuild (MsgReactLoad), then ask
  * for each message's summary.
  */

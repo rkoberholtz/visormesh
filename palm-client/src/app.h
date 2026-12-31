@@ -14,7 +14,11 @@
 
 /* The conversation ConvoForm shows. */
 extern VmConv gAppConv;
+/* Where its Back button goes, and the message to open at (a unique ID; 0: as usual). See search_form.h. */
+extern UInt16 gAppBackForm;
+extern UInt32 gAppFoundMsg;
 
+/* Opens it as usual, with Back going Home. */
 void AppOpenConversation(const VmConv *conv);
 
 /*

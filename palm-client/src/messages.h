@@ -11,6 +11,7 @@
 #include "protocol.h"
 
 #define VM_MAX_MESSAGES 500
+#define VM_MESSAGES_NAME "VisorMeshMessages"      /* the database */
 
 /*
  * A conversation: a channel slot, or a contact (by key prefix). Stored

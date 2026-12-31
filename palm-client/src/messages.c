@@ -17,7 +17,7 @@ static void MakeRoom(void) VM_SECT2;
 static Boolean InConv(UInt16 i, const VmConv *conv) VM_SECT2;
 
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
-static Char DB_NAME[] = "VisorMeshMessages";
+static Char DB_NAME[] = VM_MESSAGES_NAME;
 #define DB_TYPE     'msgs'
 #define TEXT_MAX    256     /* a frame's text, or a channel-data picture as text (MCO_DATA_TEXT) */
 

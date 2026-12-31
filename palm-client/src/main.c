@@ -28,6 +28,8 @@
 #include "entropy.h"
 #include "shots.h"
 #include "battery.h"
+#include "search_form.h"
+#include "sys_find.h"
 #include "stats_form.h"
 #include "sb_test.h"
 #include "screen_fmt.h"
@@ -97,6 +99,7 @@ static Boolean HandleMenu(UInt16 itemID)
 	case MainMenuContacts:    FrmGotoForm(ContactsForm);    return true;
 	case MainMenuNode:        FrmGotoForm(MainForm);        return true;
 	case MainMenuMap:         FrmGotoForm(MapForm);         return true;
+	case MainMenuFind:        FrmGotoForm(SearchForm);      return true;
 	case MainMenuStats:       FrmGotoForm(StatsForm);       return true;
 	case MainMenuPackets:     FrmGotoForm(PacketsForm);     return true;
 	case MainMenuTrace:       TraceFormOpen(NULL);          return true;
@@ -165,6 +168,7 @@ static Boolean AppHandleEvent(EventType *event)
 	case SbTestForm:      FrmSetEventHandler(form, SbTestFormHandleEvent);      break;
 	case PacketsForm:     FrmSetEventHandler(form, PacketsFormHandleEvent);     break;
 	case TraceForm:       FrmSetEventHandler(form, TraceFormHandleEvent);       break;
+	case SearchForm:      FrmSetEventHandler(form, SearchFormHandleEvent);      break;
 	case SketchForm:      FrmSetEventHandler(form, SketchFormHandleEvent);      break;
 	}
 	return true;
@@ -429,15 +433,26 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 	case sysAppLaunchCmdExgReceiveData:
 		/* maybe without globals: beam_rx.c only saves it for later */
 		return BeamReceive((ExgSocketPtr)cmdPBP);
+	case sysAppLaunchCmdFind:
+		SysFind((FindParamsPtr)cmdPBP);
+		return errNone;
+	case sysAppLaunchCmdGoTo:
+		/* a result in the Visor's Find: the app may be in front already */
+		if (launchFlags & sysAppLaunchFlagSubCall)
+			SearchOpenMessage(((GoToParamsPtr)cmdPBP)->matchCustom, HomeForm);
+		break;
 	}
-	if (cmd == sysAppLaunchCmdNormalLaunch) {
+	if (cmd == sysAppLaunchCmdNormalLaunch ||
+	    (cmd == sysAppLaunchCmdGoTo && launchFlags & sysAppLaunchFlagNewGlobals)) {
 		BgSetAppOpen(true);
 		AppLoadPrefs();
 		BeamInboxNote();
 		UiFontInit(SoundsLargeText());
 		HeardLoad();
 		LoadEntropy();
-		FrmGotoForm(HomeForm);
+		if (cmd != sysAppLaunchCmdGoTo ||
+		    !SearchOpenMessage(((GoToParamsPtr)cmdPBP)->matchCustom, HomeForm))
+			FrmGotoForm(HomeForm);
 		AppEventLoop();
 		Sq1ViewStop();
 		SessionDisconnect();

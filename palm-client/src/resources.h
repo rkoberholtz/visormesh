@@ -51,6 +51,7 @@
 #define MainStatsButton    1040
 #define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
 #define MainMenuClear      1060   /* conversations' Edit: Clear Messages... (msg_delete.c) */
+#define MainMenuFind       1061   /* Go: Find Messages (search_form.c) */
 #define SketchMenuBar      1042   /* Picture (Undo, Clear, Send), Options */
 #define SketchMenuUndo     1043
 #define SketchMenuClear    1044
@@ -135,6 +136,13 @@
 #define HomeNodeButton        1504
 #define HomeActionList        1505   /* tap-and-hold popup (home_form.c) */
 #define PinAlert              1506
+#define HomeFindButton        1507
+
+#define SearchForm            3300
+#define SearchGadget          3301
+#define SearchScroll          3302
+#define SearchField           3303
+#define SearchDoneButton      3304
 
 #define ConvoForm             1600
 #define ConvoGadget           1601
