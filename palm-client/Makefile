@@ -21,7 +21,7 @@ OBJS = $(SRCS:src/%.c=build/%.o)
 # VERSION in the .rcp as major * 10000 + minor * 100 + patch ("0.2" is 200).
 VERNUM := $(shell sed -n 's/^VERSION ID 1 "\([0-9.]*\)".*/\1/p' resources/$(APP).rcp | awk -F. '{ print $$1 * 10000 + $$2 * 100 + $$3 }')
 
-# The SB-LoRa module's flash (see ../hardware/sb-lora/REV2.md): the installer
+# The SB-LoRa module's flash (see ../hardware/sb-lora/README.md): the installer
 # goes into the image with the app, and the image into the updater.
 INSTALLER_SRCS = module/installer.c module/install_core.c
 UPDATER_SRCS   = module/updater.c module/rom_write.c src/sb_flash.c

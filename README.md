@@ -20,7 +20,7 @@ The Palm app works over the Visor's USB cradle, through a bridge on a Mac to the
 2. **Radio firmware:** MeshCore's companion firmware patched to also talk on the XIAO's D6/D7 UART.
 3. **Rev 1 built:** boards made by JLCPCB (`hw-v0.1`). Its connector part went obsolete and the 1.6 mm board is too thick for the replacement, so it stays a test board.
 4. **Rev 2 designed:** 4 layers, 0.8 mm, around the measured MCS-068SMA1 connector, with flash so the app loads when the module goes in. DRC clean.
-5. **Rev 2 ordered:** fab files for JLCPCB and PCBWay, see [REV2.md](hardware/sb-lora/REV2.md#ordering-pcbway).
+5. **Rev 2 ordered:** fab files for JLCPCB and PCBWay, see [ordering](hardware/sb-lora/README.md#ordering-pcbway).
 6. **Rev 2 assembled:** connector, XIAO, Wio and LiPo fitted by hand.
 7. **Visor sees the module:** the slot reports the card and the flash ID reads back.
 8. **App loads from the module's flash** on insertion: VM Updater writes it there, and it opens when the module goes in.
@@ -33,8 +33,9 @@ The dated log is in [docs/progress.md](docs/progress.md).
 
 | Path | What |
 |---|---|
-| `hardware/sb-lora/` | SB-LoRa Springboard carrier board: KiCad, fab outputs (JLCPCB and PCBWay), generator scripts. See its [README](hardware/sb-lora/README.md) |
-| `hardware/sb-lora/rev2/case/` | The module's 3D-printed case: OpenSCAD model, STLs and drawings. See its [README](hardware/sb-lora/rev2/case/README.md) |
+| `hardware/sb-lora/` | SB-LoRa Springboard carrier board, rev 2 (current): KiCad, fab outputs (JLCPCB and PCBWay), generator scripts. See its [README](hardware/sb-lora/README.md) |
+| `hardware/sb-lora/rev1/` | Archive: the first board, no longer used. See its [README](hardware/sb-lora/rev1/README.md) |
+| `hardware/sb-lora/case/` | The module's 3D-printed case: OpenSCAD model, STLs and drawings. See its [README](hardware/sb-lora/case/README.md) |
 | `firmware/` | MeshCore companion firmware patch for the XIAO (UART on D6/D7 plus USB), build Makefile, bench query tool and a fake radio |
 | `palm-client/` | VisorMesh, the Palm OS client: MeshTerm-style conversations, channels, contacts, node settings. Talks to the radio through the Springboard slot, or over the Visor's USB cradle through a bridge on a Mac. See its [README](palm-client/README.md) |
 | `docs/design.md` | Architecture, protocol notes and decisions |
@@ -82,11 +83,11 @@ The sq1 song decoder (`palm-client/src/sq1.c`) follows SPEC.md and the reference
 
 ## PCB
 
-SB-LoRa is the Springboard module's board, in [hardware/sb-lora/](hardware/sb-lora/README.md). Rev 2 is the current one.
+SB-LoRa is the Springboard module's board, in [hardware/sb-lora/](hardware/sb-lora/README.md). That folder is rev 2, the current one; [rev 1](hardware/sb-lora/rev1/README.md) is archived inside it.
 
 | Top | Bottom |
 |---|---|
-| ![SB-LoRa rev 2, top](hardware/sb-lora/rev2/renders/sb-lora-rev2-top.png) | ![SB-LoRa rev 2, bottom](hardware/sb-lora/rev2/renders/sb-lora-rev2-bottom.png) |
+| ![SB-LoRa rev 2, top](hardware/sb-lora/renders/sb-lora-rev2-top.png) | ![SB-LoRa rev 2, bottom](hardware/sb-lora/renders/sb-lora-rev2-bottom.png) |
 
 - **Outside the slot:** the XIAO nRF52840 and the Wio-SX1262, side by side at the outer end. The LiPo solders to pads underneath them.
 - **In the slot:** the S29AL008J flash (the module's app), the TL16C2550 UART and the level translators, with the connector straddling the board's inner edge.
@@ -94,15 +95,15 @@ SB-LoRa is the Springboard module's board, in [hardware/sb-lora/](hardware/sb-lo
 
 | Document | What |
 |---|---|
-| [REV2.md](hardware/sb-lora/REV2.md) | Design notes, and ordering from JLCPCB or PCBWay |
-| [BRINGUP.md](hardware/sb-lora/rev2/BRINGUP.md) | Assembling and testing a board, step by step |
+| [README.md](hardware/sb-lora/README.md) | Design notes, and ordering from JLCPCB or PCBWay |
+| [BRINGUP.md](hardware/sb-lora/BRINGUP.md) | Assembling and testing a board, step by step |
 | [firmware/](firmware/README.md) | The radio's firmware: MeshCore's companion with a UART on D6/D7 |
 
 ## Case
 
-A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/rev2/case/](hardware/sb-lora/rev2/case/README.md): a base that holds the board, a lid with the battery tray and antenna pocket, and a battery cover that slides in on rails. The part in the slot follows Handspring's module drawing. **It's a draft:** the fit in a Visor isn't confirmed yet. Print the two short test pieces first.
+A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/case/](hardware/sb-lora/case/README.md): a base that holds the board, a lid with the battery tray and antenna pocket, and a battery cover that slides in on rails. The part in the slot follows Handspring's module drawing. **It's a draft:** the fit in a Visor isn't confirmed yet. Print the two short test pieces first.
 
-![Case, exploded](hardware/sb-lora/rev2/case/case-exploded.png)
+![Case, exploded](hardware/sb-lora/case/case-exploded.png)
 
 | Size | mm |
 |---|---|
@@ -114,22 +115,22 @@ A three-part 3D-printed shell for the rev 2 board, in [hardware/sb-lora/rev2/cas
 
 ### Features
 
-![Each part, labelled](hardware/sb-lora/rev2/case/case-labels-parts.png)
+![Each part, labelled](hardware/sb-lora/case/case-labels-parts.png)
 
-![Cross-sections, labelled](hardware/sb-lora/rev2/case/case-labels-sections.png)
+![Cross-sections, labelled](hardware/sb-lora/case/case-labels-sections.png)
 
 ### Dimensions
 
 In millimetres. Open an image to read it at full size.
 
-| [Base](hardware/sb-lora/rev2/case/case-dimensions-base.png) | [Lid](hardware/sb-lora/rev2/case/case-dimensions-lid.png) |
+| [Base](hardware/sb-lora/case/case-dimensions-base.png) | [Lid](hardware/sb-lora/case/case-dimensions-lid.png) |
 |---|---|
-| ![Base, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-base.png) | ![Lid, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-lid.png) |
+| ![Base, dimensioned](hardware/sb-lora/case/case-dimensions-base.png) | ![Lid, dimensioned](hardware/sb-lora/case/case-dimensions-lid.png) |
 
-| [Battery cover](hardware/sb-lora/rev2/case/case-dimensions-cover.png) | [Assembled](hardware/sb-lora/rev2/case/case-dimensions-assembled.png) |
+| [Battery cover](hardware/sb-lora/case/case-dimensions-cover.png) | [Assembled](hardware/sb-lora/case/case-dimensions-assembled.png) |
 |---|---|
-| ![Battery cover, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-cover.png) | ![Assembled case, dimensioned](hardware/sb-lora/rev2/case/case-dimensions-assembled.png) |
+| ![Battery cover, dimensioned](hardware/sb-lora/case/case-dimensions-cover.png) | ![Assembled case, dimensioned](hardware/sb-lora/case/case-dimensions-assembled.png) |
 
 ### STL files
 
-[Base](hardware/sb-lora/rev2/case/sb-lora-case-base.stl), [lid](hardware/sb-lora/rev2/case/sb-lora-case-lid.stl) and [cover](hardware/sb-lora/rev2/case/sb-lora-case-cover.stl), and the test pieces: [base](hardware/sb-lora/rev2/case/sb-lora-case-test-base.stl) and [lid](hardware/sb-lora/rev2/case/sb-lora-case-test-lid.stl). Print settings and what to check are in the case's [README](hardware/sb-lora/rev2/case/README.md#before-printing-the-real-case).
+[Base](hardware/sb-lora/case/sb-lora-case-base.stl), [lid](hardware/sb-lora/case/sb-lora-case-lid.stl) and [cover](hardware/sb-lora/case/sb-lora-case-cover.stl), and the test pieces: [base](hardware/sb-lora/case/sb-lora-case-test-base.stl) and [lid](hardware/sb-lora/case/sb-lora-case-test-lid.stl). Print settings and what to check are in the case's [README](hardware/sb-lora/case/README.md#before-printing-the-real-case).

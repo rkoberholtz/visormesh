@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the unrouted rev 2 board with KiCad's pcbnew API (KiCad 10). Run with KiCad's own Python.
 
-Same frame as rev 1 (../source/build_board.py): springSD's in-slot outline, connector edge at the
+Same frame as rev 1 (rev1/source/build_board.py): springSD's in-slot outline, connector edge at the
 bottom, the extension for the radio boards at the top. 4 layers: F.Cu, In2.Cu and B.Cu carry
 signals; In1.Cu is a solid GND plane.
 

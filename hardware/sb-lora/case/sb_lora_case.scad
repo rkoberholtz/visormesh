@@ -56,7 +56,7 @@ latch_l = 19;       // MEASURE: groove length from the outer end (about 19 mm on
 latch_r = [12.5, 0.90];  // corner recess width (MEASURE) and depth [29]
 latch_d = 1.0;      // MEASURE: depth of the groove and recess into the inner face
 
-// ---- board (from rev2/kicad/visormesh.kicad_pcb) ----
+// ---- board (from ../kicad/visormesh.kicad_pcb) ----
 pcb_w = 46.8;                   // J1's ear width less the tab clearances, centred on J1
 pcb_t = 0.8;                    // = BOARD_T in build_board.py (the MCS-068SMA1 gap)
 pcb_in = 51.6;                  // in-slot section: J1's face 56.8 mm in from the opening, as on a Memplug

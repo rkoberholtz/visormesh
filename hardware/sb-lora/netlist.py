@@ -1,7 +1,7 @@
 """
 VisorMesh Springboard module, rev 2: parts and connectivity. Laid out (build_board.py), not built. J1's land pattern is rev 1's, checked against an MCS-068SMA1.
-Same shape as ../source/netlist.py (rev 1, hw-v0.1), so its board and schematic scripts can be adapted.
-See ../REV2.md for the reasons behind each choice.
+Same shape as rev1/source/netlist.py (rev 1, hw-v0.1), so its board and schematic scripts can be adapted.
+See README.md for the reasons behind each choice.
 
 Power domains
   VSB   : Springboard VCC (3.0-3.6 V, 100 mA max), present only while the Visor powers the slot.
@@ -61,7 +61,7 @@ PARTS = {
            "Soldered flat by its castellated pads; bottom pads reached through solder-filled plated holes", True),
     "X2": ("Wio-SX1262 for XIAO", "visormesh", "WIO_PTH", "",
            "Male pins through the carrier, spacer off, cut flush; top socket removed", True),
-    "BT1": ("LiPo", "visormesh", "BAT_PADS", "", "Flat pouch LiPo, solder pads (size in REV2.md)", True),
+    "BT1": ("LiPo", "visormesh", "BAT_PADS", "", "Flat pouch LiPo, solder pads (size in README.md)", True),
     "TP1": ("SWDIO", "TestPoint", "TestPoint_Pad_D1.0mm", "", "XIAO SWD", True),
     "TP2": ("SWCLK", "TestPoint", "TestPoint_Pad_D1.0mm", "", "XIAO SWD", True),
     "TP3": ("NRST", "TestPoint", "TestPoint_Pad_D1.0mm", "", "XIAO reset", True),

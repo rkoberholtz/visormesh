@@ -4,7 +4,7 @@ Based on rev 1's project file. Rules are within JLCPCB's 4-layer standard capabi
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 out = sys.argv[1]
-p = json.load(open(os.path.join(HERE, "..", "kicad", "visormesh.kicad_pro")))
+p = json.load(open(os.path.join(HERE, "rev1", "kicad", "visormesh.kicad_pro")))
 p["meta"]["filename"] = os.path.basename(out)
 ns = p["net_settings"]
 ns["netclass_patterns"] = [{"netclass": "Power", "pattern": n}
@@ -20,4 +20,4 @@ r.update({"min_clearance": 0.15, "min_track_width": 0.15, "min_via_diameter": 0.
           "min_text_height": 0.8})
 json.dump(p, open(out, "w"), indent=2)
 # Rev 1's rule: J1's straddle pads run to the board edge by design (the connector clamps the edge).
-open(os.path.splitext(out)[0] + ".kicad_dru", "w").write(open(os.path.join(HERE, "..", "kicad", "visormesh.kicad_dru")).read())
+open(os.path.splitext(out)[0] + ".kicad_dru", "w").write(open(os.path.join(HERE, "rev1", "kicad", "visormesh.kicad_dru")).read())
