@@ -2,7 +2,9 @@
  * Contacts, MeshTerm style: our node pinned first (star), then the stored
  * contacts by name, each with its type mark, name, when it was last heard and
  * its route. Refresh downloads the list, Add adds one by key; tap a contact
- * for its details.
+ * for its details. Writing in Find narrows the list to names with that text,
+ * and the picker beside it to one type; both last until Done, so coming back
+ * from a contact finds the same list.
  */
 #include <PalmOS.h>
 #include "resources.h"
@@ -16,19 +18,33 @@
 #include "ui/rowlist.h"
 #include "contacts_form.h"
 #include "contact_form.h"
+#include "contact_find.h"
 
 /* In the second code segment: see sections.h for the rules. */
 static UInt16 SelfRows(void) VM_SECT2;
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 static void Load(Boolean draw) VM_SECT2;
+static UInt8 PickedType(void) VM_SECT3;
+static Boolean Filtering(void) VM_SECT3;
+static void FreeShown(void) VM_SECT3;
+static void FindShown(void) VM_SECT3;
+static Boolean ReadFind(FormType *form) VM_SECT3;
+static void ShowFind(FormType *form) VM_SECT3;
+static UInt16 ShownCount(void) VM_SECT2;
+static Boolean GetShown(UInt16 row, VmContact *c) VM_SECT2;
 static void SetTitle(FormType *form) VM_SECT2;
-static void Refresh(FormType *form) VM_SECT2;
+static void Refresh(void) VM_SECT2;
 static void ShowDetails(UInt16 row) VM_SECT2;
 
 #define NAME_X   8
 #define NAME_W   82
 
 static RowList gList;
+
+static Char    gFind[16];         /* Find's text; the field's MAXCHARS + 1 */
+static UInt8   gPick = 0;         /* ContactsTypeList's selection */
+static UInt16 *gShown = NULL;     /* while narrowed: the contacts to show; NULL: all of them */
+static UInt16  gShownN = 0;
 
 Char ContactTypeGlyph(UInt8 type)
 {
@@ -65,10 +81,91 @@ void ContactFormatRoute(Char *out, UInt8 pathLen)
 		StrPrintF(out, "%u hop%s", hops, hops == 1 ? "" : "s");
 }
 
-/* Row 0 is our own node when connected; the stored contacts follow. */
+/* ContactsTypeList's order */
+static UInt8 PickedType(void)
+{
+	switch (gPick) {
+	case 1:  return VM_ADV_TYPE_CHAT;
+	case 2:  return VM_ADV_TYPE_REPEATER;
+	case 3:  return VM_ADV_TYPE_ROOM;
+	case 4:  return VM_ADV_TYPE_SENSOR;
+	default: return VM_FIND_ANY;
+	}
+}
+
+static Boolean Filtering(void)
+{
+	return gFind[0] || gPick;
+}
+
+static void FreeShown(void)
+{
+	if (gShown)
+		MemPtrFree(gShown);
+	gShown = NULL;
+	gShownN = 0;
+}
+
+/* Lists the contacts Find and the picker ask for. Without the memory for it, all are shown. */
+static void FindShown(void)
+{
+	UInt16 i, n = ContactsCount();
+	UInt8 type = PickedType();
+	VmContact c;
+
+	FreeShown();
+	if (!Filtering())
+		return;
+	gShown = MemPtrNew((n + 1) * sizeof(UInt16));
+	if (!gShown)
+		return;
+	for (i = 0; i < n; i++)
+		if (ContactsGet(i, &c) && ContactMatches(c.name, c.type, gFind, type))
+			gShown[gShownN++] = i;
+}
+
+/* Takes Find's text; true if it changed. */
+static Boolean ReadFind(FormType *form)
+{
+	const Char *text = FldGetTextPtr(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ContactsFindField)));
+
+	if (!text)
+		text = "";
+	if (StrCompare(text, gFind) == 0)
+		return false;
+	StrNCopy(gFind, text, sizeof(gFind) - 1);
+	gFind[sizeof(gFind) - 1] = 0;
+	return true;
+}
+
+/* On opening: Find and the picker as they were left, ready to write in. */
+static void ShowFind(FormType *form)
+{
+	ListType *list = FrmGetObjectPtr(form, FrmGetObjectIndex(form, ContactsTypeList));
+
+	LstSetSelection(list, gPick);
+	CtlSetLabel(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ContactsTypeTrigger)), LstGetSelectionText(list, gPick));
+	FrmSetFocus(form, FrmGetObjectIndex(form, ContactsFindField));
+	if (gFind[0])
+		FldInsert(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ContactsFindField)), gFind, StrLen(gFind));
+}
+
+static UInt16 ShownCount(void)
+{
+	return gShown ? gShownN : ContactsCount();
+}
+
+static Boolean GetShown(UInt16 row, VmContact *c)
+{
+	if (!gShown)
+		return ContactsGet(row, c);
+	return row < gShownN && ContactsGet(gShown[row], c);
+}
+
+/* Row 0 is our own node when connected and the list isn't narrowed; the stored contacts follow. */
 static UInt16 SelfRows(void)
 {
-	return SessionIsConnected() ? 1 : 0;
+	return SessionIsConnected() && !gShown ? 1 : 0;
 }
 
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
@@ -86,7 +183,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		FntSetFont(old);
 		return;
 	}
-	if (!ContactsGet(row - SelfRows(), &c)) {
+	if (!GetShown(row - SelfRows(), &c)) {
 		FntSetFont(old);
 		return;
 	}
@@ -112,21 +209,26 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 static void Load(Boolean draw)
 {
 	ContactsOpen();
-	RowListSetCount(&gList, (UInt16)(ContactsCount() + SelfRows()));
-	if (draw)
-		RowListDraw(&gList);
+	FindShown();
+	RowListSetCount(&gList, (UInt16)(ShownCount() + SelfRows()));
+	SetTitle(FrmGetActiveForm());
+	if (!draw)
+		return;
+	RowListDraw(&gList);
+	if (gShown && !gShownN)
+		DrawCut("No contacts match.", NAME_X, 18, 140);
 }
 
-/* Title: "Contacts (n)". */
+/* Title: "Contacts (n)", counting the ones shown. */
 static void SetTitle(FormType *form)
 {
 	static Char title[20];
 
-	StrPrintF(title, "Contacts (%u)", ContactsCount());
+	StrPrintF(title, "Contacts (%u)", ShownCount());
 	FrmCopyTitle(form, title);
 }
 
-static void Refresh(FormType *form)
+static void Refresh(void)
 {
 	Char msg[48];
 	Err err;
@@ -136,7 +238,6 @@ static void Refresh(FormType *form)
 		return;
 	}
 	err = ContactsRefresh(NULL);
-	SetTitle(form);
 	Load(true);
 	if (err != errNone) {
 		AppErrorText(err, msg);
@@ -148,7 +249,7 @@ static void ShowDetails(UInt16 row)
 {
 	VmContact c;
 
-	if (row >= SelfRows() && ContactsGet(row - SelfRows(), &c))
+	if (row >= SelfRows() && GetShown(row - SelfRows(), &c))
 		ContactFormOpen(&c);
 }
 
@@ -161,13 +262,17 @@ Boolean ContactsFormHandleEvent(EventType *event)
 	case frmOpenEvent:
 		RowListInit(&gList, ContactsGadget, ContactsScroll, VM_ROW_H, DrawRow, NULL, NULL);
 		Load(false);
-		SetTitle(form);
 		FrmDrawForm(form);
-		RowListDraw(&gList);
+		ShowFind(form);
+		Load(true);
 		return true;
 
+	case frmCloseEvent:
+		FreeShown();
+		return false;
+
 	case frmUpdateEvent:
-		SetTitle(form);
+		ReadFind(form);     /* the on-screen keyboard changes it without key events */
 		if (event->data.frmUpdate.updateCode == frmRedrawUpdateCode)
 			FrmDrawForm(form);
 		Load(true);
@@ -176,9 +281,11 @@ Boolean ContactsFormHandleEvent(EventType *event)
 	case ctlSelectEvent:
 		switch (event->data.ctlSelect.controlID) {
 		case ContactsRefreshButton:
-			Refresh(form);
+			Refresh();
 			return true;
 		case ContactsDoneButton:
+			gFind[0] = 0;
+			gPick = 0;
 			FrmGotoForm(HomeForm);
 			return true;
 		case ContactsAddButton:
@@ -189,6 +296,25 @@ Boolean ContactsFormHandleEvent(EventType *event)
 			return true;
 		}
 		break;
+
+	case popSelectEvent:
+		if (event->data.popSelect.controlID == ContactsTypeTrigger && event->data.popSelect.selection >= 0) {
+			gPick = (UInt8)event->data.popSelect.selection;
+			gList.top = 0;
+			Load(true);
+		}
+		return false;       /* the form sets the picker's label */
+
+	case keyDownEvent:
+		if (event->data.keyDown.modifiers & commandKeyMask || event->data.keyDown.chr == pageUpChr ||
+		    event->data.keyDown.chr == pageDownChr)
+			break;
+		FldHandleEvent(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ContactsFindField)), event);
+		if (ReadFind(form)) {
+			gList.top = 0;
+			Load(true);
+		}
+		return true;
 
 	default:
 		break;

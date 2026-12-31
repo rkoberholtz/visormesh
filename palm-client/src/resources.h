@@ -89,6 +89,9 @@
 #define ContactsDoneButton    1304
 #define ContactsAddButton     1305
 #define ContactsBlockedList   1306   /* Contacts > Blocked Senders popup */
+#define ContactsFindField     1307
+#define ContactsTypeTrigger   1308
+#define ContactsTypeList      1309
 
 #define ContactForm           1800
 #define ContactGadget         1801

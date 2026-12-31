@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- Contacts has a Find field, which narrows the list to names with the text in them as you write, and a picker for people, repeaters, rooms or sensors.
+
 ### Changed
 
 - Busy channels and rooms no longer push out direct messages. The app still keeps 500 messages, and the newest 200 direct ones stay until newer direct ones replace them.
