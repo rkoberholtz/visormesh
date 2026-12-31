@@ -60,6 +60,14 @@ Options > Send Picture... opens a sketch screen with a pen, lines, boxes and ova
 
 Pictures other people send are drawn in the conversation. Tap one to enlarge it.
 
+### Songs
+
+| A song | Playing |
+|---|---|
+| ![A song in a channel, 8 seconds long](images/screen-song.png) | ![The same song while it plays](images/screen-song-playing.png) |
+
+A song made with [meshseq](https://github.com/gurton-thego/meshseq) shows as one line with its length. Tap it to play it on the Visor's speaker, and tap again to stop.
+
 ## Find Messages
 
 ![Messages with the text written](images/screen-find.png)
