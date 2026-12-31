@@ -11,7 +11,7 @@ VisorMesh is a MeshCore client for the Handspring Visor Neo (Palm OS 3.5.2H). Th
 - **Device installs are the user's job.** Run `make`, never `make install`. Installing needs someone to press HotSync on the Visor. When a build is ready, say so and list exactly what to check on the device.
 - **Recording progress:** add a dated entry to `docs/progress.md` only after the user confirms something works on the device. Say what was verified, what was found and fixed on the device, and the current segment sizes. Code that hasn't been verified on the device is described as untested.
 - **The radio is on a live mesh (PhillyMesh).** Ask before anything that transmits: messages, adverts, logins, flood sends. Also ask before radio settings writes or reboots the user didn't request. Read-only queries over the XIAO's USB port are fine.
-- **Radio settings are intentional:** 919.5 MHz, BW 500, SF10, CR5, 2-byte path hash. Don't "fix" them to MeshCore defaults.
+- **Radio settings are intentional:** 919.5 MHz, BW 500, SF10, CR5, 3-byte path hash. Don't "fix" them to MeshCore defaults.
 - **Upstream issues** in `docs/upstream-issues.md` are filed only with the user's OK.
 - **Don't commit the user's working files** unless asked. That includes the icon art at the repo root (`meshcore-visor-hair*.png/.svg`).
 - **Reports from the user** are often short notes or photos in the middle of a task. Fix each one, include it in the next build, and keep going.
