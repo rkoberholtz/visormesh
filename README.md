@@ -101,7 +101,11 @@ The [full steps](palm-client/README.md#a-map-of-your-own-area) are in the app's 
 
 ### How the maps look
 
-Central Philadelphia at the default map's four zooms. These are drawn from the map file at the size of the Visor's map area (160 x 130, shown at 2x), not captured on the Visor. The app adds the contacts on top; they're left out here because they show where people's nodes are.
+The Map screen on a Visor Neo, with repeaters (triangles) and other contacts (dots) that share their position:
+
+![The Map screen: roads and parks in greys, with named nodes on them](docs/images/screen-map.png)
+
+The default map's four zooms, over central Philadelphia. These are drawn from the map file at the size of the Visor's map area (160 x 130, shown at 2x), without the contacts.
 
 | Zoom 10 | Zoom 11 | Zoom 12 | Zoom 13, street level |
 |---|---|---|---|
