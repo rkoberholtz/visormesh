@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Changed
+
+- Busy channels and rooms no longer push out direct messages. The app still keeps 500 messages, and the newest 200 direct ones stay until newer direct ones replace them.
+
 ## [0.3.3] - 2026-12-31
 
 ### Changed

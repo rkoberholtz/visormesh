@@ -1,7 +1,7 @@
 /*
  * Message store: one record per message in a Palm database (backed up by
  * HotSync), in the order they arrived. Text is stored in the Visor's
- * character set. Keeps the newest VM_MAX_MESSAGES.
+ * character set. Keeps VM_MAX_MESSAGES; when full, msg_keep.h says which goes.
  */
 #ifndef VM_MESSAGES_H
 #define VM_MESSAGES_H

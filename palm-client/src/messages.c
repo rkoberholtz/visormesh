@@ -3,6 +3,7 @@
 #include "protocol.h"
 #include "ui/text.h"
 #include "messages.h"
+#include "msg_keep.h"
 #include "contacts.h"
 #include "channels.h"
 
@@ -11,6 +12,8 @@ static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex
 static void WriteHeader(UInt16 i, const VmMsgHeader *hdr) VM_SECT2;
 static Boolean ReadHeader(UInt16 i, VmMsgHeader *hdr) VM_SECT2;
 static void TagChannel(VmConv *conv) VM_SECT2;
+static Boolean IsDirect(UInt16 i) VM_SECT2;
+static void MakeRoom(void) VM_SECT2;
 
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshMessages";
@@ -24,6 +27,7 @@ static DmOpenRef gDb = 0;
  * (DMs from before this run may be waiting); 0: none waiting.
  */
 static UInt32 gNextAckDeadline = 1;
+static UInt16 gDirect = VM_KEEP_UNKNOWN;     /* direct messages held (msg_keep.h) */
 
 Err MessagesOpen(void)
 {
@@ -35,6 +39,7 @@ void MessagesClose(void)
 	if (gDb) {
 		DmCloseDatabase(gDb);
 		gDb = 0;
+		gDirect = VM_KEEP_UNKNOWN;
 	}
 }
 
@@ -103,6 +108,30 @@ static void TagChannel(VmConv *conv)
 		MemMove(conv->key, c.secret, sizeof(conv->key));
 }
 
+/* For msg_keep.h. A room post is stored as a direct message with its author's name. */
+static Boolean IsDirect(UInt16 i)
+{
+	const VmMsgHeader *p = MessagesLock(i);
+	Boolean direct;
+
+	if (!p)
+		return false;
+	direct = p->conv.type == VM_CONV_DIRECT && !p->sender[0];
+	MessagesRelease(i);
+	return direct;
+}
+
+static void MakeRoom(void)
+{
+	UInt16 n;
+
+	while ((n = DmNumRecords(gDb)) >= VM_MAX_MESSAGES)
+		if (DmRemoveRecord(gDb, KeepVictim(n, &gDirect, IsDirect)) != errNone) {
+			gDirect = VM_KEEP_UNKNOWN;
+			return;
+		}
+}
+
 static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex, UInt16 *index)
 {
 	UInt16 i = dmMaxRecordIndex;
@@ -110,8 +139,7 @@ static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex
 	MemHandle h;
 	UInt8 *p;
 
-	while (DmNumRecords(gDb) >= VM_MAX_MESSAGES)
-		DmRemoveRecord(gDb, 0);
+	MakeRoom();
 	h = DmNewRecord(gDb, &i, size);
 	if (!h)
 		return DmGetLastErr();
@@ -123,6 +151,8 @@ static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex
 		DmWrite(p, sizeof(VmMsgHeader) + hdr->textLen + 1, ex, sizeof(VmMsgExtra));
 	MemHandleUnlock(h);
 	DmReleaseRecord(gDb, i, true);
+	if (gDirect != VM_KEEP_UNKNOWN && IsDirect(i))
+		gDirect++;
 	if (index)
 		*index = i;
 	return errNone;
