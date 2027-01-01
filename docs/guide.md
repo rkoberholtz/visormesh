@@ -47,7 +47,15 @@ In a direct conversation, a tick means the message was delivered. Tap one that f
 
 On a channel, a tick and a number after your message are the repeaters your radio has heard passing it on. Path Details (tap and hold) lists them. No number doesn't mean nobody got it: your radio only hears the repeaters near it.
 
+| Heard by three repeaters | Its Path Details |
+|---|---|
+| ![A channel message with a tick and a 3 after it](images/screen-heard-by.png) | ![The repeaters that passed it on, by name](images/screen-path.png) |
+
 **Writing while offline:** Send asks whether to connect and send now, or later. Later keeps the message, marked "..", and sends it when the app next connects. Tap it before then to take it back. What you've written but not sent stays in its conversation when you leave it or the app.
+
+| Send while offline | Waiting for the next connection |
+|---|---|
+| ![Connect, Later or Cancel](images/screen-offline.png) | ![A message marked with two dots](images/screen-waiting.png) |
 
 - **Mention someone:** tap their message on a channel, or write `@` and pick a name.
 - **Add an emoji:** Options > Insert Emoji... Ones the Visor has no picture for show as a smiley; tap an emoji in a message to see it larger, with its name.
@@ -113,6 +121,10 @@ Tick **Remember it on this Visor** when you log in, and Login won't ask for that
 
 **Battery history:** each Status you ask for keeps the battery's voltage. More > Battery History shows them as a graph, up to 64 readings. Nothing is asked for by itself.
 
+| Log In | Battery History |
+|---|---|
+| ![The password, and the box to remember it](images/screen-login.png) | ![A solar repeater's voltage over 16 days, with a dip in dull weather](images/screen-battery.png) |
+
 ## Map
 
 | World map | Your own area |
@@ -136,6 +148,8 @@ The world map comes with the module. A detailed map of your own area is made on 
 - **Radio Stats:** battery, uptime, traffic, and a graph of the noise floor over the last five minutes.
 - **Heard Packets:** what the radio received while the app was open, newest first. Tap one to see it in full.
 - **Trace Path:** sends a trace through repeaters you choose and shows how well each heard it. The repeaters you've put in are listed by name.
+
+![Trace Path: the repeaters put in, by name](images/screen-trace.png)
 
 **Finding a route to a contact:** open the contact, then More > Trace / Route, and tap Find. The radio floods a request, and the answer lists the repeaters it went through, there and back. Set Route makes it the contact's route, so messages go that way instead of flooding. A person only answers if they share telemetry with you, and a repeater or room only once you've logged in to it.
 
