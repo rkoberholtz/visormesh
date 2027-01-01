@@ -1,6 +1,6 @@
 /*
- * Messages written while offline (VM_ST_WAITING): they go out, oldest first,
- * once the app is connected.
+ * Messages and pictures written while offline (VM_ST_WAITING), then reactions
+ * (VM_REACT_WAITING): they go out, oldest first, once the app is connected.
  *
  *   - Each is sent at most once: it stops waiting before it goes to the
  *     radio, and a send that fails shows as not delivered, to retry by hand.
@@ -21,8 +21,10 @@
 
 #define VM_OUTBOX_GAP_SECS 2     /* between two, so each has its own timestamp */
 
-/* Stores a message to send later. */
+/* Stores a message (or a picture, as its "im4:" text) to send later. */
 Err     OutboxAdd(const VmConv *conv, const Char *text) VM_SECT8;
+/* Stores a reaction to send later; the arguments are SessionSendReaction's. */
+Err     OutboxAddReaction(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph) VM_SECT8;
 /* From the poll loop: sends the next one if it's time. True if a message changed. */
 Boolean OutboxTick(void) VM_SECT8;
 

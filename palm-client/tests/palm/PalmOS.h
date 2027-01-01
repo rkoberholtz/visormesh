@@ -23,8 +23,10 @@ typedef struct { PointType topLeft, extent; } RectangleType;
 #define false 0
 #define errNone 0
 #define noPreferenceFound (-1)
+#define dmErrMemError    0x0201
 #define dmMaxRecordIndex 0xFFFF
 #define dmHdrAttrBackup  0x0008
+#define OffsetOf(t, m)   offsetof(t, m)
 #define appErrorClass    0x8000
 
 #define MemSet(p, n, v)     memset(p, v, n)
@@ -34,6 +36,7 @@ typedef struct { PointType topLeft, extent; } RectangleType;
 #define StrNCopy(d, s, n)   strncpy(d, s, n)
 #define StrLen(s)           strlen(s)
 #define StrPrintF           sprintf
+#define StrCompare(a, b)    strcmp(a, b)
 #define StrCat(d, s)        strcat(d, s)
 #define SysTicksPerSecond() 100
 #define MemPtrNew(n)        malloc(n)

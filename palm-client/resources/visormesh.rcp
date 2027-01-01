@@ -547,6 +547,24 @@ BEGIN
   BUTTONS "OK" "Don't Send"
 END
 
+ALERT ID WaitingPictureAlert
+INFORMATION
+DEFAULTBUTTON 0
+BEGIN
+  TITLE "Waiting To Send"
+  MESSAGE "This picture goes out when VisorMesh is next connected to the radio. Don't Send deletes it."
+  BUTTONS "OK" "Don't Send" "View"
+END
+
+ALERT ID ReactionsWaitAlert
+INFORMATION
+DEFAULTBUTTON 0
+BEGIN
+  TITLE "Reactions"
+  MESSAGE "^1"
+  BUTTONS "OK" "Don't Send"
+END
+
 ALERT ID RemoveContactAlert
 WARNING
 DEFAULTBUTTON 1

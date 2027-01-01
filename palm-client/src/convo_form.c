@@ -22,6 +22,7 @@
 #include "msg_delete.h"
 #include "drafts.h"
 #include "outbox.h"
+#include "mcoimg.h"
 #include "protocol2.h"
 #include "mco_view.h"
 #include "sq1_view.h"
@@ -45,6 +46,7 @@ static UInt16 ShowForFound(void) VM_SECT2;
 static void Refresh(Boolean toEnd) VM_SECT2;
 static void Send(FormType *form) VM_SECT2;
 static void SaveDraft(FormType *form) VM_SECT2;
+static Boolean IsWaiting(UInt16 msg) VM_SECT2;
 static void DontSend(UInt16 msg) VM_SECT2;
 static void InsertMention(const Char *sender) VM_SECT2;
 static void Tapped(UInt16 row, Coord penX) VM_SECT2;
@@ -542,19 +544,44 @@ static void SaveDraft(FormType *form)
 	DraftSave(&gConv, FldGetTextPtr(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField))));
 }
 
-/* A message waiting for a connection: say so, and take it back if asked, to the compose line if that's empty. */
+static Boolean IsWaiting(UInt16 msg)
+{
+	const VmMsgHeader *h = MessagesLock(msg);
+	Boolean waiting = false;
+
+	if (h) {
+		waiting = h->dir == VM_DIR_OUT && h->status == VM_ST_WAITING;
+		MessagesRelease(msg);
+	}
+	return waiting;
+}
+
+/*
+ * A message waiting for a connection: say so, and take it back if asked, to
+ * the compose line if that's empty. A picture can't go back there, and its
+ * alert says so.
+ */
 static void DontSend(UInt16 msg)
 {
 	FormType *form = FrmGetActiveForm();
 	FieldType *field = FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField));
-	const VmMsgHeader *h;
+	const VmMsgHeader *h = MessagesLock(msg);
+	Boolean picture;
+	UInt16 pick;
 
-	if (FrmAlert(WaitingAlert) != 1)
+	if (!h)
+		return;
+	picture = McoKind((const Char *)(h + 1), h->textLen) == MCO_IM4;
+	MessagesRelease(msg);
+	pick = FrmAlert(picture ? WaitingPictureAlert : WaitingAlert);      /* 0 OK, 1 don't send, 2 view */
+	if (pick == 2)
+		ShowImage(msg);
+	if (pick != 1)
 		return;
 	h = MessagesLock(msg);
 	if (!h)
 		return;
-	if (FldGetTextLength(field) == 0)
+	if (!picture && FldGetTextLength(field) == 0)
 		FldInsert(field, (const Char *)(h + 1), h->textLen);
 	MessagesRelease(msg);
 	MessagesDelete(msg);
@@ -660,11 +687,15 @@ static void Tapped(UInt16 row, Coord penX)
 		return;
 	}
 	if (gLines[row].kind == L_REACT) {
-		MsgReactWho(gLines[row].msg);
+		if (MsgReactWho(gLines[row].msg))
+			Refresh(false);
 		return;
 	}
 	if (gLines[row].kind == L_IMAGE) {
-		ShowImage(gLines[row].msg);
+		if (IsWaiting(gLines[row].msg))
+			DontSend(gLines[row].msg);
+		else
+			ShowImage(gLines[row].msg);
 		return;
 	}
 	if (gLines[row].kind == L_SONG) {

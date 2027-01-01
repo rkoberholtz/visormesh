@@ -16,14 +16,17 @@
 #include "msg_copy.h"
 #include "screen_fmt.h"
 #include "msg_menu.h"
+#include "ui/glyphs.h"
+#include "ui/title.h"
+#include "outbox.h"
 
-static Int16   Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **items, UInt16 n) VM_SECT3;
-static void    NameOf(const VmMsgHeader *h, Char *out) VM_SECT3;
-static UInt16  React(UInt16 msg) VM_SECT3;
-static UInt16  Reply(UInt16 msg, UInt16 fieldId) VM_SECT3;
-static void    SendDm(const Char *name) VM_SECT3;
-static void    PathDetails(UInt16 msg) VM_SECT3;
-static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Boolean channel) VM_SECT3;
+static Int16   Popup(const RectangleType *b, UInt16 listId, UInt16 areaId, Char **items, UInt16 n) VM_SECT8;
+static void    NameOf(const VmMsgHeader *h, Char *out) VM_SECT8;
+static UInt16  React(UInt16 msg) VM_SECT8;
+static UInt16  Reply(UInt16 msg, UInt16 fieldId) VM_SECT8;
+static void    SendDm(const Char *name) VM_SECT8;
+static void    PathDetails(UInt16 msg) VM_SECT8;
+static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Boolean channel) VM_SECT8;
 
 #define ACT_REACT   0
 #define ACT_REPLY   1
@@ -204,13 +207,10 @@ static UInt16 React(UInt16 msg)
 	const VmMsgHeader *h;
 	UInt8 hash[5];
 	Char name[VM_NAME_SIZE], glyph, text[48];
+	UInt16 when = 0;
 	VmConv conv;
 	Err err;
 
-	if (!SessionIsConnected()) {
-		FrmCustomAlert(SettingsErrorAlert, "Connect to the radio first.", "", "");
-		return MSG_MENU_NONE;
-	}
 	if (!MessageHash(msg, hash)) {
 		FrmCustomAlert(SettingsErrorAlert, "Can't react to this message.", "", "");
 		return MSG_MENU_NONE;
@@ -224,7 +224,17 @@ static UInt16 React(UInt16 msg)
 	conv = h->conv;
 	NameOf(h, name);
 	MessagesRelease(msg);
-	err = SessionSendReaction(&conv, hash, conv.type == VM_CONV_CHANNEL ? name : "", glyph);
+	if (conv.type != VM_CONV_CHANNEL)
+		name[0] = 0;
+	if (!SessionIsConnected()) {
+		when = FrmAlert(OfflineSendAlert);       /* 0 connect, 1 later, 2 cancel */
+		if (when == 2)
+			return MSG_MENU_NONE;
+		/* connecting can bring messages in: msg may be another one after this */
+		if (when == 0 && AppConnect(TitleStatus, false) != errNone)
+			return MSG_MENU_REFRESH;
+	}
+	err = when == 1 ? OutboxAddReaction(&conv, hash, name, glyph) : SessionSendReaction(&conv, hash, name, glyph);
 	if (err != errNone) {
 		AppErrorText(err, text);
 		FrmCustomAlert(SettingsErrorAlert, text, "", "");
@@ -379,7 +389,8 @@ Int16 MsgReactSummary(UInt16 msg, UInt16 *len)
 {
 	const VmMsgHeader *h;
 	UInt8 hash[5];
-	Char name[VM_NAME_SIZE], kinds[KINDS_MAX], buf[KINDS_MAX * 5];
+	Char name[VM_NAME_SIZE], kinds[KINDS_MAX], buf[KINDS_MAX * 6];
+	UInt8 state[KINDS_MAX];
 	UInt16 counts[KINDS_MAX], nKinds = 0, i, k, n = 0;
 	Boolean channel;
 
@@ -401,9 +412,12 @@ Int16 MsgReactSummary(UInt16 msg, UInt16 *len)
 			if (nKinds == KINDS_MAX)
 				continue;
 			kinds[nKinds] = gReacts[i].glyph;
+			state[nKinds] = 0;
 			counts[nKinds++] = 0;
 		}
 		counts[k]++;
+		if (gReacts[i].mine)
+			state[k] = gReacts[i].mine;
 	}
 	for (k = 0; k < nKinds; k++) {
 		if (k)
@@ -413,6 +427,10 @@ Int16 MsgReactSummary(UInt16 msg, UInt16 *len)
 			StrPrintF(buf + n, "%u", counts[k]);
 			n += StrLen(buf + n);
 		}
+		if (state[k] == VM_REACT_WAITING)
+			buf[n++] = GLYPH_ELLIPSIS;
+		else if (state[k] == VM_REACT_UNSENT)
+			buf[n++] = GLYPH_FAILED;
 	}
 	if (n == 0 || gPoolUsed + n > POOL_SIZE)
 		return -1;
@@ -428,20 +446,20 @@ const Char *MsgReactText(UInt16 off)
 }
 
 /* "Thumbs up: Bob, you" per emoji. */
-void MsgReactWho(UInt16 msg)
+Boolean MsgReactWho(UInt16 msg)
 {
 	const VmMsgHeader *h;
 	UInt8 hash[5];
 	Char name[VM_NAME_SIZE], text[300], label[EMOJI_NAME_SIZE], done[KINDS_MAX];
 	UInt16 i, j, nDone = 0, k;
-	Boolean channel, first;
+	Boolean channel, first, waiting = false;
 	Char glyph;
 
 	if (!MessageHash(msg, hash))
-		return;
+		return false;
 	h = MessagesLock(msg);
 	if (!h)
-		return;
+		return false;
 	channel = h->conv.type == VM_CONV_CHANNEL;
 	NameOf(h, name);
 	MessagesRelease(msg);
@@ -471,9 +489,20 @@ void MsgReactWho(UInt16 msg)
 				break;
 			StrCat(text, first ? " " : ", ");
 			StrCat(text, r->mine ? "you" : r->from[0] ? r->from : "them");
+			if (r->mine == VM_REACT_WAITING) {
+				StrCat(text, " (waiting)");
+				waiting = true;
+			} else if (r->mine == VM_REACT_UNSENT) {
+				StrCat(text, " (not sent)");
+			}
 			first = false;
 		}
 	}
-	if (text[0])
+	if (!text[0])
+		return false;
+	if (!waiting)
 		FrmCustomAlert(ReactionsAlert, text, "", "");
+	else if (FrmCustomAlert(ReactionsWaitAlert, text, "", "") == 1)
+		return ReactionsTakeBack(&gAppConv, hash);
+	return false;
 }

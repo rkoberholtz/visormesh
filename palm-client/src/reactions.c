@@ -8,11 +8,11 @@
 #include "ui/glyphs.h"
 #include "reactions.h"
 
-static Err     Open(void) VM_SECT4;
-static void    ChannelKey(VmConv *conv) VM_SECT4;
-static Boolean SameConv(const VmConv *a, const VmConv *b) VM_SECT4;
-static void    Store(const VmReact *r) VM_SECT4;
-static Char    GlyphOf(const UInt8 *emoji, UInt16 len) VM_SECT4;
+static Err     Open(void) VM_SECT8;
+static void    ChannelKey(VmConv *conv) VM_SECT8;
+static Boolean SameConv(const VmConv *a, const VmConv *b) VM_SECT8;
+static Boolean Store(const VmReact *r) VM_SECT8;
+static Char    GlyphOf(const UInt8 *emoji, UInt16 len) VM_SECT8;
 
 static Char DB_NAME[] = "VisorMeshReactions";
 #define DB_TYPE 'reac'
@@ -47,36 +47,49 @@ static Boolean SameConv(const VmConv *a, const VmConv *b)
 	return a->type == b->type && MemCmp(a->key, b->key, sizeof(a->key)) == 0;
 }
 
-/* Adds r unless it's already there (a reaction can be heard more than once). */
-static void Store(const VmReact *r)
+/*
+ * Adds r unless it's already there (a reaction can be heard more than once);
+ * one of ours that is takes r's state. False if it couldn't be stored.
+ */
+static Boolean Store(const VmReact *r)
 {
 	UInt16 i, n, at = dmMaxRecordIndex;
+	Int16 oldest = -1;
 	MemHandle h;
-	const VmReact *p;
+	VmReact *p;
 	Boolean dup = false;
 
 	if (Open() != errNone)
-		return;
+		return false;
 	n = DmNumRecords(gDb);
 	for (i = 0; i < n && !dup; i++) {
-		h = DmQueryRecord(gDb, i);
+		h = DmGetRecord(gDb, i);
 		if (!h)
 			continue;
 		p = MemHandleLock(h);
 		dup = SameConv(&p->conv, &r->conv) && MemCmp(p->hash, r->hash, sizeof(r->hash)) == 0 &&
-		      p->glyph == r->glyph && p->mine == r->mine && StrCompare(p->from, r->from) == 0;
+		      p->glyph == r->glyph && !p->mine == !r->mine && StrCompare(p->from, r->from) == 0;
+		if (dup && p->mine != r->mine && !(p->mine == VM_REACT_SENT && r->mine == VM_REACT_WAITING))
+			DmWrite(p, OffsetOf(VmReact, mine), &r->mine, sizeof(r->mine));
+		if (oldest < 0 && p->mine != VM_REACT_WAITING)
+			oldest = (Int16)i;
 		MemHandleUnlock(h);
+		DmReleaseRecord(gDb, i, dup);
 	}
 	if (dup)
-		return;
-	while (DmNumRecords(gDb) >= VM_MAX_REACTIONS)
-		DmRemoveRecord(gDb, 0);
+		return true;
+	if (n >= VM_MAX_REACTIONS) {
+		if (oldest < 0)
+			return false;           /* all waiting: none of them is dropped */
+		DmRemoveRecord(gDb, (UInt16)oldest);
+	}
 	h = DmNewRecord(gDb, &at, sizeof(VmReact));
 	if (!h)
-		return;
+		return false;
 	DmWrite(MemHandleLock(h), 0, r, sizeof(VmReact));
 	MemHandleUnlock(h);
 	DmReleaseRecord(gDb, at, true);
+	return true;
 }
 
 /* The emoji as the Visor shows it: one glyph, the generic smiley for ones the font lacks. */
@@ -124,7 +137,7 @@ Boolean ReactionsTake(const VmMessage *m, UInt32 now)
 	return true;
 }
 
-void ReactionsAddMine(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph, UInt32 now)
+Boolean ReactionsAddMine(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph, UInt32 now, UInt8 state)
 {
 	VmReact r;
 
@@ -133,11 +146,64 @@ void ReactionsAddMine(const VmConv *conv, const UInt8 *hash, const Char *target,
 	if (conv->type == VM_CONV_CHANNEL)
 		ChannelKey(&r.conv);
 	MemMove(r.hash, hash, sizeof(r.hash));
-	r.mine = 1;
+	r.mine = state;
 	r.glyph = glyph;
 	StrNCopy(r.target, target, sizeof(r.target) - 1);
 	r.time = now;
-	Store(&r);
+	return Store(&r);
+}
+
+Boolean ReactionsNextWaiting(VmReact *out)
+{
+	UInt16 i, n;
+	MemHandle h;
+	Boolean found = false;
+
+	if (Open() != errNone)
+		return false;
+	n = DmNumRecords(gDb);
+	for (i = 0; i < n && !found; i++) {
+		h = DmQueryRecord(gDb, i);
+		if (!h)
+			continue;
+		*out = *(const VmReact *)MemHandleLock(h);
+		MemHandleUnlock(h);
+		found = out->mine == VM_REACT_WAITING;
+	}
+	return found;
+}
+
+void ReactionsSetState(const VmReact *r, UInt8 state)
+{
+	VmReact c = *r;
+
+	c.mine = state;
+	Store(&c);
+}
+
+Boolean ReactionsTakeBack(const VmConv *conv, const UInt8 *hash)
+{
+	VmConv want = *conv;
+	UInt16 i;
+	MemHandle h;
+	const VmReact *p;
+	Boolean any = false, match;
+
+	if (Open() != errNone)
+		return false;
+	if (want.type == VM_CONV_CHANNEL)
+		ChannelKey(&want);
+	for (i = DmNumRecords(gDb); i > 0; i--) {
+		h = DmQueryRecord(gDb, i - 1);
+		if (!h)
+			continue;
+		p = MemHandleLock(h);
+		match = p->mine == VM_REACT_WAITING && SameConv(&p->conv, &want) && MemCmp(p->hash, hash, sizeof(p->hash)) == 0;
+		MemHandleUnlock(h);
+		if (match && DmRemoveRecord(gDb, i - 1) == errNone)
+			any = true;
+	}
+	return any;
 }
 
 UInt16 ReactionsFor(const VmConv *conv, VmReact *out, UInt16 max)

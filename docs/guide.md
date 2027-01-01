@@ -51,7 +51,7 @@ On a channel, a tick and a number after your message are the repeaters your radi
 |---|---|
 | ![A channel message with a tick and a 3 after it](images/screen-heard-by.png) | ![The repeaters that passed it on, by name](images/screen-path.png) |
 
-**Writing while offline:** Send asks whether to connect and send now, or later. Later keeps the message, marked "..", and sends it when the app next connects. Tap it before then to take it back. What you've written but not sent stays in its conversation when you leave it or the app.
+**Writing while offline:** Send asks whether to connect and send now, or later. Later keeps the message, marked "..", and sends it when the app next connects. Tap it before then to take it back. Pictures and reactions work the same way: tap one that's waiting to see or stop it, though a picture you stop is deleted. One that couldn't be sent has a cross. Use Retry (tap and hold) for a message or picture, or react again. What you've written but not sent stays in its conversation when you leave it or the app.
 
 | Send while offline | Waiting for the next connection |
 |---|---|

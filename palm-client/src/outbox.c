@@ -38,9 +38,19 @@ static Int16 Oldest(void)
 	return -1;
 }
 
+Err OutboxAddReaction(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph)
+{
+	if (!ReactionsAddMine(conv, hash, target, glyph, SessionNow(), VM_REACT_WAITING))
+		return dmErrMemError;
+	gDue = true;
+	return errNone;
+}
+
 Boolean OutboxTick(void)
 {
+	VmReact r;
 	Int16 i;
+	Err err;
 
 	if (!SessionIsConnected())
 		return false;
@@ -52,12 +62,16 @@ Boolean OutboxTick(void)
 	if (!gDue || (Int32)(TimGetTicks() - gNextAt) < 0)
 		return false;
 	i = Oldest();
-	if (i < 0) {
+	if (i >= 0) {
+		err = SessionSendWaiting((UInt16)i);
+	} else if (ReactionsNextWaiting(&r)) {
+		err = SessionSendWaitingReaction(&r);
+	} else {
 		gDue = false;
 		return false;
 	}
 	/* still waiting: it wasn't tried, and won't be until the next connection */
-	if (SessionSendWaiting((UInt16)i) == vmErrPending)
+	if (err == vmErrPending)
 		gDue = false;
 	gNextAt = TimGetTicks() + VM_OUTBOX_GAP_SECS * SysTicksPerSecond();
 	return true;

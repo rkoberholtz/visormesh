@@ -8,8 +8,20 @@
 
 Boolean MsgDeleteAsk(UInt16 index)
 {
+	const VmMsgHeader *h;
+	VmConv conv;
+	UInt8 hash[5];
+
 	if (FrmAlert(DeleteMessageAlert) != 0)
 		return false;
+	/* a reaction still waiting for it would go out unseen */
+	h = MessagesLock(index);
+	if (h) {
+		conv = h->conv;
+		MessagesRelease(index);
+		if (MessageHash(index, hash))
+			ReactionsTakeBack(&conv, hash);
+	}
 	if (Sq1ViewPlaying(MessagesUniqueId(index)))
 		Sq1ViewStop();
 	return MessagesDelete(index);

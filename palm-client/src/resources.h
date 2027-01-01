@@ -333,6 +333,8 @@
 
 #define OfflineSendAlert      2915
 #define WaitingAlert          2916
+#define WaitingPictureAlert   2917
+#define ReactionsWaitAlert    2918   /* ^1 who reacted, ours among them */
 
 #define SmallFontRes          1000
 #define LargeFontRes          1001

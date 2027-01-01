@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Added
 
-- Messages can be written while offline. Send offers to connect and send now, or to keep the message, which then goes out at the next connection. Tap a waiting one to take it back.
+- Messages, pictures and reactions can be made while offline. Send offers to connect and send now, or to keep it, and it then goes out at the next connection. Tap a waiting one to take it back.
 - Your messages on a channel show how many repeaters your radio heard passing them on; Path Details lists them.
 - A repeater's or room's password can be remembered, if you tick the box when logging in. More > Forget Password removes it.
 - More > Battery History on a repeater or room draws its battery voltage from the Status readings you've asked for.
@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Fixed
 
 - Text you hadn't sent was lost when you left a conversation or the app. Each conversation now keeps its own.
+- A picture sent on a channel carried your name wrongly if it has an emoji or another character the Visor's own set lacks.
 - Node showed a guess at the radio's clock while it wasn't connected.
 - In the large text size, a contact's public key ran off the screen; it now takes three rows. Its heard list and Heard Packets had columns running into each other.
 - A long name's label in a conversation ran off the screen in the large text size.

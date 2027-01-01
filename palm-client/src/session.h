@@ -9,6 +9,7 @@
 #include <PalmOS.h>
 #include "protocol.h"
 #include "messages.h"
+#include "reactions.h"
 #include "protocol2.h"
 
 #define vmErrNoReply   (appErrorClass | 1)   /* radio didn't answer in time */
@@ -80,6 +81,8 @@ Err     SessionSetDefaultScope(const Char *name);
  */
 Err     SessionAskRegions(const UInt8 *pubKey, Char *names, UInt16 size);
 const VmSelfInfo   *SessionSelf(void);
+/* Our name in UTF-8, as the radio has it; "" until the first connection. */
+const Char         *SessionSelfUtf8(void);
 
 /*
  * Sends a request whose reply has this code (safe to repeat: reads, two
@@ -174,6 +177,8 @@ Err     SessionSend(const VmConv *conv, const Char *text, UInt16 *index);
  * couldn't be tried and is still waiting; anything else is SessionSend's.
  */
 Err     SessionSendWaiting(UInt16 index);
+/* The same for a reaction that was waiting; one that doesn't go is kept as VM_REACT_UNSENT. */
+Err     SessionSendWaitingReaction(const VmReact *r) VM_SECT8;
 /* Sends a failed message again (next attempt number). */
 Err     SessionRetry(UInt16 index);
 /*

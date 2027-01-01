@@ -74,6 +74,9 @@ static Int32 gUtcOffsetSecs = 0;      /* local minus UTC */
 static void NoteSound(UInt8 kind, const VmMessage *m);
 static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m);
 static Boolean AutoFind(UInt32 id, UInt16 *index);
+static Err SendPicture(UInt16 index) VM_SECT8;
+static Err SendStored(UInt16 index) VM_SECT8;
+static Err SameChannel(UInt8 slot, const UInt8 *key) VM_SECT8;
 static void SetConnected(void);
 
 /* How a connect gives way to the user (SessionConnect). */
@@ -1257,11 +1260,94 @@ Err SessionSend(const VmConv *conv, const Char *text, UInt16 *index)
 	return err;
 }
 
+/* Whether the radio still has the channel whose secret starts with key in slot: vmErrRadio if not, vmErrPending if it didn't say. */
+static Err SameChannel(UInt8 slot, const UInt8 *key)
+{
+	VmChannel ch;
+
+	if (slot == VM_SLOT_GONE)
+		return vmErrRadio;
+	if (SessionGetChannel(slot, &ch) != errNone)
+		return vmErrPending;
+	return MemCmp(ch.secret, key, 6) == 0 ? errNone : vmErrRadio;
+}
+
+/* A stored "im4:" picture on a channel, as the datagram SessionSendChannelData's caller builds. */
+static Err SendPicture(UInt16 index)
+{
+	UInt8 body[VM_MAX_CHANNEL_DATA], data[VM_MAX_CHANNEL_DATA], frame[VM_HEADER_LEN + 5 + VM_MAX_CHANNEL_DATA];
+	const VmMsgHeader *hdr = MessagesLock(index);
+	VmConv conv;
+	UInt16 n;
+	Boolean ok = false;
+	Err err;
+
+	if (!hdr)
+		return dmErrIndexOutOfRange;
+	conv = hdr->conv;
+	n = McoBase91((const Char *)(hdr + 1) + 4, hdr->textLen - 4, body, sizeof(body), &ok);
+	MessagesRelease(index);
+	if (ok && n)
+		n = McoDataFromBody(SessionSelfUtf8(), StrLen(SessionSelfUtf8()), 4, body, n, data, sizeof(data));
+	if (ok && n)
+		n = VmBuildChannelData(frame, sizeof(frame), conv.channel, VM_DATA_TYPE_MCO, data, n);
+	MessagesSetStatus(index, VM_ST_FAILED, 0, 0);      /* unless the radio takes it */
+	gChanged |= VM_CHANGED_MESSAGES;
+	if (!ok || !n)
+		return vmErrTooLong;
+	err = ApplyScope(&conv);
+	/* one try: a repeated send would go out twice */
+	if (err == errNone)
+		err = Request(frame, n, VM_RESP_OK, 1);
+	if (err == errNone)
+		MessagesSetStatus(index, VM_ST_SENT, 0, 0);
+	return err;
+}
+
+/* SendRecord, or for a picture on a channel, SendPicture. */
+static Err SendStored(UInt16 index)
+{
+	const VmMsgHeader *h = MessagesLock(index);
+	Boolean picture;
+
+	if (!h)
+		return dmErrIndexOutOfRange;
+	picture = h->conv.type == VM_CONV_CHANNEL && McoKind((const Char *)(h + 1), h->textLen) == MCO_IM4;
+	MessagesRelease(index);
+	return picture ? SendPicture(index) : SendRecord(index);
+}
+
+Err SessionSendWaitingReaction(const VmReact *r)
+{
+	VmConv conv = r->conv;
+	VmChannel ch;
+	UInt16 i, n;
+	Err err = errNone;
+
+	if (!gConnected)
+		return vmErrPending;
+	if (conv.type == VM_CONV_CHANNEL) {
+		/* it may have moved to another slot */
+		ChannelsOpen();
+		conv.channel = VM_SLOT_GONE;
+		n = ChannelsCount();
+		for (i = 0; i < n && conv.channel == VM_SLOT_GONE; i++) {
+			if (ChannelsGet(i, &ch) && MemCmp(ch.secret, conv.key, sizeof(conv.key)) == 0)
+				conv.channel = ch.idx;
+		}
+		err = SameChannel(conv.channel, conv.key);
+		if (err == vmErrPending)
+			return err;
+	}
+	ReactionsSetState(r, VM_REACT_UNSENT);             /* unless the radio takes it */
+	gChanged |= VM_CHANGED_MESSAGES;
+	return err != errNone ? err : SessionSendReaction(&conv, r->hash, r->target, r->glyph);
+}
+
 Err SessionSendWaiting(UInt16 index)
 {
 	const VmMsgHeader *hdr = gConnected ? MessagesLock(index) : NULL;
 	VmMsgHeader h;
-	VmChannel ch;
 	Err err;
 
 	if (!hdr)
@@ -1270,15 +1356,14 @@ Err SessionSendWaiting(UInt16 index)
 	MessagesRelease(index);
 	if (h.conv.type == VM_CONV_CHANNEL) {
 		/* the slot may hold another channel by now: ask the radio, as the stored list can be old */
-		if (h.conv.channel != VM_SLOT_GONE && SessionGetChannel(h.conv.channel, &ch) != errNone)
-			return vmErrPending;
-		if (h.conv.channel == VM_SLOT_GONE || MemCmp(ch.secret, h.conv.key, sizeof(h.conv.key)) != 0) {
+		err = SameChannel(h.conv.channel, h.conv.key);
+		if (err == vmErrRadio)
 			MessagesSetStatus(index, VM_ST_FAILED, 0, 0);
-			return vmErrRadio;
-		}
+		if (err != errNone)
+			return err;
 	}
 	MessagesRestamp(index, SessionNow());
-	err = SendRecord(index);
+	err = SendStored(index);
 	if (err == errNone && h.conv.type == VM_CONV_DIRECT)
 		AutoTrack(index);
 	return err;
@@ -1315,7 +1400,7 @@ Err SessionSendReaction(const VmConv *conv, const UInt8 *hash, const Char *targe
 		err = RequestAny(frame, len, dmCodes, 1, 1);
 	}
 	if (err == errNone) {
-		ReactionsAddMine(conv, hash, target, glyph, now);
+		ReactionsAddMine(conv, hash, target, glyph, now, VM_REACT_SENT);
 		gChanged |= VM_CHANGED_MESSAGES;
 	}
 	return err;
@@ -1362,7 +1447,7 @@ Err SessionRetry(UInt16 index)
 	if (h.dir != VM_DIR_OUT || h.status != VM_ST_FAILED)
 		return errNone;
 	MessagesBumpAttempt(index);
-	return SendRecord(index);
+	return SendStored(index);
 }
 
 Err SessionQuery(const UInt8 *frame, UInt16 len, UInt8 code, UInt8 *reply, UInt16 size, UInt16 *got)
@@ -1618,6 +1703,11 @@ Err SessionRebootAndReconnect(void)
 const VmDeviceInfo *SessionDevice(void)
 {
 	return &gDevice;
+}
+
+const Char *SessionSelfUtf8(void)
+{
+	return (const Char *)gSelfUtf8;
 }
 
 const VmSelfInfo *SessionSelf(void)

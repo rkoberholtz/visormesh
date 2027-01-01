@@ -10,7 +10,7 @@
 #define VM_MSG_MENU_H
 
 #include <PalmOS.h>
-#include "sections.h"   /* this module is in the third code segment */
+#include "sections.h"   /* this module is in the eighth code segment */
 
 #define MSG_MENU_NONE    0
 #define MSG_MENU_REFRESH 1   /* the transcript changed (a reaction, a retry, a deletion): rebuild it */
@@ -20,19 +20,19 @@
  * The actions popup for message msg, beside its row b (b NULL: over the
  * transcript's bottom); list and area are the form's popup list and transcript gadget.
  */
-UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 areaId, UInt16 fieldId) VM_SECT3;
+UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 areaId, UInt16 fieldId) VM_SECT8;
 /* The newest message in the conversation from someone else, for the menu command; false if none. */
-Boolean MsgMenuNewest(UInt16 *msg) VM_SECT3;
+Boolean MsgMenuNewest(UInt16 *msg) VM_SECT8;
 
-void   MsgReactLoad(void) VM_SECT3;
-void   MsgReactFree(void) VM_SECT3;
+void   MsgReactLoad(void) VM_SECT8;
+void   MsgReactFree(void) VM_SECT8;
 /*
  * Message msg's reactions as glyphs and counts ("<thumbs>2 <heart>"), kept
  * until the next MsgReactLoad: returns where it is for MsgReactText, -1 if none.
  */
-Int16  MsgReactSummary(UInt16 msg, UInt16 *len) VM_SECT3;
-const Char *MsgReactText(UInt16 off) VM_SECT3;
-/* Who reacted to msg, in an alert. */
-void   MsgReactWho(UInt16 msg) VM_SECT3;
+Int16  MsgReactSummary(UInt16 msg, UInt16 *len) VM_SECT8;
+const Char *MsgReactText(UInt16 off) VM_SECT8;
+/* Who reacted to msg, in an alert. True if the user took back their own waiting one: load them again. */
+Boolean MsgReactWho(UInt16 msg) VM_SECT8;
 
 #endif

@@ -7,6 +7,7 @@
 #include "mcoimg.h"
 #include "mco4.h"
 #include "mco_view.h"
+#include "outbox.h"
 #include "ui/title.h"
 #include "sketch_form.h"
 
@@ -148,8 +149,10 @@ static UInt16 Budget(void)
 
 	if (gAppConv.type != VM_CONV_CHANNEL)
 		return DM_BODY;
-	/* the envelope: the name's length (one byte up to 127), the name, 0x14 */
-	n = StrLen(SessionSelf()->name);
+	/* the envelope: the name's length (one byte up to 127), the name, 0x14; before the first connection, room for any name */
+	n = StrLen(SessionSelfUtf8());
+	if (!n)
+		n = VM_NAME_SIZE;
 	return VM_MAX_CHANNEL_DATA - (n > 127 ? 2 : 1) - n - 1;
 }
 
@@ -244,25 +247,41 @@ static void Send(void)
 {
 	UInt8 *body = gS->body, *data = gS->data;
 	Char *text = gS->text, name[VM_NAME_SIZE * 2], msg[48];
-	const Char *self = SessionSelf()->name;
-	UInt16 n, len, index;
+	const Char *self = SessionSelfUtf8();
+	UInt16 n, len, index, when = 0;
 	Err err;
 
 	if (gS->doc.nFigures == 0)
 		return;
 	if (!SessionIsConnected()) {
-		FrmCustomAlert(NoteAlert, "Connect to the radio first.", "", "");
-		return;
+		when = FrmAlert(OfflineSendAlert);       /* 0 connect, 1 later, 2 cancel */
+		if (when == 2)
+			return;
+		err = when == 0 ? AppConnect(TitleStatus, false) : errNone;
+		DrawMeter();
+		if (err != errNone)
+			return;
+	} else {
+		ConvName(&gAppConv, name, sizeof(name));
+		if (FrmCustomAlert(SketchSendAlert, name, "", "") != 0)
+			return;
 	}
-	ConvName(&gAppConv, name, sizeof(name));
-	if (FrmCustomAlert(SketchSendAlert, name, "", "") != 0)
-		return;
 	n = Mco4Encode(&gS->doc, (UInt8)SysRandom(0), body, gS->max);
 	StrCopy(text, "im4:");
 	len = n ? McoBase91Encode(body, n, text + 4, MCO_DATA_TEXT - 1) : 0;
 	if (len == 0)
 		return;
 	text[4 + len] = 0;
+	if (when == 1) {
+		err = OutboxAdd(&gAppConv, text);
+		if (err != errNone) {
+			AppErrorText(err, msg);         /* not stored: the drawing stays here */
+			FrmCustomAlert(SettingsErrorAlert, msg, "", "");
+			return;
+		}
+		FrmGotoForm(ConvoForm);
+		return;
+	}
 	if (gAppConv.type == VM_CONV_CHANNEL) {
 		len = McoDataFromBody(self, StrLen(self), 4, body, n, data, VM_MAX_CHANNEL_DATA);
 		err = len ? SessionSendChannelData(&gAppConv, VM_DATA_TYPE_MCO, data, len, text, &index) : vmErrTooLong;
