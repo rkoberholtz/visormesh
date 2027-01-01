@@ -12,7 +12,7 @@ Two things are worth knowing before you start. You can tap and hold a row on Hom
 |---|---|
 | ![Node: the link, the radio's settings and both clocks](images/screen-node.png) | ![Node Settings: name, preset, radio settings, UTC and path hash](images/screen-node-settings.png) |
 
-Tap **Node** on Home. Under Link, choose Slot if your radio is in the SB-LoRa module. USB and Serial are for a radio connected some other way. Then choose Options > Connect.
+Tap **Node** on Home. Under Link, choose Slot if your radio is in the SB-LoRa module. USB and Serial are for a radio connected some other way. Then tap **Connect**.
 
 You'll see "online" at the top right of Home and your conversations while you're connected, next to the radio's battery level. If it says "offline", tap it to connect. The app warns you when the radio's battery is low.
 
