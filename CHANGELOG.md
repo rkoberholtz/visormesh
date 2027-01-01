@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
 ### Added
 
 - Messages, pictures and reactions can be made while offline. Send offers to connect and send now, or to keep it, and it then goes out at the next connection. Tap a waiting one to take it back.
