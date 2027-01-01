@@ -61,7 +61,7 @@ The Palm OS client, in [palm-client/](palm-client/README.md): conversations, cha
 
 ### Screenshots
 
-Taken on a Visor Neo (160 x 160, shown at 2x) on PhillyMesh.
+Palm OS screens are 160 x 160, shown here at 2x. Some were taken on a Visor Neo on PhillyMesh, the rest on an emulated Visor with made-up people and messages.
 
 | Home | Channel | Direct messages | Contacts |
 |---|---|---|---|
