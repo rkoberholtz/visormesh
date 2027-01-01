@@ -12,8 +12,8 @@ static void InvertCell(Coord x0, Coord y0, Int16 i) VM_SECT3;
 #define SCALE      2
 #define BOX_W      104
 #define BOX_H      70
-#define PICK_COLS  4
-#define PICK_CELL  22        /* a 16x16 picture and its margin */
+#define PICK_COLS  7
+#define PICK_CELL  20        /* a 16x16 picture and its margin */
 
 /* Until a tap (down and up) or a key; the tap that opened the box is still queued. */
 void WaitForTap(void)
@@ -141,7 +141,7 @@ static void InvertCell(Coord x0, Coord y0, Int16 i)
  * tap one to pick it, or outside the box or a key to cancel (0). The
  * picture under the pen is inverted while it's down.
  */
-Char EmojiPick(void)
+Char EmojiPick(const Char *title)
 {
 	MemHandle h = DmGetResource('EMJI', EmojiArtRes);
 	const UInt8 *p, *e;
@@ -153,7 +153,7 @@ Char EmojiPick(void)
 	UInt16 k;
 	Boolean active = false;
 	Coord x0, y0, w, hgt;
-	Char picked = 0, codes[16];
+	Char picked = 0, codes[PICK_COLS * 6];
 	FontID old;
 
 	if (!h)
@@ -166,13 +166,13 @@ Char EmojiPick(void)
 	rows = (n + PICK_COLS - 1) / PICK_COLS;
 	w = PICK_COLS * PICK_CELL + 8;
 	hgt = rows * PICK_CELL + gUiFontHeight + 10;
-	RctSetRectangle(&box, (160 - w) / 2, 30, w, hgt);
+	RctSetRectangle(&box, (160 - w) / 2, (160 - hgt) / 2, w, hgt);
 	RctSetRectangle(&save, box.topLeft.x - 3, box.topLeft.y - 3, w + 6, hgt + 6);
 	under = WinSaveBits(&save, &err);
 	WinEraseRectangle(&box, 0);
 	WinDrawRectangleFrame(dialogFrame, &box);
 	old = FntSetFont(vmSmallFont);
-	WinDrawChars("React with", 10, box.topLeft.x + (w - FntCharsWidth("React with", 10)) / 2, box.topLeft.y + 3);
+	WinDrawChars(title, StrLen(title), box.topLeft.x + (w - FntCharsWidth(title, StrLen(title))) / 2, box.topLeft.y + 3);
 	FntSetFont(old);
 	x0 = box.topLeft.x + 4;
 	y0 = box.topLeft.y + gUiFontHeight + 6;
@@ -181,7 +181,7 @@ Char EmojiPick(void)
 			if (p[1 + k * ENTRY] == (UInt8)codes[i])
 				e = p + 1 + k * ENTRY;
 		if (e)
-			DrawArt(e + 1 + NAME_SIZE, x0 + (i % PICK_COLS) * PICK_CELL + 3, y0 + (i / PICK_COLS) * PICK_CELL + 3, 1);
+			DrawArt(e + 1 + NAME_SIZE, x0 + (i % PICK_COLS) * PICK_CELL + 2, y0 + (i / PICK_COLS) * PICK_CELL + 2, 1);
 	}
 	MemHandleUnlock(h);
 	DmReleaseResource(h);

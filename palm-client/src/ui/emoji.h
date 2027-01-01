@@ -17,7 +17,7 @@ Boolean EmojiShow(Char c) VM_SECT3;
 Boolean EmojiName(Char c, Char *out) VM_SECT3;
 /* Waits for a tap (down and up) or a key, for boxes shown over the screen until then. */
 void    WaitForTap(void) VM_SECT3;
-/* A grid of the font's emoji to pick one from; 0 if cancelled. */
-Char    EmojiPick(void) VM_SECT3;
+/* A grid of the font's emoji to pick one from, under title; 0 if cancelled. */
+Char    EmojiPick(const Char *title) VM_SECT3;
 
 #endif

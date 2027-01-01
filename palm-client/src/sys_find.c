@@ -25,7 +25,7 @@ static void DrawResult(FindParamsPtr p, const VmMsgHeader *h, UInt16 pos)
 	i = pos > LEAD ? pos - LEAD : 0;
 	for (end = n + LINE_MAX - 1; i < h->textLen && n < end; i++) {
 		c = (UInt8)text[i];
-		line[n++] = c < ' ' || (c >= 0x80 && c < 0xA0) ? ' ' : (Char)c;
+		line[n++] = c < ' ' || (c >= 0x7F && c < 0xA0) ? ' ' : (Char)c;
 	}
 	FindGetLineBounds(p, &r);
 	w = r.extent.x - 2;

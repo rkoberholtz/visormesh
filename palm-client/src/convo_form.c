@@ -767,6 +767,14 @@ Boolean ConvoFormHandleEvent(EventType *event)
 				DrawCounter();
 			return true;
 		}
+		if (event->data.menu.itemID == MainMenuEmoji) {
+			Char c = EmojiPick("Insert");
+
+			if (c)
+				FldInsert(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField)), &c, 1);
+			DrawCounter();
+			return true;
+		}
 		if (event->data.menu.itemID == MainMenuClear) {
 			if (gLines && ConvClearAsk(&gAppConv))
 				Refresh(true);

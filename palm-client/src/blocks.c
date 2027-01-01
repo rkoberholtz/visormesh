@@ -61,7 +61,7 @@ static Int16 FindName(const Char *name)
 	UInt16 i;
 
 	for (i = 0; i < gBlocks.count; i++)
-		if (gBlocks.list[i].name[0] && StrCompare(gBlocks.list[i].name, name) == 0)
+		if (gBlocks.list[i].name[0] && TxtSameName(gBlocks.list[i].name, name))
 			return (Int16)i;
 	return -1;
 }

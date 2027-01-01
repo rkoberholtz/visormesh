@@ -159,6 +159,79 @@ static void test_utf8(void)
 	CHECK(TxtUtf8ToPalm((const UInt8 *)"abcdef", 6, out, 4) == 3 && strcmp(out, "abc") == 0);
 }
 
+/* What in comes out as, compared with want. */
+static int Shows(const char *in, const char *want)
+{
+	char out[64];
+	UInt16 n = TxtUtf8ToPalm((const UInt8 *)in, (UInt16)strlen(in), out, sizeof(out));
+
+	return n == strlen(want) && strcmp(out, want) == 0;
+}
+
+static void test_emoji(void)
+{
+	char glyph[3] = { 'a', 0, 0 }, back[16], all[40];
+	UInt8 out[16];
+	UInt16 i, n;
+	int c;
+
+	/* every emoji glyph goes out as one emoji and comes back as itself; no text character is one */
+	for (i = 0; i < VM_EMOJI_CPS; i++) {
+		glyph[1] = (char)gEmojiGlyphs[i];
+		CHECK(TxtIsSymbol(glyph[1]) && gSmallFontWidths[gEmojiGlyphs[i]] >= 5);
+		n = TxtPalmToUtf8(glyph, 2, out, sizeof(out));
+		CHECK(n > 3 && TxtUtf8ToPalm(out, n, back, sizeof(back)) == 2 && strcmp(back, glyph) == 0);
+	}
+	/* those that are text symbols on their own are sent with the emoji selector */
+	glyph[0] = GLYPH_SUN;
+	CHECK(TxtPalmToUtf8(glyph, 1, out, sizeof(out)) == 6 && memcmp(out, "\xE2\x98\x80\xEF\xB8\x8F", 6) == 0);
+	glyph[0] = GLYPH_RAIN;
+	CHECK(TxtPalmToUtf8(glyph, 1, out, sizeof(out)) == 7 && memcmp(out, "\xF0\x9F\x8C\xA7\xEF\xB8\x8F", 7) == 0);
+	glyph[0] = GLYPH_COFFEE;
+	CHECK(TxtPalmToUtf8(glyph, 1, out, sizeof(out)) == 3);
+
+	/* a duck; a goose has no glyph; similar ones share */
+	CHECK(Shows("\xF0\x9F\xA6\x86", (char[]){ GLYPH_DUCK, 0 }));
+	CHECK(Shows("\xF0\x9F\xAA\xBF", (char[]){ GLYPH_EMOJI, 0 }));
+	CHECK(Shows("\xF0\x9F\x8D\xBB", (char[]){ GLYPH_BEER, 0 }));
+	/* U+F44D, a private-use character, isn't U+1F44D */
+	CHECK(Shows("\xEF\x91\x8D", "?"));
+
+	/* joined: shrugging man; black bird then text; family; heart on fire; then a separate emoji */
+	CHECK(Shows("\xF0\x9F\xA4\xB7\xE2\x80\x8D\xE2\x99\x82\xEF\xB8\x8F ok", (char[]){ GLYPH_SHRUG, ' ', 'o', 'k', 0 }));
+	CHECK(Shows("\xF0\x9F\x90\xA6\xE2\x80\x8D\xE2\xAC\x9Bx", (char[]){ GLYPH_BIRD, 'x', 0 }));
+	CHECK(Shows("\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7", (char[]){ GLYPH_EMOJI, 0 }));
+	CHECK(Shows("\xE2\x9D\xA4\xEF\xB8\x8F\xE2\x80\x8D\xF0\x9F\x94\xA5\xF0\x9F\x94\xA5", (char[]){ GLYPH_HEART, GLYPH_FIRE, 0 }));
+	/* a joiner in plain text joins nothing */
+	CHECK(Shows("a\xE2\x80\x8D\xF0\x9F\x94\xA5", (char[]){ 'a', GLYPH_FIRE, 0 }));
+
+	/* the US flag, Scotland's (a black flag and tags), keycap 1 */
+	CHECK(Shows("\xF0\x9F\x87\xBA\xF0\x9F\x87\xB8!", "US!"));
+	CHECK(Shows("\xF0\x9F\x8F\xB4\xF3\xA0\x81\xA7\xF3\xA0\x81\xA2\xF3\xA0\x81\xBF", (char[]){ GLYPH_EMOJI, 0 }));
+	CHECK(Shows("1\xEF\xB8\x8F\xE2\x83\xA3 up", "1 up"));
+
+	/* control characters in a message don't become emoji; line breaks and tabs stay */
+	for (c = 1, n = 0; c < 0x20; c++)
+		all[n++] = (char)c;
+	all[n++] = 0x7F;
+	all[n] = 0;
+	CHECK(Shows(all, "\t\n\r"));
+	CHECK(!TxtIsSymbol('\n') && !TxtIsSymbol(' ') && !TxtIsSymbol('~') && !TxtIsSymbol((char)0xE9) && !TxtIsSymbol(0));
+}
+
+/* Names saved when the fonts had fewer emoji (the block list). */
+static void test_same_name(void)
+{
+	static const char duck[] = { GLYPH_DUCK, 'B', 'o', 'b', 0 }, was[] = { GLYPH_EMOJI, 'B', 'o', 'b', 0 };
+	static const char flag[] = { 'B', GLYPH_EMOJI, GLYPH_EMOJI, 0 }, two[] = { 'B', GLYPH_DUCK, GLYPH_BAT, 0 };
+
+	CHECK(TxtSameName("Bob", "Bob") && TxtSameName("", "") && TxtSameName(duck, duck) && TxtSameName(was, was));
+	CHECK(TxtSameName(was, duck) && TxtSameName(flag, "BUS") && TxtSameName(flag, two));
+	CHECK(!TxtSameName("Bob", "Bobby") && !TxtSameName("Bobby", "Bob") && !TxtSameName("Bob", "bob"));
+	CHECK(!TxtSameName("XBob", duck) && !TxtSameName(was, "Bob") && !TxtSameName(was, "XBob") && !TxtSameName(was, duck + 1));
+	CHECK(!TxtSameName(flag, "B") && !TxtSameName(flag, "BU") && !TxtSameName(duck, was));
+}
+
 static void test_to_utf8(void)
 {
 	UInt8 out[16];
@@ -186,6 +259,8 @@ int main(void)
 	test_sender_split();
 	test_utf8();
 	test_to_utf8();
+	test_emoji();
+	test_same_name();
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;

@@ -41,6 +41,7 @@ WRAPPERS = {
     ('map_form.c', 'DrawBar'): 156,              # across the map, x + 2
     ('stats_form.c', 'DrawPair'): None,          # labels and values: test_screens.c has their widths
     ('ports.c', 'DrawLine'): None,               # formatted lines, cut at the edge
+    ('emoji.c', 'EmojiPick'): 144,               # the picker's title, across its box
     ('updater.c', 'Line'): 152,                  # from x 8
     ('preview_form.c', 'Row'): None,             # sample rows, cut to their columns
 }

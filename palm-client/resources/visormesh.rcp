@@ -185,6 +185,7 @@ BEGIN
   BEGIN
     MENUITEM "Message Actions..." ID MainMenuMessage "Y"
     MENUITEM "Insert Mention..." ID MainMenuMention "J"
+    MENUITEM "Insert Emoji..." ID MainMenuEmoji "V"
     MENUITEM "Send Picture..." ID MainMenuPicture
     MENUITEM "-" AUTOID
     MENUITEM "Connect" ID MainMenuConnect
@@ -327,6 +328,7 @@ BEGIN
   BEGIN
     MENUITEM "Message Actions..." ID MainMenuMessage "Y"
     MENUITEM "Insert Mention..." ID MainMenuMention "J"
+    MENUITEM "Insert Emoji..." ID MainMenuEmoji "V"
     MENUITEM "Send Picture..." ID MainMenuPicture
     MENUITEM "-" AUTOID
     MENUITEM "Connect" ID MainMenuConnect

@@ -215,7 +215,7 @@ static UInt16 React(UInt16 msg)
 		FrmCustomAlert(SettingsErrorAlert, "Can't react to this message.", "", "");
 		return MSG_MENU_NONE;
 	}
-	glyph = EmojiPick();
+	glyph = EmojiPick("React with");
 	if (!glyph)
 		return MSG_MENU_NONE;
 	h = MessagesLock(msg);
@@ -362,7 +362,7 @@ void MsgReactFree(void)
 
 static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Boolean channel)
 {
-	return MemCmp(r->hash, hash, sizeof(r->hash)) == 0 && (!channel || StrCompare(r->target, name) == 0);
+	return MemCmp(r->hash, hash, sizeof(r->hash)) == 0 && (!channel || TxtSameName(r->target, name));
 }
 
 Int16 MsgReactSummary(UInt16 msg, UInt16 *len)

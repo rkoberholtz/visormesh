@@ -49,6 +49,7 @@
 #define MainMenuSbTest     1035   /* Options: SB-LoRa Test (sb_test.c) */
 #define MainMenuSetClock   1036   /* Node's Options: set the radio's clock to the Visor's */
 #define MainStatsButton    1040
+#define MainMenuEmoji      1064   /* conversations' Options: Insert Emoji... (ui/emoji.c) */
 #define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
 #define MainMenuClear      1060   /* conversations' Edit: Clear Messages... (msg_delete.c) */
 #define MainMenuFind       1061   /* Go: Find Messages (search_form.c) */

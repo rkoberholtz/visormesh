@@ -5,6 +5,7 @@
 /* In the second code segment: see sections.h for the rules. */
 static Char MapUnicode(UInt32 cp) VM_SECT2;
 static UInt32 EmojiCodepoint(UInt8 c) VM_SECT2;
+static UInt16 WasSmiley(const Char *s, UInt16 smileys) VM_SECT2;
 static Boolean PutUtf8(UInt32 cp, UInt8 *out, UInt16 *o, UInt16 outSize) VM_SECT2;
 
 Boolean gTxtLarge = 0;
@@ -154,25 +155,20 @@ UInt16 TxtSplitSender(const Char *text, UInt16 len)
  */
 static Char MapUnicode(UInt32 cp)
 {
+	UInt16 i;
+
 	if (cp == 0xFE0F || cp == 0xFE0E || (cp >= 0x200B && cp <= 0x200F) || cp == 0x2060 ||
 	    (cp >= 0x1F3FB && cp <= 0x1F3FF))
 		return 0;                                       /* invisible; skin tones: the plain emoji */
-	/* the emoji with their own glyph (tools/gen_font.py EMOJI); the rest get GLYPH_EMOJI */
-	switch (cp) {
-	case 0x1F44D: return GLYPH_THUMBS;
-	case 0x1F602: case 0x1F923: return GLYPH_LAUGH;
-	case 0x2764: case 0x2665: case 0x1F499: case 0x1F49A: case 0x1F49B: case 0x1F49C:
-	case 0x1F5A4: case 0x1F90D: case 0x1F90E: case 0x1F9E1: return GLYPH_HEART;
-	case 0x1F622: case 0x1F62D: return GLYPH_CRY;
-	case 0x1F64F: return GLYPH_PRAY;
-	case 0x1F44B: return GLYPH_WAVE;
-	case 0x1F525: return GLYPH_FIRE;
-	case 0x1F389: case 0x1F973: return GLYPH_PARTY;
-	case 0x1F914: return GLYPH_THINK;
-	case 0x1F440: return GLYPH_EYES;
-	case 0x1F4E1: return GLYPH_DISH;
-	case 0x1F4AF: return GLYPH_HUNDRED;
-	}
+	if (cp == 0x20E3 || cp == 0x2640 || cp == 0x2642 || (cp >= 0xE0020 && cp <= 0xE007F))
+		return 0;                                       /* keycap: just the digit; the gender of a person; flag tags */
+	if (cp >= 0x1F1E6 && cp <= 0x1F1FF)
+		return (Char)('A' + (cp - 0x1F1E6));            /* a flag is its country's two letters */
+	/* the emoji with their own glyph (tools/gen_font.py); the rest get GLYPH_EMOJI */
+	if (cp < 0x10000 || (cp >> 16) == 1)
+		for (i = 0; i < VM_EMOJI_CPS; i++)
+			if (gEmojiCps[i] == (UInt16)cp && (cp >= 0x10000) == (gEmojiCps[i] >= 0xF000))
+				return (Char)gEmojiGlyphs[i];
 	if ((cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF && cp != 0x2605 &&
 	     cp != 0x2713 && cp != 0x2714 && cp != 0x2717 && cp != 0x2718 && cp != 0x2705 && cp != 0x274C))
 		return GLYPH_EMOJI;
@@ -204,6 +200,7 @@ static Char MapUnicode(UInt32 cp)
 UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
 {
 	UInt16 i = 0, o = 0;
+	Boolean emoji = 0, joined = 0;          /* after an emoji; after an emoji and a joiner */
 
 	if (outSize == 0)
 		return 0;
@@ -213,7 +210,9 @@ UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
 		UInt16 extra, k;
 
 		if (b < 0x80) {
-			out[o++] = (Char)b;
+			if (!TxtIsSymbol((Char)b))      /* the control characters' codes are emoji in the fonts */
+				out[o++] = (Char)b;
+			emoji = joined = 0;
 			i++;
 			continue;
 		}
@@ -238,11 +237,19 @@ UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
 		i += 1 + extra;
 		if (cp >= 0xA0 && cp <= 0xFF) {
 			out[o++] = (Char)cp;
+			emoji = joined = 0;
 		} else {
 			Char c = MapUnicode(cp);
 
-			if (c)
+			/* emoji joined into one (a person and a laptop, say): the first stands for it */
+			if (c && !joined)
 				out[o++] = c;
+			if (cp == 0x200D)
+				joined = emoji;
+			else if (c) {
+				emoji = c == GLYPH_EMOJI || EmojiCodepoint((UInt8)c) != 0;
+				joined = 0;
+			}
 		}
 	}
 	out[o] = 0;
@@ -271,24 +278,51 @@ static UInt16 kCp1252[32] = {   /* not const: sections.h */
 	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178
 };
 
-/* The emoji glyphs' own code points (MapUnicode's main ones), 0 for the rest. */
+/* The code point an emoji glyph is sent as, 0 if c isn't one. */
 static UInt32 EmojiCodepoint(UInt8 c)
 {
-	switch (c) {
-	case (UInt8)GLYPH_THUMBS:  return 0x1F44D;
-	case (UInt8)GLYPH_LAUGH:   return 0x1F602;
-	case (UInt8)GLYPH_HEART:   return 0x2764;
-	case (UInt8)GLYPH_CRY:     return 0x1F622;
-	case (UInt8)GLYPH_PRAY:    return 0x1F64F;
-	case (UInt8)GLYPH_WAVE:    return 0x1F44B;
-	case (UInt8)GLYPH_FIRE:    return 0x1F525;
-	case (UInt8)GLYPH_PARTY:   return 0x1F389;
-	case (UInt8)GLYPH_THINK:   return 0x1F914;
-	case (UInt8)GLYPH_EYES:    return 0x1F440;
-	case (UInt8)GLYPH_DISH:    return 0x1F4E1;
-	case (UInt8)GLYPH_HUNDRED: return 0x1F4AF;
-	}
+	UInt16 i;
+
+	for (i = 0; i < VM_EMOJI_CPS; i++)
+		if (gEmojiGlyphs[i] == c)
+			return gEmojiCps[i] >= 0xF000 ? 0x10000UL + gEmojiCps[i] : gEmojiCps[i];
 	return 0;
+}
+
+Boolean TxtIsSymbol(Char c)
+{
+	UInt8 u = (UInt8)c;
+
+	return (u >= 0x7F && u < 0xA0) || (u < ' ' && u != 0 && u != '\t' && u != '\n' && u != '\r');
+}
+
+/* One emoji of a name, or its country's two letters for a flag: what one or two GLYPH_EMOJI stood for. */
+static UInt16 WasSmiley(const Char *s, UInt16 smileys)
+{
+	if (EmojiCodepoint((UInt8)s[0]))
+		return 1;
+	return smileys >= 2 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'A' && s[1] <= 'Z' ? 2 : 0;
+}
+
+Boolean TxtSameName(const Char *was, const Char *now)
+{
+	UInt16 n;
+
+	while (*was) {
+		if (*was == *now) {
+			was++;
+			now++;
+			continue;
+		}
+		if (*was != GLYPH_EMOJI)
+			return 0;
+		n = WasSmiley(now, was[1] == GLYPH_EMOJI ? 2 : 1);
+		if (!n)
+			return 0;
+		was += n;
+		now += n;
+	}
+	return *now == 0;
 }
 
 /* Appends cp as UTF-8; false if it doesn't fit. */
@@ -317,15 +351,16 @@ UInt16 TxtPalmToUtf8(const Char *in, UInt16 inLen, UInt8 *out, UInt16 outSize)
 		UInt8 c = (UInt8)in[i];
 		UInt32 cp = c;
 
-		if (c >= 0x80 && c < 0xA0) {
+		if (TxtIsSymbol((Char)c)) {
 			cp = EmojiCodepoint(c);
 			if (!cp)
-				cp = kCp1252[c - 0x80] ? kCp1252[c - 0x80] : '?';
+				cp = c < 0x80 ? '?' : kCp1252[c - 0x80] ? kCp1252[c - 0x80] : '?';
 		}
 		if (!PutUtf8(cp, out, &o, outSize))
 			return 0;
-		/* the red heart is U+2764 U+FE0F; without the selector it's a text heart */
-		if (cp == 0x2764 && !PutUtf8(0xFE0F, out, &o, outSize))
+		/* these are text symbols without the selector: the red heart is U+2764 U+FE0F */
+		if ((cp == 0x2764 || cp == 0x2600 || cp == 0x2601 || cp == 0x2618 || cp == 0x26A0 || cp == 0x2744 ||
+		     cp == 0x1F327) && !PutUtf8(0xFE0F, out, &o, outSize))
 			return 0;
 	}
 	return o;

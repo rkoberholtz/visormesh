@@ -4,6 +4,7 @@
 #include "messages.h"
 #include "convos.h"
 #include "ui/emoji.h"
+#include "ui/text.h"
 #include "ui/glyphs.h"
 #include "msg_copy.h"
 
@@ -40,7 +41,7 @@ static void Add(Char *out, UInt16 *n, const Char *s, UInt16 len)
 			put = "->";
 		} else if (s[i] == GLYPH_LEFT) {
 			put = "<-";
-		} else if (s[i] != GLYPH_ELLIPSIS && (UInt8)s[i] >= 0x80 && (UInt8)s[i] < 0xA0) {
+		} else if (s[i] != GLYPH_ELLIPSIS && TxtIsSymbol(s[i])) {
 			name[0] = '(';
 			if (EmojiName(s[i], name + 1)) {
 				StrCat(name, ")");

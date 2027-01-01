@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- 30 more emoji have their own picture, 42 in all, chosen by what people use on the mesh: duck, eagle, bat, llama, beaver, shamrock, running shoe, laptop, weather, more faces and hands, and others. Similar ones share a picture. Messages already on the Visor keep their smileys.
+- Options > Insert Emoji... in a conversation puts one in the message you're writing.
+
+### Changed
+
+- The emoji picker for reactions shows all 42.
+- A flag shows as its country's letters ("US"), and a joined emoji, such as a shrugging man, as one picture instead of two.
+
+### Fixed
+
+- Control characters in a received message are left out instead of showing as boxes.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

@@ -57,6 +57,16 @@ UInt16 TxtSplitSender(const Char *text, UInt16 len) VM_SECT2;
  */
 UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize) VM_SECT2;
 
+/* True if c is one of the fonts' symbols or emoji: 0x7F-0x9F and the control characters but \t, \n and \r. */
+Boolean TxtIsSymbol(Char c) VM_SECT2;
+
+/*
+ * True if the names (as the Visor has them) are the same. 'was' may have been
+ * saved when the fonts had fewer emoji: a GLYPH_EMOJI in it matches any emoji,
+ * and two match a flag's letters.
+ */
+Boolean TxtSameName(const Char *was, const Char *now) VM_SECT2;
+
 /* Converts a NUL-terminated UTF-8 name in place to the Visor's charset (size <= 48). */
 void   TxtUtf8NameToPalm(Char *name, UInt16 size) VM_SECT2;
 
