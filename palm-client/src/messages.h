@@ -9,6 +9,7 @@
 #include <PalmOS.h>
 #include "sections.h"   /* this module is in the second code segment */
 #include "protocol.h"
+#include "echo.h"
 
 #define VM_MAX_MESSAGES 500
 #define VM_MESSAGES_NAME "VisorMeshMessages"      /* the database */
@@ -44,7 +45,7 @@ typedef struct {
 	UInt8  status;
 	UInt8  unread;
 	Int8   snrQuarterDb;
-	UInt8  pathLen;
+	UInt8  pathLen;      /* ours on a channel: how many repeaters were heard passing it on */
 	UInt8  attempt;
 	UInt32 timestamp;    /* sender's clock (Unix seconds) */
 	UInt32 received;     /* our clock when stored (Unix seconds) */
@@ -59,6 +60,8 @@ typedef struct {
  * Kept after a received message's text (records from before it have none):
  * its reaction hash, worked out from the UTF-8 as received, and the
  * repeaters it came through when the radio's RX log showed them (rxpath.h).
+ * Ours on a channel have one too: in path, the repeaters that passed it on
+ * (echo.h), and no hash.
  */
 typedef struct {
 	UInt8  hasHash;
@@ -90,6 +93,8 @@ Err     MessagesAddOutgoing(const VmConv *conv, const Char *text, UInt32 now, UI
 void    MessagesSetStatus(UInt16 index, UInt8 status, UInt32 ack, UInt32 ackDeadline) VM_SECT2;
 /* Before a message that waited goes out: its time is when it's sent. */
 void    MessagesRestamp(UInt16 index, UInt32 now) VM_SECT2;
+/* The repeaters heard passing on a channel message of ours. */
+void    MessagesSetEcho(UInt16 index, const VmEcho *e) VM_SECT2;
 /* Before a retry: the radio wants a higher attempt number for the same message. */
 void    MessagesBumpAttempt(UInt16 index) VM_SECT2;
 /* Marks the DM with this ack acked. Returns true if one matched. */

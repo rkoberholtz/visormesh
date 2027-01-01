@@ -119,7 +119,11 @@ static void SenderOf(const VmMsgHeader *h, Char *out, UInt16 size)
 	out[size - 1] = 0;
 }
 
-/* SNR after a received message, the delivery mark after ours (none for a sent channel message). */
+/*
+ * SNR after a received message, the delivery mark after ours. A channel
+ * message has none until repeaters are heard passing it on: then a tick and
+ * how many.
+ */
 static void SuffixOf(const VmMsgHeader *h, Char *out)
 {
 	out[0] = 0;
@@ -130,7 +134,14 @@ static void SuffixOf(const VmMsgHeader *h, Char *out)
 	switch (h->status) {
 	case VM_ST_WAITING:
 	case VM_ST_PENDING: out[0] = GLYPH_ELLIPSIS; out[1] = 0; break;
-	case VM_ST_SENT:    if (h->conv.type == VM_CONV_DIRECT) { out[0] = GLYPH_PENDING; out[1] = 0; } break;
+	case VM_ST_SENT:
+		if (h->conv.type == VM_CONV_DIRECT) {
+			out[0] = GLYPH_PENDING;
+			out[1] = 0;
+		} else if (h->pathLen) {
+			StrPrintF(out, "%c%u", GLYPH_ACKED, h->pathLen);
+		}
+		break;
 	case VM_ST_ACKED:   out[0] = GLYPH_ACKED; out[1] = 0; break;
 	case VM_ST_FAILED:  out[0] = GLYPH_FAILED; out[1] = 0; break;
 	}

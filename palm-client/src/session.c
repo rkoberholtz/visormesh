@@ -20,6 +20,7 @@
 #include "mutes.h"
 #include "scopes.h"
 #include "rxpath.h"
+#include "echo.h"
 #include "reactions.h"
 #include "names.h"
 #include "reaction_fmt.h"
@@ -72,6 +73,7 @@ static Int32 gUtcOffsetSecs = 0;      /* local minus UTC */
 
 static void NoteSound(UInt8 kind, const VmMessage *m);
 static Boolean DataMessage(const UInt8 *p, UInt16 len, VmMessage *m);
+static Boolean AutoFind(UInt32 id, UInt16 *index);
 static void SetConnected(void);
 
 /* How a connect gives way to the user (SessionConnect). */
@@ -135,6 +137,8 @@ static void HandlePush(void)
 			gChanged |= VM_CHANGED_REMOTE;
 	} else if (code == VM_PUSH_LOG_RX) {
 		VmRxLog rx;
+		VmEcho echo;
+		UInt16 index;
 
 		/* the signal readings and the packet as heard: one sample for new keys */
 		EntropyAdd(gDecoder.payload, gDecoder.len < 24 ? gDecoder.len : 24, true);
@@ -142,6 +146,11 @@ static void HandlePush(void)
 			HeardRecord(&rx, SessionNow());
 			RxPathNote(&rx, SessionNow());
 			PacketsNote(&rx, SessionNow());
+			ack = EchoHeard(&rx, &echo);
+			if (ack && AutoFind(ack, &index)) {
+				MessagesSetEcho(index, &echo);
+				gChanged |= VM_CHANGED_MESSAGES;
+			}
 		}
 	} else if (code == VM_PUSH_ADVERT || code == VM_PUSH_NEW_ADVERT || code == VM_PUSH_PATH_UPDATED) {
 		/* NEW_ADVERT comes for each advert of a node the radio didn't add: news only the first time */
@@ -1103,6 +1112,7 @@ static Err SendRecord(UInt16 index)
 	UInt16 len = 0, n;
 	VmSent sent;
 	UInt32 now = SessionNow(), wait;
+	VmChannel ch;
 	Err err;
 
 	hdr = MessagesLock(index);
@@ -1130,6 +1140,8 @@ static Err SendRecord(UInt16 index)
 	}
 	/* one try: a repeated send would go out twice */
 	if (h.conv.type == VM_CONV_CHANNEL) {
+		if (ChannelsFindSlot(h.conv.channel, &ch))
+			EchoExpect(MessagesUniqueId(index), ch.secret, h.timestamp, gSelfUtf8, utf8, n);
 		err = Request(frame, len, VM_RESP_OK, 1);
 		MessagesSetStatus(index, err == errNone ? VM_ST_SENT : VM_ST_FAILED, 0, 0);
 		return err;

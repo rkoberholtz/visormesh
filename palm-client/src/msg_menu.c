@@ -310,8 +310,17 @@ static void PathDetails(UInt16 msg)
 		StrCat(text, "\n");
 		switch (hdr.status) {
 		case VM_ST_PENDING: StrCat(text, "Waiting for the radio"); break;
-		case VM_ST_SENT:    StrCat(text, hdr.conv.type == VM_CONV_CHANNEL ? "Sent (channels report no delivery)" : "Sent, not confirmed yet"); break;
 		case VM_ST_WAITING: StrCat(text, "Waiting for the next connection"); break;
+		case VM_ST_SENT:
+			if (hdr.conv.type == VM_CONV_DIRECT)
+				StrCat(text, "Sent, not confirmed yet");
+			else if (!hdr.pathLen || !hasEx)
+				StrCat(text, "No repeater has been heard passing it on.");
+			else {
+				StrPrintF(text + StrLen(text), "Passed on by %u repeater%s:", hdr.pathLen, hdr.pathLen == 1 ? "" : "s");
+				InfoVia(text, sizeof(text), ex.path, ex.pathBytes, ex.hashSize, ex.hops);
+			}
+			break;
 		case VM_ST_ACKED:   StrCat(text, "Delivered"); break;
 		case VM_ST_FAILED:  StrCat(text, "Not delivered"); break;
 		}

@@ -199,18 +199,23 @@ Boolean MessageHash(UInt16 index, UInt8 *hash)
 	const VmMsgHeader *h;
 	UInt8 utf8[VM_MAX_FRAME];
 	UInt16 n, len, start = 0;
-	Boolean channel;
+	Boolean channel, received = false;
 	UInt32 ts;
 
 	if (MessagesExtra(index, &ex)) {
-		if (!ex.hasHash)
-			return false;
-		MemMove(hash, ex.hash, sizeof(ex.hash));
-		return true;
+		if (ex.hasHash) {
+			MemMove(hash, ex.hash, sizeof(ex.hash));
+			return true;
+		}
+		received = true;
 	}
 	h = MessagesLock(index);
 	if (!h)
 		return false;
+	if (received && h->dir == VM_DIR_IN) {
+		MessagesRelease(index);
+		return false;           /* not worked out when it came; ours is, below */
+	}
 	len = h->textLen;
 	n = NamesTextToUtf8((const Char *)(h + 1), len, utf8, sizeof(utf8));      /* as it was sent */
 	channel = h->conv.type == VM_CONV_CHANNEL;

@@ -75,7 +75,9 @@ static UInt8 Status(const char *text)
 int main(void)
 {
 	VmConv ann, chan;
-	UInt16 one, two;
+	VmMsgExtra ex;
+	VmEcho e;
+	UInt16 i, one, two;
 	const VmMsgHeader *h;
 	long total;
 
@@ -145,6 +147,28 @@ int main(void)
 	gDmFull = 1;
 	CHECK(OutboxAdd(&ann, "seven") != errNone);
 	gDmFull = 0;
+
+	/* repeaters heard passing on a channel message go with it; a direct message has no room for them */
+	memset(&e, 0, sizeof(e));
+	e.count = 7;
+	e.hashSize = 3;
+	e.pathBytes = 15;
+	memset(e.path, 0xAB, 15);
+	for (i = 0; i < 2; i++)
+		MessagesSetEcho(i, &e);
+	CHECK(!MessagesExtra(0, &ex) && MessagesExtra(1, &ex) && ex.hasPath && !ex.hasHash && ex.hops == 7 && ex.path[14] == 0xAB);
+	h = MessagesLock(1);
+	CHECK(h->pathLen == 7 && strcmp((const char *)(h + 1), "two") == 0);
+	MessagesRelease(1);
+	/* one that seemed to fail did go out */
+	for (i = 0; i < MessagesCount(); i++) {
+		h = MessagesLock(i);
+		one = h->status == VM_ST_FAILED;
+		MessagesRelease(i);
+		if (one)
+			MessagesSetEcho(i, &e);
+	}
+	CHECK(Status("four") == VM_ST_SENT);
 
 	if (failures) {
 		printf("%d failure(s)\n", failures);

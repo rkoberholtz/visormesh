@@ -45,6 +45,8 @@ Write on the lines at the bottom and tap Send, or make the Graffiti return strok
 
 In a direct conversation, a tick means the message was delivered. Tap one that failed to send it again.
 
+On a channel, a tick and a number after your message are the repeaters your radio has heard passing it on. Path Details (tap and hold) lists them. No number doesn't mean nobody got it: your radio only hears the repeaters near it.
+
 **Writing while offline:** Send asks whether to connect and send now, or later. Later keeps the message, marked "..", and sends it when the app next connects. Tap it before then to take it back. What you've written but not sent stays in its conversation when you leave it or the app.
 
 - **Mention someone:** tap their message on a channel, or write `@` and pick a name.

@@ -206,6 +206,7 @@ Err MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now)
 Err MessagesAddOutgoing(const VmConv *conv, const Char *text, UInt32 now, UInt16 *index)
 {
 	VmMsgHeader hdr;
+	VmMsgExtra ex;
 	Err err = MessagesOpen();
 
 	if (err != errNone)
@@ -219,7 +220,8 @@ Err MessagesAddOutgoing(const VmConv *conv, const Char *text, UInt32 now, UInt16
 	hdr.timestamp = now;
 	hdr.received = now;
 	hdr.textLen = StrLen(text);
-	return Append(&hdr, text, NULL, index);
+	MemSet(&ex, sizeof(ex), 0);
+	return Append(&hdr, text, conv->type == VM_CONV_CHANNEL ? &ex : NULL, index);    /* for MessagesSetEcho */
 }
 
 /* Rewrites part of a record's header in place. */
@@ -266,6 +268,31 @@ void MessagesRestamp(UInt16 index, UInt32 now)
 	if (!gDb || !ReadHeader(index, &hdr))
 		return;
 	hdr.timestamp = now;
+	WriteHeader(index, &hdr);
+}
+
+void MessagesSetEcho(UInt16 index, const VmEcho *e)
+{
+	VmMsgHeader hdr;
+	VmMsgExtra ex;
+	MemHandle h;
+
+	if (!gDb || !ReadHeader(index, &hdr) || !MessagesExtra(index, &ex))
+		return;
+	hdr.pathLen = e->count;
+	if (hdr.status == VM_ST_FAILED)
+		hdr.status = VM_ST_SENT;    /* the radio didn't say so, but it went out */
+	ex.hasPath = 1;
+	ex.hashSize = e->hashSize;
+	ex.pathBytes = e->pathBytes;
+	ex.hops = e->count;
+	MemMove(ex.path, e->path, sizeof(ex.path));
+	h = DmGetRecord(gDb, index);
+	if (!h)
+		return;
+	DmWrite(MemHandleLock(h), sizeof(VmMsgHeader) + hdr.textLen + 1, &ex, sizeof(ex));
+	MemHandleUnlock(h);
+	DmReleaseRecord(gDb, index, true);
 	WriteHeader(index, &hdr);
 }
 
