@@ -1,5 +1,7 @@
 # Progress
 
+This is the working log of the project: what was built, tested and found, with dates. It's kept as a record, so it isn't written for reading from start to finish. For what's new in each release, see the [changelog](../CHANGELOG.md).
+
 ![SB-LoRa milestones](images/progress.svg)
 
 ## Milestones

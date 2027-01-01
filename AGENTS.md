@@ -79,7 +79,8 @@ The app is C for GCC 2.95 (prc-tools-remix) and PilRC, against the Palm OS 3.5 S
 - **Tests:** pure-C layers (protocol, text layout, scope keys, map geometry, SB-LoRa simulation) have host tests in `palm-client/tests/`. Add or extend them when you change those layers. UI and Palm API code can only be verified on the device.
 - **Docs and user-facing text:** plain, short and concrete. The docs use British spelling (colour, neighbours).
 - **READMEs and the guide** are for MeshCore hobbyists and Palm users, so they should read as if a person wrote them:
-  - Write full sentences with one idea each, and say "you". The main README's own story is in the first person; don't invent anything for it.
+  - Write full sentences with one idea each, and say "you".
+  - The main README is in the user's own words. Fix facts and links there, but ask before rewording it, and don't invent anything in the first person.
   - Use bold for button names and real warnings, not to start every paragraph. Use lists for steps and things to scan.
   - Say what to do first. Reasons, part history and test results go in the design notes or `docs/progress.md`.
 
