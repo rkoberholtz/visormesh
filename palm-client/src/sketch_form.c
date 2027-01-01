@@ -53,6 +53,7 @@ static Boolean AddFigure(UInt8 kind, UInt8 flag, const Mco4Point *p, UInt16 n, B
 static void    Finish(void) VM_SECT3;
 static UInt16  Budget(void) VM_SECT3;
 static void    Send(void) VM_SECT3;
+static Boolean Discard(void) VM_SECT3;
 static void    SetControls(FormType *form) VM_SECT3;
 
 /* grayscale8 references for Black, Grey, Light and White */
@@ -291,6 +292,12 @@ static void SetControls(FormType *form)
 	CtlSetLabel(FrmGetObjectPtr(form, FrmGetObjectIndex(form, SketchWidthTrigger)), LstGetSelectionText(list, gWidth));
 }
 
+/* True if the drawing may go: nothing drawn, or the user says so. Undo can't bring it back. */
+static Boolean Discard(void)
+{
+	return !gS || gS->doc.nFigures == 0 || FrmAlert(SketchDiscardAlert) == 0;
+}
+
 Boolean SketchFormHandleEvent(EventType *event)
 {
 	FormType *form = FrmGetActiveForm();
@@ -389,7 +396,8 @@ Boolean SketchFormHandleEvent(EventType *event)
 			Send();
 			return true;
 		case SketchCancelButton:
-			FrmGotoForm(ConvoForm);
+			if (Discard())
+				FrmGotoForm(ConvoForm);
 			return true;
 		}
 		break;
@@ -412,6 +420,8 @@ Boolean SketchFormHandleEvent(EventType *event)
 			}
 			break;
 		case SketchMenuClear:
+			if (!Discard())
+				return true;
 			gS->doc.nFigures = gS->doc.nPoints = 0;
 			break;
 		case SketchMenuSend:

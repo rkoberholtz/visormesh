@@ -9,7 +9,7 @@
 #include <PalmOS.h>
 #include "sections.h"
 
-/* Contacts > Adding Contacts: a modal dialog; needs a connected radio. */
+/* Contacts > Auto-Add: a modal dialog; needs a connected radio. */
 void    AutoAddDialog(void) VM_SECT7;
 /*
  * Contacts > Not Added: the nodes heard that aren't contacts in a popup

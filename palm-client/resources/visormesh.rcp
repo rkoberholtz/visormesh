@@ -42,6 +42,36 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
+    MENUITEM "Screenshot" ID MainMenuShot "Z"
+    MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
+    MENUITEM "-" AUTOID
+    MENUITEM "About VisorMesh" ID MainMenuAbout
+  END
+END
+
+/* Node: the same, with the screens for working on VisorMesh itself */
+MENU ID NodeMenuBar
+BEGIN
+  PULLDOWN "Go"
+  BEGIN
+    MENUITEM "Conversations" ID MainMenuHome "H"
+    MENUITEM "Contacts" ID MainMenuContacts "T"
+    MENUITEM "Node" ID MainMenuNode "N"
+    MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
+    MENUITEM "-" AUTOID
+    MENUITEM "Heard Packets" ID MainMenuPackets
+    MENUITEM "Radio Stats" ID MainMenuStats
+    MENUITEM "Trace Path" ID MainMenuTrace
+  END
+  PULLDOWN "Options"
+  BEGIN
+    MENUITEM "Connect" ID MainMenuConnect
+    MENUITEM "Set Radio Clock..." ID MainMenuSetClock
+    MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
+    MENUITEM "Preferences..." ID MainMenuSounds "R"
+    MENUITEM "-" AUTOID
+    MENUITEM "Serial Ports..." ID MainMenuPorts "I"
     MENUITEM "SB-LoRa Test" ID MainMenuSbTest
     MENUITEM "Font Preview" ID MainMenuFontPreview "F"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
@@ -69,7 +99,7 @@ BEGIN
   BEGIN
     MENUITEM "Beam My Contact" ID MainMenuBeamSelf "B"
     MENUITEM "Not Added..." ID MainMenuNotAdded
-    MENUITEM "Adding Contacts..." ID MainMenuAdding
+    MENUITEM "Auto-Add..." ID MainMenuAdding
     MENUITEM "-" AUTOID
     MENUITEM "Blocked Senders..." ID MainMenuBlocked
     MENUITEM "Remove Stale Contacts..." ID MainMenuStale
@@ -81,8 +111,6 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
-    MENUITEM "SB-LoRa Test" ID MainMenuSbTest
-    MENUITEM "Font Preview" ID MainMenuFontPreview "F"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
     MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
     MENUITEM "-" AUTOID
@@ -117,8 +145,6 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
-    MENUITEM "SB-LoRa Test" ID MainMenuSbTest
-    MENUITEM "Font Preview" ID MainMenuFontPreview "F"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
     MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
     MENUITEM "-" AUTOID
@@ -164,8 +190,46 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
-    MENUITEM "SB-LoRa Test" ID MainMenuSbTest
-    MENUITEM "Font Preview" ID MainMenuFontPreview "F"
+    MENUITEM "Screenshot" ID MainMenuShot "Z"
+    MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
+    MENUITEM "-" AUTOID
+    MENUITEM "About VisorMesh" ID MainMenuAbout
+  END
+END
+
+/* The repeater console: a text field, but no messages to act on */
+MENU ID RemoteMenuBar
+BEGIN
+  PULLDOWN "Go"
+  BEGIN
+    MENUITEM "Conversations" ID MainMenuHome "H"
+    MENUITEM "Contacts" ID MainMenuContacts "T"
+    MENUITEM "Node" ID MainMenuNode "N"
+    MENUITEM "Map" ID MainMenuMap "W"
+    MENUITEM "Find Messages..." ID MainMenuFind "Q"
+    MENUITEM "-" AUTOID
+    MENUITEM "Heard Packets" ID MainMenuPackets
+    MENUITEM "Radio Stats" ID MainMenuStats
+    MENUITEM "Trace Path" ID MainMenuTrace
+  END
+  PULLDOWN "Edit"
+  BEGIN
+    MENUITEM "Undo" ID 10000 "U"
+    MENUITEM "Cut" ID 10001 "X"
+    MENUITEM "Copy" ID 10002 "C"
+    MENUITEM "Paste" ID 10003 "P"
+    MENUITEM "Select All" ID 10004 "S"
+    MENUITEM "-" ID 10005
+    MENUITEM "Keyboard" ID 10006 "K"
+    MENUITEM "Graffiti Help" ID 10007 "G"
+  END
+  PULLDOWN "Options"
+  BEGIN
+    MENUITEM "Connect" ID MainMenuConnect
+    MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
+    MENUITEM "Preferences..." ID MainMenuSounds "R"
+    MENUITEM "-" AUTOID
+    MENUITEM "Serial Ports..." ID MainMenuPorts "I"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
     MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
     MENUITEM "-" AUTOID
@@ -214,8 +278,6 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
-    MENUITEM "SB-LoRa Test" ID MainMenuSbTest
-    MENUITEM "Font Preview" ID MainMenuFontPreview "F"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
     MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
     MENUITEM "-" AUTOID
@@ -270,8 +332,6 @@ BEGIN
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
     MENUITEM "Serial Ports..." ID MainMenuPorts "I"
-    MENUITEM "SB-LoRa Test" ID MainMenuSbTest
-    MENUITEM "Font Preview" ID MainMenuFontPreview "F"
     MENUITEM "Screenshot" ID MainMenuShot "Z"
     MENUITEM "Screenshot in 5 s" ID MainMenuShotLater "D"
     MENUITEM "-" AUTOID
@@ -330,7 +390,7 @@ END
 FORM ID MainForm AT (0 0 160 160)
 NOFRAME
 USABLE
-MENUID MainMenuBar
+MENUID NodeMenuBar
 BEGIN
   TITLE "Node"
   LABEL "Link:" AUTOID AT (5 18) FONT 1
@@ -401,7 +461,7 @@ BEGIN
   LABEL "Name:" AUTOID AT (5 20) FONT 1
   FIELD ID ContactAddNameField AT (40 20 115 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 31
   LABEL "Type:" AUTOID AT (5 38) FONT 1
-  PUSHBUTTON "Chat" ID ContactAddChatPush AT (40 37 36 12) GROUP ContactAddTypeGroup
+  PUSHBUTTON "Person" ID ContactAddChatPush AT (40 37 36 12) GROUP ContactAddTypeGroup
   PUSHBUTTON "Room" ID ContactAddRoomPush AT (PREVRIGHT+1 PREVTOP 36 12) GROUP ContactAddTypeGroup
   PUSHBUTTON "Repeater" ID ContactAddRepeaterPush AT (PREVRIGHT+1 PREVTOP 42 12) GROUP ContactAddTypeGroup
   LABEL "Public key (64 hex digits):" AUTOID AT (5 58) FONT 1
@@ -417,7 +477,7 @@ END
 FORM ID RemoteForm AT (0 0 160 160)
 NOFRAME
 USABLE
-MENUID ConvoMenuBar
+MENUID RemoteMenuBar
 BEGIN
   TITLE "                                "
   GADGET ID RemoteGadget AT (0 16 153 114)
@@ -549,7 +609,7 @@ END
 ALERT ID SettingsErrorAlert
 ERROR
 BEGIN
-  TITLE "Settings"
+  TITLE "VisorMesh"
   MESSAGE "^1"
   BUTTONS "OK"
 END
@@ -571,14 +631,14 @@ BEGIN
   LABEL "Text size:" AUTOID AT (5 18) FONT 1
   PUSHBUTTON "Small" ID SoundsSmallPush AT (60 17 36 12) GROUP SoundsTextGroup
   PUSHBUTTON "Large" ID SoundsLargePush AT (PREVRIGHT+1 PREVTOP 36 12) GROUP SoundsTextGroup
-  CHECKBOX "Direct messages" ID 2201 AT (5 30 AUTO 11)
+  LABEL "Play a sound for:" AUTOID AT (5 31) FONT 1
+  CHECKBOX "Direct messages" ID 2201 AT (5 42 AUTO 11)
   CHECKBOX "Mentions of me" ID 2202 AT (5 PREVBOTTOM AUTO 11)
   CHECKBOX "Room posts" ID 2203 AT (5 PREVBOTTOM AUTO 11)
   CHECKBOX "Private channels" ID 2204 AT (5 PREVBOTTOM AUTO 11)
   CHECKBOX "Hashtag channels" ID 2205 AT (5 PREVBOTTOM AUTO 11)
   CHECKBOX "Public channel" ID 2206 AT (5 PREVBOTTOM AUTO 11)
   CHECKBOX "New contacts" ID 2207 AT (5 PREVBOTTOM AUTO 11)
-  LABEL "Turning a sound on plays it." AUTOID AT (5 PREVBOTTOM+1)
   LABEL "Volume: Prefs, General, Alarm          " ID SoundsStatusLabel AT (5 PREVBOTTOM)
   LABEL "Check when closed:" AUTOID AT (5 132) FONT 1
   POPUPTRIGGER "Off" ID SoundsCheckTrigger AT (101 131 AUTO AUTO) LEFTANCHOR
@@ -829,12 +889,21 @@ BEGIN
   BUTTONS "Send" "Cancel"
 END
 
+ALERT ID SketchDiscardAlert
+WARNING
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Discard Picture"
+  MESSAGE "Throw away what you've drawn? It can't be undone."
+  BUTTONS "Discard" "Cancel"
+END
+
 ALERT ID ContactsFullAlert
 INFORMATION
 BEGIN
   TITLE "Contacts Full"
   MESSAGE "The radio's contact list is full (^1), so it can't add new nodes. Remove some (Contacts > Remove Stale Contacts), or change what it adds."
-  BUTTONS "OK" "Adding..."
+  BUTTONS "OK" "Auto-Add..."
 END
 
 ALERT ID AddNodeAlert
@@ -851,7 +920,7 @@ FORM ID AutoAddForm AT (2 32 156 126)
 MODAL
 DEFAULTBTNID AutoAddCancelButton
 BEGIN
-  TITLE "Adding Contacts"
+  TITLE "Auto-Add"
   LABEL "When heard, the radio adds:" AUTOID AT (5 15)
   CHECKBOX "People" ID AutoAddFirstCheck AT (8 27 AUTO AUTO)
   CHECKBOX "Repeaters" ID 3402 AT (78 27 AUTO AUTO)

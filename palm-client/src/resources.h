@@ -52,7 +52,7 @@
 #define MainMenuPicture    1041   /* conversations' Options: Send Picture... (sketch_form.c) */
 #define MainMenuClear      1060   /* conversations' Edit: Clear Messages... (msg_delete.c) */
 #define MainMenuFind       1061   /* Go: Find Messages (search_form.c) */
-#define MainMenuAdding     1062   /* Contacts: Adding Contacts... (auto_add.c) */
+#define MainMenuAdding     1062   /* Contacts: Auto-Add... (auto_add.c) */
 #define MainMenuNotAdded   1063   /* Contacts: Not Added... */
 #define SketchMenuBar      1042   /* Picture (Undo, Clear, Send), Options */
 #define SketchMenuUndo     1043
@@ -60,7 +60,9 @@
 #define SketchMenuSend     1045
 #define AboutAlert         1020
 #define ConvoChanMenuBar   1014   /* Go, Edit, Channel (Add, Leave, Mute, Scope), Options */
-#define ConvoMenuBar       1017   /* Go, Edit, Options: a DM, the console */
+#define ConvoMenuBar       1017   /* Go, Edit, Options: a DM */
+#define NodeMenuBar        1046   /* MainMenuBar with the developer screens */
+#define RemoteMenuBar      1047   /* Go, Edit, Options: the console */
 #define EditMenuBar        1018   /* Edit only: forms with text fields */
 #define MainLinkGroup     1
 
@@ -244,6 +246,7 @@
 #define SketchWidthTrigger    3111
 #define SketchWidthList       3112
 #define SketchSendAlert       3113
+#define SketchDiscardAlert    3114   /* Cancel or Clear with something drawn */
 
 /* Telemetry sharing (share_form.c): each kind's control is followed by its list or note */
 #define ShareForm             3200

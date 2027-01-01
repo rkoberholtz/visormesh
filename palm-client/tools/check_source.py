@@ -5,7 +5,8 @@ check_sections.py and check_ui.py):
 
   tables    no static const inside a function that's in an extra code
             segment (VM_SECT2-7): it reads as garbage on the Visor (sections.h)
-  menus     every menu item has a case somewhere in the code; no shortcut
+  menus     every menu item has a case in main.c or in the code of each
+            screen with that menu bar; no shortcut
             letter twice on one menu bar; app items keep clear of the Edit
             menu's U X C P S K G
   forms     every form gets an event handler in main.c's frmLoadEvent switch,
@@ -166,6 +167,32 @@ def check_menus(rcp, code):
     return problems
 
 
+def check_menu_screens(rcp, c_files, main_c):
+    """An item main.c doesn't handle must be handled by every screen whose menu bar has it."""
+    sources = {p: strip_comments(open(p, encoding='latin-1').read()) for p in c_files}
+    bars = dict(read_menus(rcp))
+    uses, form = {}, None
+    for line in rcp.split('\n'):
+        m = re.match(r'\s*(FORM|MENU|ALERT)\s+ID\s+(\w+)', line)
+        if m:
+            form = m.group(2) if m.group(1) == 'FORM' else None
+        m = re.match(r'\s*MENUID\s+(\w+)', line)
+        if m and form:
+            uses.setdefault(form, set()).add(m.group(1))
+    problems = []
+    for m in re.finditer(r'\bcase\s+(\w+)\s*:((?:(?!\bcase\b|\bbreak\b).)*?)FrmSetEventHandler\s*\(\s*form\s*,\s*(\w+)', main_c, re.S):
+        form, body, handler = m.groups()
+        own = [t for t in sources.values() if re.search(r'\bBoolean\s+%s\s*\([^)]*\)\s*\{' % handler, t)]
+        for bar in sorted(uses.get(form, set()) | set(re.findall(r'\b\w+MenuBar\b', body))):
+            for label, item, key in bars.get(bar, []):
+                if label == '-' or item is None or item.isdigit():
+                    continue
+                case = r'\bcase\s+%s\s*:|==\s*%s\b' % (item, item)
+                if not any(re.search(case, t) for t in own + [main_c]):
+                    problems.append('menu %s: "%s" does nothing on %s' % (bar, label, form))
+    return problems
+
+
 def check_forms(rcp, code, main_c):
     problems = []
     for form in re.findall(r'(?m)^FORM\s+ID\s+(\w+)', rcp):
@@ -226,6 +253,7 @@ def main(argv):
 
     problems = check_tables(c_files, extra_segment_functions(sources))
     problems += check_menus(rcp, code)
+    problems += check_menu_screens(rcp, c_files, main_c)
     problems += check_forms(rcp, code, main_c)
     problems += check_ids(rcp, header)
     problems += check_once([p for p in c_files if p.endswith('src/session.c')][0])

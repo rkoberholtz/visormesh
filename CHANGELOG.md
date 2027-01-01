@@ -9,11 +9,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Changed
 
 - Sketches: pen strokes take about 12% less of a message, at the same accuracy, so more drawing fits in a picture.
+- Sketches: Cancel and Picture > Clear ask before throwing a drawing away.
+- Node says how far the radio's clock is out, from 3 minutes, and to check UTC when it's a whole number of hours. It only showed "MISMATCH" past 7 days.
+- Contacts > Adding Contacts is now Auto-Add, a contact's type is "Person" rather than "Companion" or "Chat", and errors are titled VisorMesh, not Settings.
+- Preferences has a heading over the sounds.
+- SB-LoRa Test and Font Preview are only in Node's Options menu.
+- Map: the scale bar has a white background, so names don't run through it.
 
 ### Fixed
 
 - Sketches: a pen stroke that went out and straight back could lose its tip.
 - Home: with more than about 55 people in the contacts, direct conversations with those further down the list weren't shown, even with unread messages, and nor were pinned ones. People without messages now make way for them.
+- A repeater's console listed Clear Messages, Message Actions, Insert Mention and Send Picture in its menus, where they did nothing.
+- The advice for a radio clock that's ahead was wrong: restarting the radio doesn't set it back.
 
 ## [0.7.0] - 2026-12-31
 
