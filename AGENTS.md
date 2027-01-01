@@ -43,9 +43,9 @@ make map      # Map basemap PDB (tools/make_map.py); install-map is the user's, 
 
 The app is C for GCC 2.95 (prc-tools-remix) and PilRC, against the Palm OS 3.5 SDK, on a 68k with 16 grays at 160×160.
 
-**Code segments.** The code is more than one 32 KB code resource, so modules live in `vmcode2`–`vmcode7`. Read `src/sections.h` before adding code; the rules are there. In short:
+**Code segments.** The code is more than one 32 KB code resource, so modules live in `vmcode2`–`vmcode8`. Read `src/sections.h` before adding code; the rules are there. In short:
 
-- Put `VM_SECT2`–`VM_SECT6` on a module's header prototypes, and on its static functions' forward declarations at the top of the file. The function body sits under its declaration.
+- Put `VM_SECT2`–`VM_SECT8` on a module's header prototypes, and on its static functions' forward declarations at the top of the file. The function body sits under its declaration.
 - Files in the Makefile's `SMALL` list are compiled with `-Os`. Add a new screen or dialog to it, but not code that draws, decodes pictures, handles the slot link or runs without globals.
 - Never share an `extern const` table across files. The other file addresses it as data, but it's in code. Shared tables must not be const.
 - A `static const` table inside a function in an extra segment reads as garbage on the device. File-level static const is fine. Otherwise compute the value or use a resource.

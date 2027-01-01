@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- Trace Path lists the repeaters you've put in by name.
+
 ### Changed
 
 - The conversation list shows what was last said, not who said it: there's only room for about ten characters. Yours start with a star. A name has the whole row while there are no messages beside it.

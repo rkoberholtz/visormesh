@@ -1,7 +1,8 @@
 /*
  * Trace Path: sends a trace through the repeaters typed as hop codes (or
  * picked with Add), out and, with Round trip, back the same way, and lists
- * the SNR each hop heard it at and the time it took. Opened for a contact
+ * the SNR each hop heard it at and the time it took. Until then the list
+ * names the hops in the field. Opened for a contact
  * (More > Trace / Route), it starts from the contact's route, and Set Route
  * makes the hops (out only) the contact's route. Find asks the mesh for a
  * route to the contact, and puts it in the hops for Set Route. Ping is a trace
@@ -23,20 +24,23 @@
 #include "screen_fmt.h"
 #include "trace_form.h"
 
-static void   *GetObject(FormType *form, UInt16 id) VM_SECT5;
-static void    Note(const Char *msg) VM_SECT5;
-static UInt8   TraceSize(void) VM_SECT5;
-static void    FillFromRoute(FormType *form) VM_SECT5;
-static void    FillHops(FormType *form) VM_SECT5;
-static Boolean RouteText(Char *text, UInt16 size) VM_SECT5;
-static void    DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT5;
-static Int16   ReadHops(FormType *form, UInt8 *hops, UInt8 *size) VM_SECT5;
-static void    Run(FormType *form) VM_SECT5;
-static void    FindRoute(FormType *form) VM_SECT5;
-static void    DrawFound(UInt16 row, Coord x, Coord y, Coord w) VM_SECT5;
-static void    AddHop(FormType *form) VM_SECT5;
-static void    SetRoute(FormType *form) VM_SECT5;
-static Boolean IsSelf(const UInt8 *hash, UInt8 size) VM_SECT5;
+static void   *GetObject(FormType *form, UInt16 id) VM_SECT8;
+static void    Note(const Char *msg) VM_SECT8;
+static UInt8   TraceSize(void) VM_SECT8;
+static void    FillFromRoute(FormType *form) VM_SECT8;
+static void    FillHops(FormType *form) VM_SECT8;
+static void    ShowHops(FormType *form) VM_SECT8;
+static void    DrawHop(UInt16 row, Coord x, Coord y, Coord right) VM_SECT8;
+static Int16   ParseHops(FormType *form, UInt8 *hops, UInt8 *size) VM_SECT8;
+static Boolean RouteText(Char *text, UInt16 size) VM_SECT8;
+static void    DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT8;
+static Int16   ReadHops(FormType *form, UInt8 *hops, UInt8 *size) VM_SECT8;
+static void    Run(FormType *form) VM_SECT8;
+static void    FindRoute(FormType *form) VM_SECT8;
+static void    DrawFound(UInt16 row, Coord x, Coord y, Coord w) VM_SECT8;
+static void    AddHop(FormType *form) VM_SECT8;
+static void    SetRoute(FormType *form) VM_SECT8;
+static Boolean IsSelf(const UInt8 *hash, UInt8 size) VM_SECT8;
 
 #define LABEL_MAX     32
 #define FIELD_TEXT    61      /* the hops field holds 60 */
@@ -51,7 +55,12 @@ static Err       gErr;
 static UInt8     gSent[VM_TRACE_MAX];   /* the path traced, for naming the hops */
 static RowList   gList;
 static VmFoundPath gFound;
-static Boolean   gFinding;              /* the list is Find's, not a trace's */
+/* What the list shows */
+#define LIST_HOPS  0      /* the hops in the field, by name */
+#define LIST_TRACE 1
+#define LIST_FOUND 2
+static UInt8     gListed;
+static UInt8     gHops[HOPS_MAX], gHopSize;      /* LIST_HOPS: what DrawHop names */
 static UInt8     gPathLen;              /* the route FillHops put in the field; VM_PATH_UNKNOWN for none */
 static UInt8     gPath[VM_MAX_PATH_SIZE];
 
@@ -107,6 +116,45 @@ static void FillHops(FormType *form)
 		MemHandleFree(old);
 	if (FrmVisible(form))
 		FldDrawField(f);
+}
+
+/* One of the field's hops: the repeater's name, with its code at the right; the code alone if it's nobody we know. */
+static void DrawHop(UInt16 row, Coord x, Coord y, Coord right)
+{
+	const UInt8 *hash = gHops + row * gHopSize;
+	VmContact c;
+	Char hex[10], name[VM_NAME_SIZE + 3];
+	Coord left;
+
+	TxtHex(hash, gHopSize, hex);
+	left = DrawRight(hex, right, y);
+	StrPrintF(name, "%u ", row + 1);
+	StrCat(name, ContactsFindByPrefixN(hash, gHopSize, &c) ? c.name : "not in Contacts");
+	DrawCut(name, x, y, left - 4 - x);
+}
+
+/* Lists the field's hops by name: when they change, in place of the last trace. */
+static void ShowHops(FormType *form)
+{
+	Int16 n = ParseHops(form, gHops, &gHopSize);
+	const Char *t;
+	Char whole[FIELD_TEXT];
+	UInt16 len;
+
+	if (n < 0) {
+		/* the last one may be half typed */
+		t = FldGetTextPtr(GetObject(form, TraceField));
+		StrNCopy(whole, t ? t : "", sizeof(whole) - 1);
+		whole[sizeof(whole) - 1] = 0;
+		for (len = StrLen(whole); len > 0 && whole[len - 1] != ' ' && whole[len - 1] != ','; len--)
+			;
+		whole[len] = 0;
+		n = VmParseHopCodes(whole, gHops, HOPS_MAX, &gHopSize);
+	}
+
+	gListed = LIST_HOPS;
+	RowListSetCount(&gList, n < 0 ? 0 : n);
+	RowListDraw(&gList);
 }
 
 /* The contact's route from the radio into gPath, the field and the label. */
@@ -196,7 +244,9 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	Coord x = b->topLeft.x + 1, y = b->topLeft.y, right = b->topLeft.x + b->extent.x - 1;
 	Char line[48], snr[8], msg[48];
 
-	if (gFinding) {
+	if (gListed == LIST_HOPS) {
+		DrawHop(row, x, y, right);
+	} else if (gListed == LIST_FOUND) {
 		DrawFound(row, x, y, b->extent.x - 2);
 	} else if (row == 0) {
 		if (gErr == vmErrNoReply)
@@ -223,11 +273,10 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 }
 
 /*
- * The hops in the field, up to HOPS_MAX bytes; -1 (after saying why) if they
- * don't parse. While it's still the route FillHops put there, they come from
+ * The hops in the field, up to HOPS_MAX bytes; -1 if they don't parse. While it's still the route FillHops put there, they come from
  * gPath: a long one is cut in the field.
  */
-static Int16 ReadHops(FormType *form, UInt8 *hops, UInt8 *size)
+static Int16 ParseHops(FormType *form, UInt8 *hops, UInt8 *size)
 {
 	const Char *t = FldGetTextPtr(GetObject(form, TraceField));
 	Char was[FIELD_TEXT];
@@ -246,7 +295,14 @@ static Int16 ReadHops(FormType *form, UInt8 *hops, UInt8 *size)
 			return n;
 		}
 	}
-	n = VmParseHopCodes(t, hops, HOPS_MAX, size);
+	return VmParseHopCodes(t, hops, HOPS_MAX, size);
+}
+
+/* The same, saying why if they don't parse. */
+static Int16 ReadHops(FormType *form, UInt8 *hops, UInt8 *size)
+{
+	Int16 n = ParseHops(form, hops, size);
+
 	if (n < 0)
 		Note("Hops are hex codes of 2, 4, 6 or 8 digits, all the same length, separated by spaces.");
 	return n;
@@ -287,7 +343,7 @@ static void Run(FormType *form)
 			return;
 		}
 	}
-	gFinding = false;
+	gListed = LIST_TRACE;
 	MemMove(gSent, hops, total * size);
 	TitleStatus("tracing...");
 	gErr = SessionTrace(hops, total * size, size, &gTrace, &gTripMs);
@@ -312,7 +368,7 @@ static void FindRoute(FormType *form)
 	TitleStatus("finding...");
 	gErr = SessionFindPath(gContact.pubKey, &gFound, &gTripMs);
 	TitleStatus("");
-	gFinding = true;
+	gListed = LIST_FOUND;
 	if (gErr == errNone) {
 		gPathLen = gFound.outLen;
 		MemMove(gPath, gFound.out, sizeof(gPath));
@@ -446,6 +502,7 @@ static void SetRoute(FormType *form)
 	FillFromRoute(form);
 	gLabel[LABEL_MAX] = 0;
 	FrmCopyLabel(form, TraceForLabel, gLabel);
+	ShowHops(form);
 }
 
 void TracePing(const VmContact *c)
@@ -487,7 +544,7 @@ Boolean TraceFormHandleEvent(EventType *event)
 	switch (event->eType) {
 	case frmOpenEvent:
 		gErr = errNone;
-		gFinding = false;
+		gListed = LIST_HOPS;
 		gPathLen = VM_PATH_UNKNOWN;
 		TitleStatusReset();
 		RowListInit(&gList, TraceGadget, TraceScroll, VM_ROW_H, DrawRow, NULL, NULL);
@@ -506,7 +563,7 @@ Boolean TraceFormHandleEvent(EventType *event)
 			FrmHideObject(form, FrmGetObjectIndex(form, TraceFindButton));
 		}
 		FrmDrawForm(form);
-		RowListDraw(&gList);
+		ShowHops(form);
 		FrmSetFocus(form, FrmGetObjectIndex(form, TraceField));
 		return true;
 	case frmUpdateEvent:
@@ -515,12 +572,20 @@ Boolean TraceFormHandleEvent(EventType *event)
 			RowListDraw(&gList);
 		}
 		return true;
+	case fldChangedEvent:
+		ShowHops(form);
+		return false;
 	case keyDownEvent:
 		if (event->data.keyDown.chr == linefeedChr) {
 			Run(form);
 			return true;
 		}
-		break;
+		if (event->data.keyDown.modifiers & commandKeyMask)
+			return false;           /* a button or the menu, not text */
+		/* typing sends no fldChangedEvent: let the field take the key first */
+		FrmHandleEvent(form, event);
+		ShowHops(form);
+		return true;
 	case ctlSelectEvent:
 		switch (event->data.ctlSelect.controlID) {
 		case TraceGoButton:

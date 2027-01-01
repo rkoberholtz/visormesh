@@ -1,6 +1,6 @@
 /*
  * Code segments. The app's code is more than the ~32 KB one 68k code resource
- * can reach, so modules also live in vmcode2 to vmcode7 (VM_SECT2-7; see
+ * can reach, so modules also live in vmcode2 to vmcode8 (VM_SECT2-8; see
  * visormesh.def; multigen makes the stub and linker script). Everything below
  * applies to any extra section.
  *
@@ -38,6 +38,7 @@
 #define VM_SECT5 __attribute__ ((section ("vmcode5")))
 #define VM_SECT6 __attribute__ ((section ("vmcode6")))
 #define VM_SECT7 __attribute__ ((section ("vmcode7")))
+#define VM_SECT8 __attribute__ ((section ("vmcode8")))
 #else
 #define VM_SECT2
 #define VM_SECT3
@@ -45,6 +46,7 @@
 #define VM_SECT5
 #define VM_SECT6
 #define VM_SECT7
+#define VM_SECT8
 #endif
 
 #endif

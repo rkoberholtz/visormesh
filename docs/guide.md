@@ -127,7 +127,7 @@ The world map comes with the module. A detailed map of your own area is made on 
 
 - **Radio Stats:** battery, uptime, traffic, and a graph of the noise floor over the last five minutes.
 - **Heard Packets:** what the radio received while the app was open, newest first. Tap one to see it in full.
-- **Trace Path:** sends a trace through repeaters you choose and shows how well each heard it.
+- **Trace Path:** sends a trace through repeaters you choose and shows how well each heard it. The repeaters you've put in are listed by name.
 
 **Finding a route to a contact:** open the contact, then More > Trace / Route, and tap Find. The radio floods a request, and the answer lists the repeaters it went through, there and back. Set Route makes it the contact's route, so messages go that way instead of flooding. A person only answers if they share telemetry with you, and a repeater or room only once you've logged in to it.
 
