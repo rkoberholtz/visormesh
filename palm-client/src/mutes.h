@@ -13,7 +13,6 @@
 
 void    MutesLoad(void) VM_SECT3;
 Boolean ChannelMuted(const VmChannel *c) VM_SECT3;
-Boolean ChannelSlotMuted(UInt8 slot) VM_SECT3;
 
 /* Options > Mute Channel: toggles the channel on screen and says which way it went. */
 void    ChannelMuteToggleCurrent(void) VM_SECT3;

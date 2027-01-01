@@ -50,13 +50,6 @@ Boolean ChannelMuted(const VmChannel *c)
 	return FindMute(c) >= 0;
 }
 
-Boolean ChannelSlotMuted(UInt8 slot)
-{
-	VmChannel c;
-
-	return ChannelsFindSlot(slot, &c) && ChannelMuted(&c);
-}
-
 void ChannelMuteToggleCurrent(void)
 {
 	if (FrmGetActiveFormID() != ConvoForm || gAppConv.type != VM_CONV_CHANNEL) {

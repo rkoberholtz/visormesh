@@ -30,7 +30,6 @@ const VmContact *RemoteTarget(void) VM_SECT3;
 
 UInt16        RemoteLineCount(void) VM_SECT3;
 const VmRLine *RemoteLine(UInt16 i) VM_SECT3;
-Boolean       RemoteBusy(void) VM_SECT3;
 
 /* Sends a command (Palm text) now, or queues it behind the outstanding request. */
 void          RemoteCommand(const Char *text) VM_SECT3;

@@ -67,11 +67,6 @@ const VmRLine *RemoteLine(UInt16 i)
 	return &gLines[i];
 }
 
-Boolean RemoteBusy(void)
-{
-	return gPending != REQ_NONE;
-}
-
 /* One display line; the oldest scrolls away when full. */
 static void AddLine(UInt8 kind, const Char *text, UInt16 len)
 {

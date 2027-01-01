@@ -17,7 +17,6 @@
 /* True if a synced message is from someone blocked. */
 Boolean BlocksMessage(const VmMessage *m) VM_SECT5;
 Boolean BlocksIsContact(const VmContact *c) VM_SECT5;
-Boolean BlocksIsName(const Char *name) VM_SECT5;
 /* Asks, then blocks or unblocks c. */
 void    BlocksToggleContact(const VmContact *c) VM_SECT5;
 /* Asks, then blocks a channel sender by name; true if blocked. */

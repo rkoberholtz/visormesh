@@ -111,12 +111,6 @@ Boolean BlocksIsContact(const VmContact *c)
 	return FindKey(c->pubKey) >= 0;
 }
 
-Boolean BlocksIsName(const Char *name)
-{
-	Load();
-	return FindName(name) >= 0;
-}
-
 /* Asks, then blocks c (its key, and its name for channels) or unblocks it. */
 void BlocksToggleContact(const VmContact *c)
 {
