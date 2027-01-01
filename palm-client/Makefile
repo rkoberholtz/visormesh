@@ -24,7 +24,7 @@ VERNUM := $(shell sed -n 's/^VERSION ID 1 "\([0-9.]*\)".*/\1/p' resources/$(APP)
 # What About adds to the version when this isn't a release: " dev 39f39c4"
 $(shell sh tools/build_label.sh)
 
-# The SB-LoRa module's flash (see ../hardware/sb-lora/rev2/README.md): the installer
+# The SB-LoRa module's flash (see ../hardware/sb-lora/rev2/design-notes.md): the installer
 # goes into the image with the app, and the image into the updater.
 INSTALLER_SRCS = module/installer.c module/install_core.c
 UPDATER_SRCS   = module/updater.c module/rom_write.c src/sb_flash.c

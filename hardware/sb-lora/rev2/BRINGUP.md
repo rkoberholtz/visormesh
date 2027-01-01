@@ -1,10 +1,14 @@
 # SB-LoRa rev 2 bring-up
 
-A step-by-step plan for the first rev 2 board, in the order to prove it. Each step only needs the ones before it to have passed, so stop at the first failure and use the "If not" column. The design is in [README.md](README.md); rev 1 has its own [plan](../rev1/BRINGUP.md).
+This is how to assemble a rev 2 board and check it as you go. Do the steps in order. Each one relies on the ones before it, so if a check fails, stop and look at the "If not" column before going on.
 
-Steps 1 to 5 are bench work and can be done now. Step 6, in the Visor, waits for a printed case and for software that isn't written yet.
+Steps 1 to 5 are done on the bench. In step 6 the module goes into the Visor, and for that you need the printed [case](case/README.md).
 
-What you need: a multimeter, a 3.3 V bench supply with a current limit, four 10 k resistors, solder braid, and a scope or frequency counter if you have one.
+**If your board is marked v0.2,** read about [its fault](#the-v02-fault) before you fit J1 in step 4.
+
+To order a board, see the [README](README.md). Rev 1 has its own [bring-up guide](../rev1/BRINGUP.md), and its steps don't apply here.
+
+You'll need a multimeter, a 3.3 V bench supply with a current limit, four 10 k resistors, solder braid, and a scope or frequency counter if you have one.
 
 **Directions** here are with the chip side up and the J1 edge toward you. Pin 1 of U1, U3, U4, U5 and U6 is then top left, and pins count down the left side and up the right.
 
@@ -24,9 +28,9 @@ What you need: a multimeter, a 3.3 V bench supply with a current limit, four 10 
 | `firmware/tools/companion_query.py /dev/cu.usbmodemXXXX` | A DEVICE_INFO reply. The firmware stops before this if the Wio doesn't start, so a reply covers both boards | Port missing: a charge-only cable, or the XIAO held in reset (TP3, marked RS, should read about 3.3 V). Port there but no reply: the Wio's joints |
 | `... 38 02` (packet counts), twice, a minute apart | The received count, the first number after `18 02`, goes up | Antenna, or a quiet mesh |
 
-**Passed 2026-12-23** on the first board: v1.17.1, radio settings kept, packets received at -43 dBm with no errors, and one zero-hop advert counted as sent. Nobody has checked that another node heard it.
+None of these checks transmit anything. If you also want to test sending, remember that everyone on your local mesh will hear it.
 
-Ask before sending anything on PhillyMesh.
+The first board passed on 2026-12-23. It received packets at -43 dBm with no errors.
 
 ## 2. Slot side, no power
 
@@ -156,16 +160,15 @@ Then repeat step 2's checks that VSB, GND and 3V3X don't beep to each other.
 | 3V3X with USB unplugged | About 3.3 V | The BAT+ joint hasn't reached the XIAO's pad, or the cell is flat or its protection has tripped (plug USB in for a minute) |
 | `companion_query.py ... 38 00` with USB plugged in | Bytes 3 and 4 of the reply (after `18 00`), low byte first, are the cell's voltage in mV: within about 0.1 V of the meter | With no cell the reading is meaningless, so check the joints |
 
-Optional: average current with a meter in series with the cell's + lead, USB unplugged. README.md estimates 7 to 10 mA, about two days from 600 mAh.
+Optional: average current with a meter in series with the cell's + lead, USB unplugged. The [design notes](design-notes.md#battery-size) estimate 7 to 10 mA, about two days from 600 mAh.
 
-## 6. In the Visor: not yet
+## 6. In the Visor
 
-Two things have to exist first:
+**Put the board in its case first.** The case is what stops a module going in upside down or off to one side. A bare board can put the slot's supply on the wrong pins.
 
-- **The case.** The shape that stops a module going in upside down or off to one side is in the case, not on J1. A bare board can put the slot's supply on the wrong pins, so don't plug one into a Visor.
-- **The rev 2 software.** The Slot link and Options > SB-LoRa Test are written for the rev 2 UART in versions after 0.2, and verified on the first board (2026-12-25). Version 0.2 and earlier are for rev 1's SC16IS740: on a rev 2 board their results mean nothing.
+You also need VisorMesh 0.3 or later. Version 0.2 and earlier were written for the rev 1 board, so their results mean nothing on this one.
 
-The rev 2 test checks these in order. A flash failure doesn't stop the UART checks; any other failure ends the test:
+Put the module in, open Node in VisorMesh and choose Options > SB-LoRa Test. It runs these checks in order. If the flash fails, it still goes on to the UART. Any other failure ends the test.
 
 | Test | Good | What a failure would point to |
 |---|---|---|
@@ -177,23 +180,29 @@ The rev 2 test checks these in order. A flash failure doesn't stop the UART chec
 | Interrupt | "ok": the UART raises one and the Visor's handler runs. If not, the Radio step polls instead | "didn't arrive": the path U2 pin 21 to U4 pin 1, U4 pin 6 to J1 pin 16, or a bridge from J1 pin 16 to 15 or 17. "Didn't raise it": U2 |
 | Radio | DEVICE_INFO from the XIAO | U5, U6, or the XIAO's D6 and D7 joints |
 
-**Known fault on boards marked v0.2: bridge U2 pins 21 and 22.** (v0.2.1 has it fixed.) TI's datasheet gives INTA as pin 21 in its table but pin 22 in the RHB package drawing, and the board used 21. On the first board the UART raised its interrupt and it never left U2; with the bridge it reaches the Visor (2026-12-25). Every v0.2 board needs it, best done before J1 goes on. Pins 21 and 22 are neighbours on U2's right side, 4th and 3rd of 8 from the top, so a solder bridge joins them. It's safe: the other pin is INTB, which floats because channel B is never set up. Don't bridge on to 23 (RTSA, an output) or 20 (A1).
+### The v0.2 fault
+
+**Boards marked v0.2 need U2 pins 21 and 22 bridged.** Every v0.2 board has this fault, and v0.2.1 fixes it. It's easiest to do before J1 goes on.
+
+The two pins are next to each other on U2's right side, 4th and 3rd of 8 from the top, so a solder bridge joins them. Don't let it reach pin 23 (RTSA, an output) or pin 20 (A1).
+
+Without the bridge, the UART raises its interrupt but the Visor never sees it. TI's datasheet gives the interrupt (INTA) as pin 21 in its table and pin 22 in the RHB package drawing. The board used 21, and the drawing was right. The bridge is safe because the other pin is INTB, which floats: channel B is never set up. It was proved on the first board on 2026-12-25.
 
 ## 7. VisorMesh on the module
 
-Works on the first board (2026-12-27). `make rom` in `palm-client/` builds `build/VMUpdater.prc`; `make install-rom` HotSyncs it. Releases after 0.3 include it ready built.
+This writes the app to the module, so that it installs itself on any Visor you plug the module into. Install `VMUpdater-<version>.prc` from a [release](https://github.com/rkoberholtz/visormesh/releases/latest), or build it with `make rom` in `palm-client/` and install it with `make install-rom`.
 
-1. Quit VisorMesh, put the module in, and open VM Updater. It should say "On the module: nothing".
-2. Tap Write Module. It takes well under a minute, and the Visor resets.
-3. Take the module out and put it back. VisorMesh should open by itself.
+1. Quit VisorMesh, put the module in and open VM Updater. On a new board it should say "On the module: nothing".
+2. Tap **Write Module**. It takes well under a minute, and then the Visor resets.
+3. Take the module out and put it back in. VisorMesh should open by itself.
 
-If the module ever makes the Visor misbehave when it goes in, hold the Up button while inserting it, which the Dev Guide (§3.3) says skips the module's software, then open VM Updater and write it again. VM Updater can be deleted afterwards.
+You can delete VM Updater afterwards.
 
-Two things only a real board can show: that a message wakes a sleeping Visor (the driver holds IRQ\* with the UART's THR empty interrupt), and what the module draws while the Visor sleeps. The UART has no sleep mode, so expect a few mA against the slot's 100 µA limit, and take the module out when it isn't in use.
+**Always disconnect or close VisorMesh before you pull the module out.**
 
-A blank flash is expected at first: with no valid header on it, the Visor shouldn't find an app on the module (untested).
+If the module ever makes the Visor misbehave when it goes in, hold the Up button while you insert it. The Springboard Development Guide (§3.3) says that skips the module's software. Then open VM Updater and write the module again.
 
-Always disconnect or close VisorMesh before pulling a module out.
+The UART has no sleep mode, so expect the module to draw a few mA while the Visor sleeps, against the slot's 100 µA limit. Take it out when you aren't using it.
 
 ## What to write down
 

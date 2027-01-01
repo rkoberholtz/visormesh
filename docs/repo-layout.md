@@ -5,6 +5,7 @@
 | `hardware/sb-lora/rev2/` | SB-LoRa Springboard carrier board, rev 2 (current): KiCad, fab outputs (JLCPCB and PCBWay), generator scripts. See its [README](../hardware/sb-lora/rev2/README.md) |
 | `hardware/sb-lora/rev1/` | Archive: the first board, no longer used. See its [README](../hardware/sb-lora/rev1/README.md) |
 | `hardware/sb-lora/rev2/case/` | The module's 3D-printed case: OpenSCAD model, STLs and drawings. See its [README](../hardware/sb-lora/rev2/case/README.md) |
+| [hardware/sb-lora/rev2/design-notes.md](../hardware/sb-lora/rev2/design-notes.md) | Why the rev 2 board is the way it is |
 | [firmware/](../firmware/README.md) | MeshCore companion firmware patch for the XIAO (UART on D6/D7 plus USB), build Makefile, bench query tool and a fake radio |
 | `palm-client/` | VisorMesh, the Palm OS client: MeshTerm-style conversations, channels, contacts, node settings. Talks to the radio through the Springboard slot, or over the Visor's USB cradle through a bridge on a Mac. See its [README](../palm-client/README.md) |
 | [docs/guide.md](guide.md) | The user guide |

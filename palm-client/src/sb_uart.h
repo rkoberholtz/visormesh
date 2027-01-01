@@ -1,6 +1,6 @@
 /*
  * SB-LoRa Springboard module, rev 2: the TL16C2550 UART (channel A) on
- * csSlot1 (hardware/sb-lora/rev2/README.md, "Radio link"). Rev 1's SC16IS740 behind
+ * csSlot1 (hardware/sb-lora/rev2/design-notes.md, "Radio link"). Rev 1's SC16IS740 behind
  * bus SPI isn't supported any more.
  *
  * The UART's A0-A2 are the slot's A1-A3 and its data is on D0-D7, so register
