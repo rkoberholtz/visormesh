@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Fixed
 
 - Sketches: a pen stroke that went out and straight back could lose its tip.
+- Home: with more than about 55 people in the contacts, direct conversations with those further down the list weren't shown, even with unread messages, and nor were pinned ones. People without messages now make way for them.
 
 ## [0.7.0] - 2026-12-31
 

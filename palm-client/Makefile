@@ -145,6 +145,8 @@ test: | build
 	build/test_contact_find
 	gcc -std=c99 -Wall -Wextra -o build/test_text_find tests/test_text_find.c src/text_find.c
 	build/test_text_find
+	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -Wno-multichar -Itests/palm -Isrc -o build/test_convos tests/test_convos.c src/convos.c src/pins.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+	ASAN_OPTIONS=detect_leaks=0 build/test_convos
 	gcc -std=c99 -Wall -Wextra -o build/test_new_nodes tests/test_new_nodes.c src/new_nodes.c
 	build/test_new_nodes
 	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c

@@ -28,7 +28,11 @@ typedef struct {
 	Char    preview[VM_PREVIEW_LEN];
 } VmConvRow;
 
-/* Fills rows (sections included, empty ones left out); returns how many. */
+/*
+ * Fills rows (sections included, empty ones left out); returns how many. With
+ * more than max, people without messages are left out first, then the
+ * conversations longest without one.
+ */
 UInt16 ConvosBuild(VmConvRow *rows, UInt16 max) VM_SECT2;
 /* Total unread messages across conversations. */
 UInt16 ConvosUnread(const VmConvRow *rows, UInt16 n) VM_SECT2;

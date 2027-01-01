@@ -141,7 +141,7 @@ UInt16 ConvosBuild(VmConvRow *rows, UInt16 max)
 	VmContact ct;
 	VmConv conv;
 	VmConvRow *r, tmp;
-	UInt16 n = 0, i, j, directStart, count;
+	UInt16 n = 0, i, j, directStart, count, pass;
 	Char name[VM_NAME_SIZE];
 
 	ChannelsOpen();
@@ -166,44 +166,49 @@ UInt16 ConvosBuild(VmConvRow *rows, UInt16 max)
 
 	AddSection(rows, &n, max, "Direct");
 	directStart = n;
-	count = ContactsCount();
-	for (i = 0; i < count; i++) {
-		if (!ContactsGet(i, &ct) || ct.type != VM_ADV_TYPE_CHAT)
-			continue;
-		MemSet(&conv, sizeof(conv), 0);
-		conv.type = VM_CONV_DIRECT;
-		MemMove(conv.key, ct.pubKey, 6);
-		AddConv(rows, &n, max, &conv, GLYPH_UNKNOWN, ct.name);
-	}
-
-	/* one pass over the messages: newest wins the preview */
-	count = MessagesCount();
-	for (i = 0; i < count; i++) {
-		const VmMsgHeader *h = MessagesLock(i);
+	/*
+	 * One pass over the messages, newest first: the first of a conversation is
+	 * its preview. This comes before the contacts, so with more of them than
+	 * rows, the conversations are what's listed.
+	 */
+	for (i = MessagesCount(); i > 0; i--) {
+		const VmMsgHeader *h = MessagesLock(i - 1);
 
 		if (!h)
 			continue;
 		r = FindRow(rows, n, &h->conv);
-		if (!r && h->conv.type == VM_CONV_DIRECT) {      /* a DM from someone not in contacts */
+		if (!r && h->conv.type == VM_CONV_DIRECT && n < max) {
 			ContactNameForPrefix(h->conv.key, name, sizeof(name));
-			r = AddConv(rows, &n, max, &h->conv, GLYPH_UNKNOWN, name);
+			r = AddConv(rows, &n, max, &h->conv, GLYPH_COMPANION, name);     /* has history */
 		}
 		if (r) {
-			if (h->received >= r->last) {
+			if (h->received > r->last) {
 				r->last = h->received;
 				SetPreview(r, h);
 			}
 			if (h->unread)
 				r->unread++;
 			/* only the newest outgoing message counts: a later send that worked clears it */
-			if (h->dir == VM_DIR_OUT && h->received >= r->lastOut) {
+			if (h->dir == VM_DIR_OUT && h->received > r->lastOut) {
 				r->lastOut = h->received;
 				r->failed = h->status == VM_ST_FAILED;
 			}
-			if (r->conv.type == VM_CONV_DIRECT)
-				r->marker = GLYPH_COMPANION;     /* has history */
 		}
-		MessagesRelease(i);
+		MessagesRelease(i - 1);
+	}
+
+	/* the people without messages, as far as there's room: the pinned, then the rest in Contacts' order */
+	count = ContactsCount();
+	for (pass = 0; pass < 2; pass++) {
+		for (i = 0; i < count && n < max; i++) {
+			if (!ContactsGet(i, &ct) || ct.type != VM_ADV_TYPE_CHAT || Pinned(VM_CONV_DIRECT, ct.pubKey) != (pass == 0))
+				continue;
+			MemSet(&conv, sizeof(conv), 0);
+			conv.type = VM_CONV_DIRECT;
+			MemMove(conv.key, ct.pubKey, 6);
+			if (!FindRow(rows, n, &conv))
+				AddConv(rows, &n, max, &conv, GLYPH_UNKNOWN, ct.name);
+		}
 	}
 
 	for (i = directStart; i < n; i++)
