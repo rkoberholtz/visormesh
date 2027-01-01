@@ -20,6 +20,7 @@
 #include "names.h"
 #include "convo_extra.h"
 #include "msg_delete.h"
+#include "drafts.h"
 #include "protocol2.h"
 #include "mco_view.h"
 #include "sq1_view.h"
@@ -42,6 +43,7 @@ static void ScrollToNew(void) VM_SECT2;
 static UInt16 ShowForFound(void) VM_SECT2;
 static void Refresh(Boolean toEnd) VM_SECT2;
 static void Send(FormType *form) VM_SECT2;
+static void SaveDraft(FormType *form) VM_SECT2;
 static void InsertMention(const Char *sender) VM_SECT2;
 static void Tapped(UInt16 row, Coord penX) VM_SECT2;
 static Boolean AllocLines(void) VM_SECT2;
@@ -78,6 +80,7 @@ typedef struct {
 	UInt32 day;        /* L_DAY: local day number */
 } Line;
 
+static VmConv  gConv;               /* the one shown: gAppConv can be the next one by the time this closes */
 static Line   *gLines = NULL;
 static UInt16  gCount = 0;
 static UInt16  gShow = MAX_MSGS;    /* messages shown (the newest) */
@@ -500,6 +503,7 @@ static void Send(FormType *form)
 	}
 	err = SessionSend(&gAppConv, t, &index);
 	FldDelete(field, 0, FldGetTextLength(field));
+	DraftSave(&gConv, NULL);
 	DrawCounter();
 	Refresh(true);
 	DrawStatus();       /* offline now if the radio didn't answer */
@@ -507,6 +511,11 @@ static void Send(FormType *form)
 		AppErrorText(err, msg);
 		FrmCustomAlert(SettingsErrorAlert, msg, "", "");
 	}
+}
+
+static void SaveDraft(FormType *form)
+{
+	DraftSave(&gConv, FldGetTextPtr(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField))));
 }
 
 /* Inserts "@[Name] " at the cursor, to reply to someone in a channel (MeshTerm's Enter on a message). */
@@ -685,7 +694,7 @@ static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx)
 Boolean ConvoFormHandleEvent(EventType *event)
 {
 	FormType *form = FrmGetActiveForm();
-	Char name[VM_NAME_SIZE];
+	Char name[VM_NAME_SIZE], draft[VM_DRAFT_MAX];
 	Int16 tapped = -1;
 
 	switch (event->eType) {
@@ -698,6 +707,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 			if (!AllocLines())
 				return false;
 		}
+		gConv = gAppConv;
 		ConvName(&gAppConv, name, sizeof(name));
 		gTitleEnd = TitleName(form, name, true);
 		TitleStatusReset();
@@ -712,12 +722,15 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		FrmDrawForm(form);
 		TitleNameDraw(form, false);
 		RowListDraw(&gList);
+		FrmSetFocus(form, FrmGetObjectIndex(form, ConvoField));
+		if (DraftLoad(&gConv, draft))
+			FldInsert(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField)), draft, StrLen(draft));
 		DrawCounter();
 		DrawStatus();
-		FrmSetFocus(form, FrmGetObjectIndex(form, ConvoField));
 		return true;
 
 	case frmCloseEvent:
+		SaveDraft(form);
 		if (gLines) {
 			MemPtrFree(gLines);
 			gLines = NULL;

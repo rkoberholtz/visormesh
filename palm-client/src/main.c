@@ -8,6 +8,7 @@
 #include "messages.h"
 #include "reactions.h"
 #include "names.h"
+#include "drafts.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -476,6 +477,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		MessagesClose();
 		ReactionsClose();
 		NamesClose();
+		DraftsClose();
 		UiFontRelease();
 		ShotCancel();
 		BgSetAppOpen(false);
