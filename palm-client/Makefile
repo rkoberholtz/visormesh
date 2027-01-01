@@ -30,7 +30,14 @@ WORLD_MAP      = resources/VisorMeshWorld.pdb
 MODULE_DEPS    = $(INSTALLER_SRCS) $(UPDATER_SRCS) module/*.h module/*.rcp module/*.def src/hs_card.h src/sb_flash.h src/sb_uart.h src/sections.h tools/make_rom.py $(WORLD_MAP)
 
 CC      = m68k-palmos-gcc
-CFLAGS  = -palmos3.5 -O2 -Wall -Isrc
+CFLAGS  = -palmos3.5 $(OPT) -Wall -Isrc
+OPT     = -O2
+# Code that waits on the user or the radio, or reads one short message, is built
+# for size, as segments hold 32 KB. Not drawing, pictures, the map, the module's
+# link, lists or anything that runs without globals.
+SMALL = node_form channel_form contact_form settings presets remote_form ports sounds mutes scopes stats_form \
+        sb_test trace_form blocks beam stale share_form battery msg_delete msg_copy msg_menu auto_add preview_form \
+        protocol2 mco4 reaction_fmt reactions scope_proto remote remote_fmt
 PILRC   = pilrc
 
 # pilot-link built from source into ~/.local (see README). On macOS the
@@ -74,6 +81,8 @@ image:
 else
 
 all: build/$(APP).prc
+
+$(SMALL:%=build/%.o): OPT = -Os
 
 build/%.o: src/%.c src/*.h src/ui/*.h | build
 	@mkdir -p $(dir $@)
