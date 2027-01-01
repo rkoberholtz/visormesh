@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - Node says how far the radio's clock is out, from 3 minutes, and to check UTC when it's a whole number of hours. It only showed "MISMATCH" past 7 days.
 - Contacts > Adding Contacts is now Auto-Add, a contact's type is "Person" rather than "Companion" or "Chat", and errors are titled VisorMesh, not Settings.
 - Preferences has a heading over the sounds.
+- Radio Stats is laid out to be read at a glance: bars for the battery and storage, a table of what was heard and sent, and a noise graph with a line over grey, in steps of 5 dB.
 - SB-LoRa Test and Font Preview are only in Node's Options menu.
 - Map: the scale bar has a white background, so names don't run through it.
 

@@ -19,9 +19,18 @@ typedef struct {
 /* "45s", "12m", "3h 20m", "2d 4h" */
 void   ScrSecs(Char *out, UInt32 secs) VM_SECT5;
 
-/* Radio Stats: the report's lines into lines[], at most SCR_STATS_LINES; returns how many. */
-#define SCR_STATS_LINES 9
-UInt16 ScrStatsLines(const VmStats *st, const VmBattery *batt, Boolean hasBatt, Char lines[][SCR_LINE]) VM_SECT5;
+/* Radio Stats: the report as the screen's pieces of text, "-" for what the radio didn't give. */
+typedef struct {
+	Char  volts[10];        /* "4.07 V" */
+	Char  storage[16];      /* "4% of 2 MB" */
+	UInt8 storagePct;
+	Char  up[28];           /* "23h 29m, 0 queued" */
+	Char  last[20];         /* "-29 dBm, +9dB" */
+	Char  errors[6];        /* "0104", or empty for none */
+	Char  cells[2][3][12];  /* heard, sent: flood, direct, airtime */
+	Char  noise[40];        /* the graph's heading: "noise floor -104 dBm, 5 min" */
+} ScrStats;
+void   ScrStatsText(ScrStats *out, const VmStats *st, const VmBattery *batt, Boolean hasBatt) VM_SECT5;
 
 /* Home's row columns, from the row's left edge. */
 #define SCR_HOME_NAME_X   8

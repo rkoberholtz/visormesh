@@ -16,11 +16,12 @@ static int failures;
 } while (0)
 
 /* Widths available: x to the right edge of each screen (see the Draw code). */
-#define W_STATS    154   /* x 3, cut at 154 */
+/* stats_form.c: its columns */
+#define STATS_VALUE_X 58
+#define STATS_GAUGE_X 93
 #define W_NODE     155   /* x 5 */
 #define W_CONTACT  151   /* the 153-wide gadget, x 1, right x - 1 */
 #define W_TRACE    151
-#define STATS_ROWS ((147 - 18) / (VM_LARGE_FONT_HEIGHT + 1))   /* from y 18 to the Done button */
 
 static void fits(const char *what, const Char *s, int maxW)
 {
@@ -63,58 +64,71 @@ static void test_stats(void)
 {
 	VmStats st;
 	VmBattery b;
-	Char lines[SCR_STATS_LINES][SCR_LINE];
-	UInt16 n, i, rows;
+	ScrStats s;
+	UInt16 k;
 
 	memset(&st, 0, sizeof(st));
 	memset(&b, 0, sizeof(b));
+	ScrStatsText(&s, &st, &b, 0);
+	CHECK(strcmp(s.volts, "-") == 0 && strcmp(s.storage, "-") == 0 && strcmp(s.up, "-") == 0 && !s.errors[0]);
+	CHECK(strcmp(s.last, "-") == 0 && strcmp(s.cells[1][2], "-") == 0 && strcmp(s.noise, "noise floor") == 0);
+
 	b.battMv = 4205;
 	b.hasStorage = 1;
 	b.usedKb = 312;
 	b.totalKb = 4096;
 	st.hasCore = st.hasRadio = st.hasPackets = 1;
-	st.uptimeSecs = 9;
+	st.uptimeSecs = 84540UL;
 	st.queueLen = 2;
 	st.noiseFloor = -112;
 	st.lastRssi = -87;
 	st.lastSnrQ = 25;
-	st.recv = 5;
-	st.recvFlood = 3;
-	st.recvDirect = 2;
-	n = ScrStatsLines(&st, &b, 1, lines);
-	CHECK(n == 8);
-	for (i = 0; i < n; i++)
-		fits("Radio Stats (typical)", lines[i], W_STATS);
-	CHECK(strcmp(lines[0], "Battery 4.20 V") == 0);
-	CHECK(strcmp(lines[1], "Storage 312 of 4096 KB used") == 0);
-	CHECK(strcmp(lines[2], "Up 9s, 2 queued") == 0);
-	CHECK(strcmp(lines[3], "Noise floor -112 dBm") == 0);
-	CHECK(strcmp(lines[4], "Last heard -87 dBm, +6dB") == 0);
-	CHECK(strcmp(lines[6], "Heard 5: 3 flood, 2 direct") == 0);
+	st.recvFlood = 99999UL;
+	st.recvDirect = 100000UL;
+	st.sentFlood = 9999999UL;
+	st.sentDirect = 10000000UL;
+	st.rxAirSecs = 720;
+	st.txAirSecs = 15;
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.volts, "4.20 V") == 0);
+	CHECK(strcmp(s.storage, "7% of 4 MB") == 0 && s.storagePct == 7);
+	CHECK(strcmp(s.up, "23h 29m, 2 queued") == 0);
+	CHECK(strcmp(s.last, "-87 dBm, +6dB") == 0);
+	CHECK(strcmp(s.cells[0][0], "99999") == 0 && strcmp(s.cells[0][1], "100k") == 0);
+	CHECK(strcmp(s.cells[1][0], "9999k") == 0 && strcmp(s.cells[1][1], "10M") == 0);
+	CHECK(strcmp(s.cells[0][2], "12m") == 0 && strcmp(s.cells[1][2], "15s") == 0);
+	CHECK(strcmp(s.noise, "noise floor -112 dBm, 5 min") == 0);
 	st.errFlags = 0x0104;
-	ScrStatsLines(&st, &b, 1, lines);
-	CHECK(strcmp(lines[3], "Errors 0104") == 0);
+	b.usedKb = 20;
+	b.totalKb = 512;
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.errors, "0104") == 0 && strcmp(s.storage, "3% of 512 KB") == 0);
+	b.usedKb = 600;
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(s.storagePct == 100);
 
-	/* a radio up for a year that hears a busy mesh */
+	/* a radio up for years that hears a busy mesh */
 	b.battMv = 65535;
-	b.usedKb = 99999;
-	b.totalKb = 99999;
-	st.uptimeSecs = 365UL * 86400 + 23 * 3600;
+	b.usedKb = 65535;
+	b.totalKb = 65535;
+	st.uptimeSecs = 999UL * 86400 + 23 * 3600;
 	st.queueLen = 255;
-	st.errFlags = 0xFFFF;
 	st.noiseFloor = -128;
 	st.lastRssi = -128;
 	st.lastSnrQ = -128;
-	st.txAirSecs = st.rxAirSecs = 365UL * 86400 + 23 * 3600;
-	st.recv = st.recvFlood = st.recvDirect = 9999999UL;
-	st.sent = st.sentFlood = st.sentDirect = 9999999UL;
-	n = ScrStatsLines(&st, &b, 1, lines);
-	for (i = rows = 0; i < n; i++)
-		rows += wrapped(lines[i], W_STATS);
-	/* the lines wrap (DrawWrap) and the graph gives way; they must still fit above Done */
-	if (rows > STATS_ROWS) {
-		printf("FAIL Radio Stats: %d rows wrapped, room for %d\n", rows, STATS_ROWS);
-		failures++;
+	st.txAirSecs = st.rxAirSecs = 999UL * 86400 + 23 * 3600;
+	st.recvFlood = st.recvDirect = st.sentFlood = st.sentDirect = 0xFFFFFFFFUL;
+	ScrStatsText(&s, &st, &b, 1);
+	fits("Stats volts", s.volts, 158 - STATS_GAUGE_X);
+	fits("Stats storage", s.storage, 158 - STATS_GAUGE_X);
+	fits("Stats up", s.up, 158 - STATS_VALUE_X);
+	fits("Stats last", s.last, 158 - STATS_VALUE_X);
+	fits("Stats label", "Last heard", STATS_VALUE_X - 3 - 3);
+	fits("Stats heading", s.noise, 160 - 12);
+	for (k = 0; k < 2; k++) {
+		fits("Stats flood", s.cells[k][0], 77 - 34);
+		fits("Stats direct", s.cells[k][1], 112 - 77 - 3);
+		fits("Stats airtime", s.cells[k][2], 157 - 112 - 3);
 	}
 }
 

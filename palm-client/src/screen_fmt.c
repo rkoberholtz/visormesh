@@ -5,6 +5,7 @@
 static void Put(Char *out, UInt16 *i, const Char *s) VM_SECT5;
 static void PutNum(Char *out, UInt16 *i, UInt32 v, UInt16 minDigits) VM_SECT5;
 static void PutInt(Char *out, UInt16 *i, Int32 v) VM_SECT5;
+static void PutCount(Char *out, UInt32 v) VM_SECT5;
 static void PutDate(Char *out, UInt16 *i, const ScrTime *t, Char sep, Boolean pad) VM_SECT5;
 
 /* Every writer stops at SCR_LINE - 1 and keeps out[] terminated. */
@@ -78,83 +79,83 @@ void ScrSecs(Char *out, UInt32 s)
 	}
 }
 
-UInt16 ScrStatsLines(const VmStats *st, const VmBattery *b, Boolean hasBatt, Char lines[][SCR_LINE])
+/* At most 5 characters: 99999, then 100k to 9999k, then 10M. */
+static void PutCount(Char *out, UInt32 v)
 {
-	UInt16 n = 0, i;
-	Char a[16], c[16];
+	UInt16 i = 0;
+
+	PutNum(out, &i, v < 100000UL ? v : v < 10000000UL ? v / 1000 : v / 1000000UL, 1);
+	if (v >= 100000UL)
+		Put(out, &i, v < 10000000UL ? "k" : "M");
+}
+
+void ScrStatsText(ScrStats *o, const VmStats *st, const VmBattery *b, Boolean hasBatt)
+{
+	UInt16 i = 0, k;
+	Char c[16];
 	UInt8 hex[2];
 
+	Put(o->volts, &i, "-");
+	i = 0;
+	Put(o->storage, &i, "-");
+	o->storagePct = 0;
 	if (hasBatt) {
 		i = 0;
-		Put(lines[n], &i, "Battery ");
-		PutNum(lines[n], &i, b->battMv / 1000, 1);
-		Put(lines[n], &i, ".");
-		PutNum(lines[n], &i, b->battMv % 1000 / 10, 2);
-		Put(lines[n++], &i, " V");
-		if (b->hasStorage) {
+		PutNum(o->volts, &i, b->battMv / 1000, 1);
+		Put(o->volts, &i, ".");
+		PutNum(o->volts, &i, b->battMv % 1000 / 10, 2);
+		Put(o->volts, &i, " V");
+		if (b->hasStorage && b->totalKb) {
+			o->storagePct = b->usedKb >= b->totalKb ? 100 : (UInt8)(b->usedKb / ((b->totalKb + 99) / 100));
 			i = 0;
-			Put(lines[n], &i, "Storage ");
-			PutNum(lines[n], &i, b->usedKb, 1);
-			Put(lines[n], &i, " of ");
-			PutNum(lines[n], &i, b->totalKb, 1);
-			Put(lines[n++], &i, " KB used");
+			PutNum(o->storage, &i, o->storagePct, 1);
+			Put(o->storage, &i, "% of ");
+			PutNum(o->storage, &i, b->totalKb < 1024 ? b->totalKb : b->totalKb / 1024, 1);
+			Put(o->storage, &i, b->totalKb < 1024 ? " KB" : " MB");
 		}
 	}
+	i = 0;
+	Put(o->up, &i, "-");
+	o->errors[0] = 0;
 	if (st->hasCore) {
+		ScrSecs(c, st->uptimeSecs);
 		i = 0;
-		ScrSecs(a, st->uptimeSecs);
-		Put(lines[n], &i, "Up ");
-		Put(lines[n], &i, a);
-		Put(lines[n], &i, ", ");
-		PutNum(lines[n], &i, st->queueLen, 1);
-		Put(lines[n++], &i, " queued");
+		Put(o->up, &i, c);
+		Put(o->up, &i, ", ");
+		PutNum(o->up, &i, st->queueLen, 1);
+		Put(o->up, &i, " queued");
 		if (st->errFlags) {
-			i = 0;
 			hex[0] = (UInt8)(st->errFlags >> 8);
 			hex[1] = (UInt8)st->errFlags;
-			TxtHex(hex, 2, c);
-			Put(lines[n], &i, "Errors ");
-			Put(lines[n++], &i, c);
+			TxtHex(hex, 2, o->errors);
 		}
 	}
-	if (st->hasRadio) {
+	for (k = 0; k < 6; k++) {
 		i = 0;
-		Put(lines[n], &i, "Noise floor ");
-		PutInt(lines[n], &i, st->noiseFloor);
-		Put(lines[n++], &i, " dBm");
-		i = 0;
-		TxtFormatSnr(c, st->lastSnrQ);
-		Put(lines[n], &i, "Last heard ");
-		PutInt(lines[n], &i, st->lastRssi);
-		Put(lines[n], &i, " dBm, ");
-		Put(lines[n++], &i, c);
-		i = 0;
-		ScrSecs(a, st->txAirSecs);
-		ScrSecs(c, st->rxAirSecs);
-		Put(lines[n], &i, "Airtime: sent ");
-		Put(lines[n], &i, a);
-		Put(lines[n], &i, ", heard ");
-		Put(lines[n++], &i, c);
+		Put(o->cells[k / 3][k % 3], &i, "-");
 	}
 	if (st->hasPackets) {
-		i = 0;
-		Put(lines[n], &i, "Heard ");
-		PutNum(lines[n], &i, st->recv, 1);
-		Put(lines[n], &i, ": ");
-		PutNum(lines[n], &i, st->recvFlood, 1);
-		Put(lines[n], &i, " flood, ");
-		PutNum(lines[n], &i, st->recvDirect, 1);
-		Put(lines[n++], &i, " direct");
-		i = 0;
-		Put(lines[n], &i, "Sent ");
-		PutNum(lines[n], &i, st->sent, 1);
-		Put(lines[n], &i, ": ");
-		PutNum(lines[n], &i, st->sentFlood, 1);
-		Put(lines[n], &i, " flood, ");
-		PutNum(lines[n], &i, st->sentDirect, 1);
-		Put(lines[n++], &i, " direct");
+		PutCount(o->cells[0][0], st->recvFlood);
+		PutCount(o->cells[0][1], st->recvDirect);
+		PutCount(o->cells[1][0], st->sentFlood);
+		PutCount(o->cells[1][1], st->sentDirect);
 	}
-	return n;
+	i = 0;
+	Put(o->last, &i, "-");
+	i = 0;
+	Put(o->noise, &i, "noise floor");
+	if (st->hasRadio) {
+		ScrSecs(o->cells[0][2], st->rxAirSecs);
+		ScrSecs(o->cells[1][2], st->txAirSecs);
+		Put(o->noise, &i, " ");
+		PutInt(o->noise, &i, st->noiseFloor);
+		Put(o->noise, &i, " dBm, 5 min");
+		TxtFormatSnr(c, st->lastSnrQ);
+		i = 0;
+		PutInt(o->last, &i, st->lastRssi);
+		Put(o->last, &i, " dBm, ");
+		Put(o->last, &i, c);
+	}
 }
 
 void ScrVisorClock(Char *out, const ScrTime *local, Int16 off)

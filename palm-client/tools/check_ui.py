@@ -39,6 +39,7 @@ WRAPPERS = {
     ('contact_form.c', 'Status'): 149,           # the 153-wide gadget's bottom row, x + 2
     ('convo_form.c', 'TextWithMentions'): None,  # draws lines text.c has already wrapped
     ('map_form.c', 'DrawBar'): 156,              # across the map, x + 2
+    ('stats_form.c', 'DrawPair'): None,          # labels and values: test_screens.c has their widths
     ('ports.c', 'DrawLine'): None,               # formatted lines, cut at the edge
     ('updater.c', 'Line'): 152,                  # from x 8
     ('preview_form.c', 'Row'): None,             # sample rows, cut to their columns

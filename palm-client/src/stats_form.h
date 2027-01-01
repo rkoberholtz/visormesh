@@ -3,10 +3,10 @@
 #define VM_STATS_FORM_H
 
 #include <PalmOS.h>
-#include "sections.h"   /* this module is in the fifth code segment */
+#include "sections.h"   /* this module is in the second code segment */
 
-Boolean StatsFormHandleEvent(EventType *event) VM_SECT5;
+Boolean StatsFormHandleEvent(EventType *event) VM_SECT2;
 /* On idle events while the screen is open: reads the radio again every few seconds. */
-void    StatsFormIdle(void) VM_SECT5;
+void    StatsFormIdle(void) VM_SECT2;
 
 #endif
