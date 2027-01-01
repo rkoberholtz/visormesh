@@ -1,5 +1,4 @@
 #ifndef VM_RESOURCES_H
-#define PasswordAlert         2007
 #define VM_RESOURCES_H
 
 #define MainForm          1000
@@ -319,6 +318,14 @@
 #define PositionOKButton      3504
 #define PositionCancelButton  3505
 #define PositionMapButton     3506
+
+/* Log In (login_form.c) */
+#define LoginForm             3600
+#define LoginNameLabel        3601
+#define LoginPasswordField    3602
+#define LoginRememberCheck    3603
+#define LoginOKButton         3604
+#define LoginCancelButton     3605
 
 #define OfflineSendAlert      2915
 #define WaitingAlert          2916

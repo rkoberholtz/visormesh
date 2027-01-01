@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 - Messages can be written while offline. Send offers to connect and send now, or to keep the message, which then goes out at the next connection. Tap a waiting one to take it back.
 - Your messages on a channel show how many repeaters your radio heard passing them on; Path Details lists them.
+- A repeater's or room's password can be remembered, if you tick the box when logging in. More > Forget Password removes it.
 - Trace Path lists the repeaters you've put in by name.
 
 ### Changed

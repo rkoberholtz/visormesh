@@ -14,7 +14,6 @@
 
 /* In the fourth code segment: see sections.h for the rules. */
 static void SetLabel(FormType *form, UInt16 id, const Char *text) VM_SECT4;
-static Int16 StdWidth(Char c) VM_SECT4;
 static void SetName(FormType *form, const Char *name) VM_SECT4;
 static void FormatFreq(Char *out, UInt32 kHz) VM_SECT4;
 static void FormatBandwidth(Char *out, UInt32 hz) VM_SECT4;
@@ -43,23 +42,12 @@ static void SetLabel(FormType *form, UInt16 id, const Char *text)
 		FrmShowObject(form, index);
 }
 
-static Int16 StdWidth(Char c)
-{
-	FontID old = FntSetFont(stdFont);
-	Int16 w = FntCharWidth(c);
-
-	FntSetFont(old);
-	return w;
-}
-
-/* The radio's name, cut with an ellipsis to fit. The label can't draw emoji: each is a space. */
+/* The radio's name, cut to fit. */
 static void SetName(FormType *form, const Char *name)
 {
 	Char buf[VM_LABEL_CHARS + 1];
-	TxtMark marks[VM_LABEL_CHARS];
-	UInt16 n;
 
-	TxtTitle(name, NAME_W, StdWidth, StdWidth, buf, sizeof(buf), marks, VM_LABEL_CHARS, &n);
+	UiCutName(name, NAME_W, buf, sizeof(buf));
 	SetLabel(form, MainNameLabel, buf);
 }
 

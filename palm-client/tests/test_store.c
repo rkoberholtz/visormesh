@@ -1,8 +1,9 @@
-/* Host-side tests for drafts (src/drafts.c, src/store.c). */
+/* Host-side tests for drafts, remembered passwords (src/store.c and its users). */
 #include <PalmOS.h>
 #include "palm/dm_fake.h"
 #include "../src/channels.h"
 #include "../src/drafts.h"
+#include "../src/passwords.h"
 
 static int failures;
 
@@ -86,9 +87,39 @@ static void Drafts(void)
 	CHECK(Is(Person(100), "") && Is(Person(119), "") && Is(Person(120), "d20") && Is(Person(159), "d59"));
 }
 
+static void Passwords(void)
+{
+	UInt8 a[VM_PUB_KEY_SIZE], b[VM_PUB_KEY_SIZE];
+	Char pw[VM_NAME_SIZE];
+
+	memset(a, 1, sizeof(a));
+	memcpy(b, a, sizeof(b));
+	b[31] = 2;              /* the whole key counts */
+	CHECK(!PasswordGet(a, pw) && !*pw);
+	CHECK(PasswordPut(a, "hunter2") && PasswordPut(b, ""));
+	CHECK(PasswordGet(a, pw) && strcmp(pw, "hunter2") == 0);
+	CHECK(PasswordGet(b, pw) && !*pw);          /* a guest's empty one is remembered too */
+	PasswordsClose();
+	CHECK(PasswordGet(a, pw) && strcmp(pw, "hunter2") == 0);
+	/* HotSync doesn't copy them */
+	CHECK(!(DmFakeAttrs("VisorMeshLogins") & dmHdrAttrBackup));
+	CHECK(DmFakeAttrs("VisorMeshDrafts") & dmHdrAttrBackup);
+	gDmFull = 1;
+	CHECK(!PasswordPut(a, "new"));
+	gDmFull = 0;
+	CHECK(PasswordGet(a, pw) && strcmp(pw, "hunter2") == 0);
+	/* a replaced or forgotten one is gone, blanked before its record is dropped */
+	CHECK(PasswordPut(a, "correcthorse") && !DmFakeHolds("VisorMeshLogins", "hunter2", 7) && !DmFakeDropped("hunter2", 7));
+	CHECK(PasswordForget(a) && !PasswordGet(a, pw) && !*pw);
+	CHECK(!DmFakeHolds("VisorMeshLogins", "correcthorse", 12) && !DmFakeDropped("correcthorse", 12));
+	PasswordsClose();
+	CHECK(!PasswordGet(a, pw) && PasswordForget(a) && PasswordGet(b, pw) && gDmLocks == 0);
+}
+
 int main(void)
 {
 	Drafts();
+	Passwords();
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;

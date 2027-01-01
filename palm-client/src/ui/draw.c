@@ -7,6 +7,7 @@
 /* In the second code segment: see sections.h for the rules. */
 
 
+static Int16 StdWidth(Char c) VM_SECT2;
 static void MakeFieldFont(void) VM_SECT2;
 
 static MemHandle gFontH = 0;
@@ -183,4 +184,21 @@ Coord DrawRight(const Char *text, Coord xRight, Coord y)
 
 	WinDrawChars(text, len, x, y);
 	return x;
+}
+
+static Int16 StdWidth(Char c)
+{
+	FontID old = FntSetFont(stdFont);
+	Int16 w = FntCharWidth(c);
+
+	FntSetFont(old);
+	return w;
+}
+
+void UiCutName(const Char *name, Coord maxW, Char *out, UInt16 size)
+{
+	TxtMark marks[32];
+	UInt16 n;
+
+	TxtTitle(name, maxW, StdWidth, StdWidth, out, size, marks, sizeof(marks) / sizeof(marks[0]), &n);
 }

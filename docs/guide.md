@@ -109,6 +109,8 @@ The Contacts menu looks after the radio's list, which has a limited size:
 
 Tap Login on a repeater's or room's page and give its password. A room opens its posts; a repeater opens its admin console. There, Status and Telem ask for readings, and Cmds lists common commands. Those ending in "..." wait for you to finish them; the others are sent at once.
 
+Tick **Remember it on this Visor** when you log in, and Login won't ask for that one's password again. Anyone holding the Visor can then log in to it too. More > Forget Password removes it, and so does removing the contact. HotSync doesn't copy these passwords to the computer.
+
 ## Map
 
 | World map | Your own area |

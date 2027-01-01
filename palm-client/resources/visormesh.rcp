@@ -502,13 +502,21 @@ BEGIN
        ID RemoteCmdList AT (30 16 128 AUTO) NONUSABLE VISIBLEITEMS 12
 END
 
-ALERT ID PasswordAlert
-CONFIRMATION
-DEFAULTBUTTON 1
+/* Log In (login_form.c) */
+FORM ID LoginForm AT (2 50 156 108)
+MODAL
+DEFAULTBTNID LoginCancelButton
+MENUID EditMenuBar
 BEGIN
   TITLE "Log In"
-  MESSAGE "Password for ^1:"
-  BUTTONS "Log In" "Cancel"
+  LABEL "Password for:" AUTOID AT (5 16) FONT 1
+  LABEL "                                " ID LoginNameLabel AT (5 28)
+  FIELD ID LoginPasswordField AT (5 42 120 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 31
+  CHECKBOX "Remember it on this Visor" ID LoginRememberCheck AT (5 57 AUTO 12)
+  LABEL "Anyone holding it can log in then." AUTOID AT (5 70)
+  BUTTON "Log In" ID LoginOKButton AT (5 90 36 12)
+  BUTTON "Cancel" ID LoginCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
+  GRAFFITISTATEINDICATOR AT (144 91)
 END
 
 ALERT ID OfflineSendAlert

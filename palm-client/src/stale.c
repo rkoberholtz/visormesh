@@ -3,6 +3,7 @@
 #include "app.h"
 #include "session.h"
 #include "contacts.h"
+#include "passwords.h"
 #include "messages.h"
 #include "ui/title.h"
 #include "stale.h"
@@ -92,6 +93,8 @@ Boolean StaleRemove(void)
 					TitleStatus(msg);
 				}
 				err = SessionKeyCommand(VM_CMD_REMOVE_CONTACT, gone[i]);
+				if (err == errNone || err == vmErrRadio)
+					PasswordForget(gone[i]);
 				if (err == vmErrRadio)
 					err = errNone;     /* already gone */
 				else if (err == errNone)

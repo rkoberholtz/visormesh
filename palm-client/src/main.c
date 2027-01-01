@@ -10,6 +10,7 @@
 #include "names.h"
 #include "drafts.h"
 #include "outbox.h"
+#include "passwords.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -481,6 +482,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		ReactionsClose();
 		NamesClose();
 		DraftsClose();
+		PasswordsClose();
 		UiFontRelease();
 		ShotCancel();
 		BgSetAppOpen(false);

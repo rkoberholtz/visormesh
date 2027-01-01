@@ -25,6 +25,8 @@
 #include "screen_fmt.h"
 #include "contact_form.h"
 #include "remote.h"
+#include "login_form.h"
+#include "passwords.h"
 #include "trace_form.h"
 #include "blocks.h"
 #include "beam.h"
@@ -201,13 +203,17 @@ static void Load(void)
 	RowListSetCount(&gList, INFO_ROWS + (Favourite() ? 1 : 0) + gHistCount);
 }
 
-/* A line of progress over the bottom of the list while the radio works. */
+/* A line of progress over the bottom of the list while the radio works; "" takes it away. */
 static void Status(const Char *text)
 {
 	FormType *form = FrmGetActiveForm();
 	RectangleType r;
 	FontID old;
 
+	if (!*text) {
+		RowListDraw(&gList);
+		return;
+	}
 	FrmGetObjectBounds(form, FrmGetObjectIndex(form, ContactGadget), &r);
 	r.topLeft.y += r.extent.y - VM_ROW_H - 1;
 	r.extent.y = VM_ROW_H + 1;
@@ -218,36 +224,10 @@ static void Status(const Char *text)
 	FntSetFont(old);
 }
 
-/* Asks for the password and logs in; true on success. */
+/* Logs in, with progress over the list; true on success. */
 static Boolean Login(FormType *form)
 {
-	Char pw[VM_NAME_SIZE], msg[48];
-	Boolean admin = false;
-	Err err;
-
-	if (!SessionIsConnected()) {
-		Error("Connect to the radio first (Node).");
-		return false;
-	}
-	pw[0] = 0;
-	if (FrmCustomResponseAlert(PasswordAlert, gContact.name, "", "", pw, sizeof(pw), NULL) != 0)
-		return false;
-	Status("Logging in over the mesh...");
-	err = SessionLogin(gContact.pubKey, pw, &admin);
-	MemSet(pw, sizeof(pw), 0);
-	RowListDraw(&gList);
-	if (err != errNone) {
-		if (err == vmErrNoReply)
-			Error("No answer: the node may be out of range. Try again, or Reset Path under More.");
-		else
-			ErrorFor(err);
-		return false;
-	}
-	if (!admin && gContact.type == VM_ADV_TYPE_REPEATER) {
-		StrPrintF(msg, "Logged in to %s as a guest: status and telemetry only, no CLI.", gContact.name);
-		FrmCustomAlert(ContactInfoAlert, "Login", msg, "");
-	}
-	return true;
+	return LoginTo(&gContact, Status);
 }
 
 static void OpenConversation(void)
@@ -300,6 +280,7 @@ Boolean ContactRemove(const VmContact *c)
 		ErrorFor(err);
 		return false;
 	}
+	PasswordForget(c->pubKey);
 	return true;
 }
 
@@ -313,12 +294,16 @@ Boolean ContactRemove(const VmContact *c)
 #define MORE_REMOVE  6
 #define MORE_SHARE   7
 #define MORE_FAV     8
+#define MORE_FORGET  10
+#define MORE_X       84      /* as in visormesh.rcp */
+#define MORE_Y       60
+#define MORE_BOTTOM  158     /* the list ends here at the latest */
 
 static void More(FormType *form)
 {
 	ListType *list = GetObject(form, ContactMoreList);
-	Char *items[8];         /* a repeater's: all but Block */
-	UInt8 acts[8];
+	Char *items[10], pw[VM_NAME_SIZE];     /* a repeater's: all but Block */
+	UInt8 acts[10];
 	Boolean fav = Favourite();
 	UInt16 n = 0;
 	UInt8 t = gContact.type;
@@ -346,10 +331,16 @@ static void More(FormType *form)
 	acts[n++] = MORE_SHARE;
 	items[n] = "Beam";
 	acts[n++] = MORE_BEAM;
+	if (PasswordGet(gContact.pubKey, pw)) {
+		MemSet(pw, sizeof(pw), 0);
+		items[n] = "Forget Password";
+		acts[n++] = MORE_FORGET;
+	}
 	items[n] = "Remove";
 	acts[n++] = MORE_REMOVE;
 	LstSetListChoices(list, items, n);
 	LstSetHeight(list, n);
+	LstSetPosition(list, MORE_X, n * 11 + 2 > MORE_BOTTOM - MORE_Y ? MORE_BOTTOM - (n * 11 + 2) : MORE_Y);
 	pick = LstPopupList(list);
 	LstSetListChoices(list, NULL, 0);
 	if (pick < 0)
@@ -358,6 +349,10 @@ static void More(FormType *form)
 	case MORE_CONSOLE:
 		if (Connected() && (SessionIsLoggedIn(gContact.pubKey) || Login(form)))
 			RemoteOpen(&gContact);
+		break;
+	case MORE_FORGET:
+		FrmCustomAlert(NoteAlert, PasswordForget(gContact.pubKey) ? "The password is forgotten. Login asks for it again."
+		               : "The password couldn't be removed.", "", "");
 		break;
 	case MORE_TRACE:
 		TraceFormOpen(&gContact);
@@ -452,8 +447,8 @@ Boolean ContactFormHandleEvent(EventType *event)
 		case ContactLoginButton:
 			/* a room opens to its posts, a repeater to its admin console */
 			if (!Login(form))
-				RowListDraw(&gList);
-			else if (gContact.type == VM_ADV_TYPE_ROOM)
+				return true;
+			if (gContact.type == VM_ADV_TYPE_ROOM)
 				OpenConversation();
 			else
 				RemoteOpen(&gContact);
