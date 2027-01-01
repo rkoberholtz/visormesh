@@ -1,5 +1,5 @@
 # Builds and tests the Palm app on GitHub (the mirror of the Gitea repo) for
-# every push to main and every pull request. The app and VM Updater are kept
+# every push to main or dev and every pull request. The app and VM Updater are kept
 # as a workflow artifact. Gitea ignores .github/workflows because .gitea/workflows exists.
 name: build
 
