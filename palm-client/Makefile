@@ -21,6 +21,9 @@ OBJS = $(SRCS:src/%.c=build/%.o)
 # VERSION in the .rcp as major * 10000 + minor * 100 + patch ("0.2" is 200).
 VERNUM := $(shell sed -n 's/^VERSION ID 1 "\([0-9.]*\)".*/\1/p' resources/$(APP).rcp | awk -F. '{ print $$1 * 10000 + $$2 * 100 + $$3 }')
 
+# What About adds to the version when this isn't a release: " dev 39f39c4"
+$(shell sh tools/build_label.sh)
+
 # The SB-LoRa module's flash (see ../hardware/sb-lora/rev2/README.md): the installer
 # goes into the image with the app, and the image into the updater.
 INSTALLER_SRCS = module/installer.c module/install_core.c
@@ -63,7 +66,7 @@ ifeq ($(shell command -v $(CC) 2>/dev/null),)
 # so an install of an up-to-date build doesn't need the toolchain at all.
 all: build/$(APP).prc
 
-build/$(APP).prc: $(SRCS) src/*.h src/ui/*.h resources/$(APP).rcp resources/smallfont.nfnt resources/largefont.nfnt resources/emoji.bin $(APP).def
+build/$(APP).prc: $(SRCS) src/*.h src/ui/*.h resources/$(APP).rcp resources/smallfont.nfnt resources/largefont.nfnt resources/emoji.bin $(APP).def build/build_label.h
 	$(MAKE) image
 	$(DOCKER_RUN) make all
 
@@ -84,6 +87,9 @@ else
 all: build/$(APP).prc
 
 $(SMALL:%=build/%.o): OPT = -Os
+
+build/app.o: build/build_label.h
+build/app.o: CFLAGS += -Ibuild
 
 build/%.o: src/%.c src/*.h src/ui/*.h | build
 	@mkdir -p $(dir $@)
@@ -131,6 +137,7 @@ build/VMUpdater.prc: build/$(APP).prc build/VMInstaller.prc $(UPDATER_SRCS) $(WO
 
 test: | build
 	python3 -B tests/test_make_rom.py
+	sh tests/test_build_label.sh
 	gcc -std=c99 -Wall -Wextra -o build/test_romwrite tests/test_romwrite.c module/rom_write.c src/sb_flash.c
 	build/test_romwrite
 	gcc -std=c99 -Wall -Wextra -o build/test_install tests/test_install.c module/install_core.c

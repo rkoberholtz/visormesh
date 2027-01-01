@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - Your messages on a channel show how many repeaters your radio heard passing them on; Path Details lists them.
 - A repeater's or room's password can be remembered, if you tick the box when logging in. More > Forget Password removes it.
 - More > Battery History on a repeater or room draws its battery voltage from the Status readings you've asked for.
+- About shows which build it is when it isn't a release, such as "0.9.0 dev 39f39c4".
 - Trace Path lists the repeaters you've put in by name.
 
 ### Changed

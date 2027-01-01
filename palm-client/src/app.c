@@ -7,6 +7,7 @@
 #include "mutes.h"
 #include "scopes.h"
 #include "pins.h"
+#include "build_label.h"   /* made by tools/build_label.sh */
 
 VmConv  gAppConv;
 UInt16  gAppBackForm = HomeForm;
@@ -115,7 +116,7 @@ Err AppConnect(AppStatusFn status, Boolean quiet)
 void AppAbout(void)
 {
 	const VmDeviceInfo *d = SessionDevice();
-	Char text[120];
+	Char text[160];
 	MemHandle h = DmGetResource('tver', 1);
 
 	StrCopy(text, "VisorMesh ");
@@ -124,6 +125,7 @@ void AppAbout(void)
 		MemHandleUnlock(h);
 		DmReleaseResource(h);
 	}
+	StrCat(text, VM_BUILD_LABEL);      /* "" in a release */
 	StrCat(text, "\nA MeshCore client for the Handspring Visor.\n\n");
 	if (SessionIsConnected()) {
 		StrCat(text, "Radio: ");
