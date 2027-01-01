@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Changed
 
 - The conversation list shows what was last said, not who said it: there's only room for about ten characters. Yours start with a star. A name has the whole row while there are no messages beside it.
-- The small letters m and w are wider, so they no longer read as an H.
+- The small letters m and w are wider, so they no longer read as an H. The large full stop no longer looks like a plus.
 - Heard Packets in the large text size shows the time without seconds and shorter packet types.
 - Preferences keeps the last background check under "Check when closed". Done is at the left there, in Serial Ports and in Flood Scopes, as on the other screens.
 
@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - A long name's label in a conversation ran off the screen in the large text size.
 - Long lines in a repeater's console ran under the scroll bar.
 - Find Route's advice when a person doesn't answer was cut short in the large text size.
+- A long radio name on the Node screen was cut off without an ellipsis.
 - Your own name in Contacts was cut with room to spare.
 
 ## [0.9.0] - 2026-12-31

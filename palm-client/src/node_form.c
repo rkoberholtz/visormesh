@@ -14,6 +14,8 @@
 
 /* In the fourth code segment: see sections.h for the rules. */
 static void SetLabel(FormType *form, UInt16 id, const Char *text) VM_SECT4;
+static Int16 StdWidth(Char c) VM_SECT4;
+static void SetName(FormType *form, const Char *name) VM_SECT4;
 static void FormatFreq(Char *out, UInt32 kHz) VM_SECT4;
 static void FormatBandwidth(Char *out, UInt32 hz) VM_SECT4;
 static void ShowRadioInfo(FormType *form) VM_SECT4;
@@ -22,6 +24,7 @@ static void ShowStatus(const Char *text) VM_SECT4;
 static void ConnectOrDisconnect(FormType *form) VM_SECT4;
 static void SendAdvert(void) VM_SECT4;
 
+#define NAME_W         108   /* from the labels' x, 50, to the edge */
 #define VM_LABEL_CHARS 22    /* the info labels in the .rcp are padded to this width */
 
 /* Replaces a label's text, truncated to the width reserved for it in the .rcp. */
@@ -38,6 +41,26 @@ static void SetLabel(FormType *form, UInt16 id, const Char *text)
 	FrmCopyLabel(form, id, buf);
 	if (visible)
 		FrmShowObject(form, index);
+}
+
+static Int16 StdWidth(Char c)
+{
+	FontID old = FntSetFont(stdFont);
+	Int16 w = FntCharWidth(c);
+
+	FntSetFont(old);
+	return w;
+}
+
+/* The radio's name, cut with an ellipsis to fit. The label can't draw emoji: each is a space. */
+static void SetName(FormType *form, const Char *name)
+{
+	Char buf[VM_LABEL_CHARS + 1];
+	TxtMark marks[VM_LABEL_CHARS];
+	UInt16 n;
+
+	TxtTitle(name, NAME_W, StdWidth, StdWidth, buf, sizeof(buf), marks, VM_LABEL_CHARS, &n);
+	SetLabel(form, MainNameLabel, buf);
 }
 
 /* Formats e.g. 869618 kHz as "869.618 MHz" and 62500 Hz as "62.5" (kHz), without floating point. */
@@ -69,7 +92,7 @@ static void ShowRadioInfo(FormType *form)
 		CtlSetLabel(FrmGetObjectPtr(form, FrmGetObjectIndex(form, MainConnectButton)), "Connect");
 		return;
 	}
-	SetLabel(form, MainNameLabel, self->name);
+	SetName(form, self->name);
 	FormatFreq(buf, self->freqKHz);
 	SetLabel(form, MainFreqLabel, buf);
 	FormatBandwidth(bw, self->bwHz);
