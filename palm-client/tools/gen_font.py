@@ -425,6 +425,8 @@ def make_font(name, path, ascent, descent):
         if code in bdf:
             font[code] = bdf[code][1]
     font[ord('m')] = LETTER_M[name]
+    if name == 'small':
+        font[ord('w')] = ['------', '#-#-#-', '#-#-#-', '#-#-#-', '-#-#--', '------']   # its w reads as an H too
     for code, _name, src in SYMBOLS:
         if isinstance(src, int):
             rows = bdf[src][1]

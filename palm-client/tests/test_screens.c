@@ -260,6 +260,7 @@ static void test_home(void)
 		ScrHomeRow(ageW, 0, &badgeR, &nameW);
 		CHECK(SCR_HOME_NAME_X + nameW + SCR_HOME_GAP == SCR_HOME_AGE_R - ageW);
 	}
+	CHECK(SCR_HOME_PREVIEW_X - SCR_HOME_AGE_R >= (gTxtLarge ? 5 : 3));
 	/* no messages: the name has the row */
 	ScrHomeRow(0, 0, &badgeR, &nameW);
 	CHECK(SCR_HOME_NAME_X + nameW == SCR_HOME_RIGHT);

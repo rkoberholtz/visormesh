@@ -36,7 +36,6 @@ static Boolean HoldDirect(const VmConvRow *r, const RectangleType *b) VM_SECT2;
 static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 
 #define HOME_MAX_ROWS 64
-#define PREVIEW_X  103
 
 static VmConvRow *gRows = NULL;
 static UInt16     gCount = 0;
@@ -74,7 +73,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	DrawRight(badge, x + badgeR, y);
 	if (r->last) {
 		DrawRight(age, x + SCR_HOME_AGE_R, y);
-		DrawCut(r->preview, x + PREVIEW_X, y, right - (x + PREVIEW_X));
+		DrawCut(r->preview, x + SCR_HOME_PREVIEW_X, y, right - (x + SCR_HOME_PREVIEW_X));
 	}
 	FntSetFont(old);
 }

@@ -56,6 +56,7 @@ void   ScrStatsText(ScrStats *out, const VmStats *st, const VmBattery *batt, Boo
 #define SCR_HOME_RIGHT    152
 #define SCR_HOME_BADGE_R  84
 #define SCR_HOME_AGE_R    100
+#define SCR_HOME_PREVIEW_X (gTxtLarge ? 105 : 103)   /* closer, "now" and the message run together */
 #define SCR_HOME_GAP      4     /* between the badge and the age: closer, "1" and "25m" read as 125m */
 /* Where a Home row's badge ends and how wide its name can be: all the room its age and badge (widths, 0 = none) leave. */
 void   ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW) VM_SECT5;
