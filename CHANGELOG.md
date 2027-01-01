@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 - Sketches: a pen stroke that went out and straight back could lose its tip.
 - Home: with more than about 55 people in the contacts, direct conversations with those further down the list weren't shown, even with unread messages, and nor were pinned ones. People without messages now make way for them.
 - A repeater's console listed Clear Messages, Message Actions, Insert Mention and Send Picture in its menus, where they did nothing.
+- Trace / Route: with 3-byte path hashes, a contact's own route was refused ("Hops are hex codes of..."), so it couldn't be traced or changed. A route too long for the field was also cut when set again.
 - The advice for a radio clock that's ahead was wrong: restarting the radio doesn't set it back.
 
 ## [0.7.0] - 2026-12-31

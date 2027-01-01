@@ -26,6 +26,8 @@ static void   *GetObject(FormType *form, UInt16 id) VM_SECT5;
 static void    Note(const Char *msg) VM_SECT5;
 static UInt8   TraceSize(void) VM_SECT5;
 static void    FillFromRoute(FormType *form) VM_SECT5;
+static void    FillHops(FormType *form) VM_SECT5;
+static Boolean RouteText(Char *text, UInt16 size) VM_SECT5;
 static void    DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT5;
 static Int16   ReadHops(FormType *form, UInt8 *hops, UInt8 *size) VM_SECT5;
 static void    Run(FormType *form) VM_SECT5;
@@ -35,6 +37,8 @@ static Boolean IsSelf(const UInt8 *hash, UInt8 size) VM_SECT5;
 
 #define MAX_REPEATERS 40
 #define LABEL_MAX     32
+#define FIELD_TEXT    61      /* the hops field holds 60 */
+#define HOPS_MAX      (VM_MAX_PATH_SIZE + 4)   /* bytes: a whole route, and a repeater's own code */
 
 static VmContact gContact;
 static Boolean   gForContact;
@@ -44,6 +48,8 @@ static UInt32    gTripMs;
 static Err       gErr;
 static UInt8     gSent[VM_TRACE_MAX];   /* the path traced, for naming the hops */
 static RowList   gList;
+static UInt8     gPathLen;              /* the route FillHops put in the field; VM_PATH_UNKNOWN for none */
+static UInt8     gPath[VM_MAX_PATH_SIZE];
 
 void TraceFormOpen(const VmContact *c)
 {
@@ -71,46 +77,58 @@ static UInt8 TraceSize(void)
 	return mode == 0 ? 1 : mode == 1 ? 2 : 4;
 }
 
-/* The contact's route from the radio as hop codes; a repeater's own code goes last, as the trace's far end. */
+/* The route gPath holds as hop codes; a repeater's own code goes last, as the trace's far end. */
+static Boolean RouteText(Char *text, UInt16 size)
+{
+	return VmHopsText(text, size, gPathLen, gPath, gContact.type == VM_ADV_TYPE_REPEATER ? gContact.pubKey : NULL);
+}
+
+static void FillHops(FormType *form)
+{
+	FieldType *f = GetObject(form, TraceField);
+	MemHandle h = MemHandleNew(FIELD_TEXT), old = FldGetTextHandle(f);
+
+	if (!h)
+		return;
+	if (gPathLen == VM_PATH_UNKNOWN) {
+		gPathLen = (UInt8)((TraceSize() > 3 ? 2 : TraceSize() - 1) << 6);      /* no hops, for its own code */
+		RouteText(MemHandleLock(h), FIELD_TEXT);
+		gPathLen = VM_PATH_UNKNOWN;
+	} else {
+		RouteText(MemHandleLock(h), FIELD_TEXT);
+	}
+	MemHandleUnlock(h);
+	FldSetTextHandle(f, h);
+	if (old)
+		MemHandleFree(old);
+	if (FrmVisible(form))
+		FldDrawField(f);
+}
+
+/* The contact's route from the radio into gPath, the field and the label. */
 static void FillFromRoute(FormType *form)
 {
-	UInt8 frame[VM_HEADER_LEN + 1 + VM_PUB_KEY_SIZE], reply[VM_CONTACT_FRAME_LEN], pathLen, path[VM_MAX_PATH_SIZE];
-	FieldType *f = GetObject(form, TraceField);
-	Char text[64], hex[10];
-	UInt16 len, got, i, hops = 0, size = 0;
+	UInt8 frame[VM_HEADER_LEN + 1 + VM_PUB_KEY_SIZE], reply[VM_CONTACT_FRAME_LEN];
+	UInt16 len, got, hops;
 
-	text[0] = 0;
 	StrPrintF(gLabel, "%s: ", gContact.name);
+	gPathLen = VM_PATH_UNKNOWN;
 	len = VmBuildGetContactByKey(frame, sizeof(frame), gContact.pubKey);
 	if (SessionQuery(frame, len, VM_RESP_CONTACT, reply, sizeof(reply), &got) == errNone &&
-	    VmContactPath(reply, got, &pathLen, path)) {
-		if (pathLen == VM_PATH_UNKNOWN) {
+	    VmContactPath(reply, got, &gPathLen, gPath)) {
+		hops = VM_PATH_HOPS(gPathLen);
+		if (gPathLen != VM_PATH_UNKNOWN && hops * VM_PATH_HASH_BYTES(gPathLen) > VM_MAX_PATH_SIZE)
+			gPathLen = VM_PATH_UNKNOWN;
+		if (gPathLen == VM_PATH_UNKNOWN)
 			StrCat(gLabel, "no route (flood)");
-		} else {
-			hops = VM_PATH_HOPS(pathLen);
-			size = VM_PATH_HASH_BYTES(pathLen);
-			if (hops == 0)
-				StrCat(gLabel, "direct, no repeaters");
-			else
-				StrPrintF(gLabel + StrLen(gLabel), "route of %u hop%s", hops, hops == 1 ? "" : "s");
-			for (i = 0; i < hops && (i + 1) * size <= VM_MAX_PATH_SIZE && StrLen(text) + 10 < sizeof(text); i++) {
-				TxtHex(path + i * size, size, hex);
-				if (i)
-					StrCat(text, " ");
-				StrCat(text, hex);
-			}
-		}
+		else if (hops == 0)
+			StrCat(gLabel, "direct, no repeaters");
+		else
+			StrPrintF(gLabel + StrLen(gLabel), "route of %u hop%s", hops, hops == 1 ? "" : "s");
 	} else {
 		StrCat(gLabel, "route unknown");
 	}
-	if (gContact.type == VM_ADV_TYPE_REPEATER && StrLen(text) + 10 < sizeof(text)) {
-		TxtHex(gContact.pubKey, size ? size : TraceSize(), hex);
-		if (text[0])
-			StrCat(text, " ");
-		StrCat(text, hex);
-	}
-	FldDelete(f, 0, FldGetTextLength(f));
-	FldInsert(f, text, StrLen(text));
+	FillHops(form);
 }
 
 /*
@@ -147,20 +165,39 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	FntSetFont(old);
 }
 
-/* The typed hops; -1 (after saying why) if they don't parse. */
+/*
+ * The hops in the field, up to HOPS_MAX bytes; -1 (after saying why) if they
+ * don't parse. While it's still the route FillHops put there, they come from
+ * gPath: a long one is cut in the field.
+ */
 static Int16 ReadHops(FormType *form, UInt8 *hops, UInt8 *size)
 {
 	const Char *t = FldGetTextPtr(GetObject(form, TraceField));
-	Int16 n = VmParseHopCodes(t ? t : "", hops, VM_TRACE_MAX, size);
+	Char was[FIELD_TEXT];
+	Int16 n;
 
+	if (!t)
+		t = "";
+	if (gForContact && gPathLen != VM_PATH_UNKNOWN) {
+		RouteText(was, sizeof(was));
+		if (StrCompare(t, was) == 0) {
+			n = VM_PATH_HOPS(gPathLen);
+			*size = VM_PATH_HASH_BYTES(gPathLen);
+			MemMove(hops, gPath, n * *size);
+			if (gContact.type == VM_ADV_TYPE_REPEATER)
+				MemMove(hops + n++ * *size, gContact.pubKey, *size);
+			return n;
+		}
+	}
+	n = VmParseHopCodes(t, hops, HOPS_MAX, size);
 	if (n < 0)
-		Note("Hops are hex codes of 2, 4 or 8 digits, all the same length, separated by spaces.");
+		Note("Hops are hex codes of 2, 4, 6 or 8 digits, all the same length, separated by spaces.");
 	return n;
 }
 
 static void Run(FormType *form)
 {
-	UInt8 hops[VM_TRACE_MAX], size;
+	UInt8 hops[HOPS_MAX], size;
 	Int16 n = ReadHops(form, hops, &size), i, total;
 
 	if (n < 0)
@@ -171,6 +208,16 @@ static void Run(FormType *form)
 	}
 	if (!SessionIsConnected()) {
 		Note("Connect to the radio first (Node).");
+		return;
+	}
+	/* a trace has no 3-byte codes: 2 of them match as well */
+	if (size == 3) {
+		for (i = 1; i < n; i++)
+			MemMove(hops + i * 2, hops + i * 3, 2);
+		size = 2;
+	}
+	if (n * size > VM_TRACE_MAX) {
+		Note("That's too many hops for a trace.");
 		return;
 	}
 	total = n;
@@ -257,7 +304,7 @@ static Boolean IsSelf(const UInt8 *hash, UInt8 size)
 /* The typed hops (out only; a repeater's own code at the end dropped) become the contact's route. */
 static void SetRoute(FormType *form)
 {
-	UInt8 hops[VM_TRACE_MAX], frame[VM_HEADER_LEN + VM_CONTACT_FRAME_LEN], reply[VM_CONTACT_FRAME_LEN];
+	UInt8 hops[HOPS_MAX], frame[VM_HEADER_LEN + VM_CONTACT_FRAME_LEN], reply[VM_CONTACT_FRAME_LEN];
 	UInt8 size, pathSize = SessionDevice()->hasPathHashMode ? SessionDevice()->pathHashMode + 1 : 1, i;
 	Int16 n = ReadHops(form, hops, &size);
 	Char how[80], hex[10];
@@ -350,6 +397,7 @@ Boolean TraceFormHandleEvent(EventType *event)
 	switch (event->eType) {
 	case frmOpenEvent:
 		gErr = errNone;
+		gPathLen = VM_PATH_UNKNOWN;
 		TitleStatusReset();
 		RowListInit(&gList, TraceGadget, TraceScroll, VM_ROW_H, DrawRow, NULL, NULL);
 		CtlSetValue(GetObject(form, TraceRoundCheck), 1);

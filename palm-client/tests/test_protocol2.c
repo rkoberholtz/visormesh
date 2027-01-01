@@ -91,6 +91,21 @@ static void test_hops(void)
 	CHECK(VmParseHopCodes("12x4", b, sizeof(b), &size) == -1);
 	CHECK(VmParseHopCodes("11223344", b, sizeof(b), &size) == 1 && size == 4);
 	CHECK(VmParseHopCodes("1122 3344 5566", b, 4, &size) == -1);    /* too many */
+	/* 3-byte path hashes: what a contact's route is shown as must read back */
+	CHECK(VmParseHopCodes("3F2A1B 91C0DD", b, sizeof(b), &size) == 2 && size == 3 && b[2] == 0x1b && b[3] == 0x91);
+	CHECK(VmParseHopCodes("3F2A1", b, sizeof(b), &size) == -1 && VmParseHopCodes("3F2A1B2C5D", b, sizeof(b), &size) == -1);
+	{
+		const UInt8 path[8] = { 0x3f, 0x2a, 0x1b, 0x91, 0xc0, 0xdd, 0, 0 }, key[4] = { 0xaa, 0xbb, 0xcc, 0xdd };
+		Char t[24];
+
+		CHECK(VmHopsText(t, sizeof(t), 0x82, path, NULL) && strcmp(t, "3f2a1b 91c0dd") == 0);
+		CHECK(VmHopsText(t, sizeof(t), 0x82, path, key) && strcmp(t, "3f2a1b 91c0dd aabbcc") == 0);
+		CHECK(VmHopsText(t, sizeof(t), 0x06, path, NULL) && strcmp(t, "3f 2a 1b 91 c0 dd") == 0);
+		CHECK(VmHopsText(t, sizeof(t), 0x40, path, key) && strcmp(t, "aabb") == 0);
+		CHECK(VmHopsText(t, sizeof(t), 0x40, path, NULL) && !t[0]);
+		CHECK(!VmHopsText(t, 14, 0x82, path, key) && strcmp(t, "3f2a1b 91c0dd") == 0);   /* cut at a whole hop */
+		CHECK(!VmHopsText(t, 13, 0x82, path, NULL) && strcmp(t, "3f2a1b") == 0);
+	}
 }
 
 static void test_share(void)

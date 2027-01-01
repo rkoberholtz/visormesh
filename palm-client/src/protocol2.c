@@ -236,6 +236,22 @@ UInt16 VmBuildContactRoute(UInt8 *out, UInt16 outSize, const UInt8 *contact, UIn
 	return VmEncodeFrame(out, outSize, p, sizeof(p));
 }
 
+Boolean VmHopsText(Char *out, UInt16 size, UInt8 pathLen, const UInt8 *path, const UInt8 *key)
+{
+	UInt16 at = 0, i, hops = VM_PATH_HOPS(pathLen), bytes = VM_PATH_HASH_BYTES(pathLen);
+
+	out[0] = 0;
+	for (i = 0; i < hops + (key ? 1 : 0); i++) {
+		if (at + 2 * bytes + (i ? 2 : 1) > size)
+			return 0;
+		if (i)
+			out[at++] = ' ';
+		at = PutHex(out, size, at, i < hops ? path + i * bytes : key, bytes);
+		out[at] = 0;
+	}
+	return 1;
+}
+
 Int16 VmParseHopCodes(const Char *s, UInt8 *out, UInt16 max, UInt8 *size)
 {
 	UInt16 i = 0, start, n, hops = 0, b;
@@ -252,7 +268,7 @@ Int16 VmParseHopCodes(const Char *s, UInt8 *out, UInt16 max, UInt8 *size)
 		if (n == 0 || (s[i] && s[i] != ' ' && s[i] != ',' && s[i] != '\n'))
 			return -1;
 		if (!*size) {
-			if (n != 2 && n != 4 && n != 8)
+			if (n != 2 && n != 4 && n != 6 && n != 8)
 				return -1;
 			*size = (UInt8)(n / 2);
 		}

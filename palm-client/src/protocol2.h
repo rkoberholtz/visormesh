@@ -129,10 +129,12 @@ UInt16 VmBuildContactRoute(UInt8 *out, UInt16 outSize, const UInt8 *contact, UIn
 
 /*
  * Hop codes typed as hex, separated by spaces or commas ("3f2a, 91c0"): all
- * the same size (1, 2 or 4 bytes). Fills out (up to max bytes) and returns
+ * the same size (1, 2, 3 or 4 bytes). Fills out (up to max bytes) and returns
  * how many hops, with the size in *size; -1 if they don't parse.
  */
 Int16  VmParseHopCodes(const Char *s, UInt8 *out, UInt16 max, UInt8 *size) VM_SECT5;
+/* A route as such codes, then key's own (a repeater's, NULL for none). False if size cut it, at a whole hop. */
+Boolean VmHopsText(Char *out, UInt16 size, UInt8 pathLen, const UInt8 *path, const UInt8 *key) VM_SECT5;
 
 #define VM_SHARE_NONE    0
 #define VM_SHARE_CONTACT 1
