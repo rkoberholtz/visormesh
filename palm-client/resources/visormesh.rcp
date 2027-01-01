@@ -68,6 +68,7 @@ BEGIN
   BEGIN
     MENUITEM "Connect" ID MainMenuConnect
     MENUITEM "Set Radio Clock..." ID MainMenuSetClock
+    MENUITEM "My Position..." ID MainMenuPosition
     MENUITEM "Flood Scopes..." ID MainMenuScopes "O"
     MENUITEM "Preferences..." ID MainMenuSounds "R"
     MENUITEM "-" AUTOID
@@ -137,6 +138,7 @@ BEGIN
     MENUITEM "Basemap On/Off" ID MainMenuBasemap "M"
     MENUITEM "Neighbour Lines On/Off" ID MainMenuNeighLines "L"
     MENUITEM "Local/World Map" ID MainMenuOtherMap
+    MENUITEM "My Position..." ID MainMenuPosition
   END
   PULLDOWN "Options"
   BEGIN
@@ -934,6 +936,27 @@ BEGIN
   LABEL "It never replaces a favourite." AUTOID AT (18 83)
   BUTTON "OK" ID AutoAddOKButton AT (5 108 36 12)
   BUTTON "Cancel" ID AutoAddCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
+END
+
+/* The radio's own position (position.c) */
+FORM ID PositionForm AT (2 32 156 126)
+MODAL
+DEFAULTBTNID PositionCancelButton
+MENUID EditMenuBar
+BEGIN
+  TITLE "My Position"
+  LABEL "Latitude:" AUTOID AT (5 17) FONT 1
+  FIELD ID PositionLatField AT (66 17 60 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 12
+  LABEL "Longitude:" AUTOID AT (5 32) FONT 1
+  FIELD ID PositionLonField AT (66 32 60 12) UNDERLINED SINGLELINE EDITABLE MAXCHARS 12
+  LABEL "In degrees. South and west have" AUTOID AT (5 47)
+  LABEL "a minus. Leave both empty for none." AUTOID AT (5 58)
+  CHECKBOX "Send it in my adverts" ID PositionShareCheck AT (5 72 AUTO 12)
+  LABEL "Anyone on the mesh can see it then." AUTOID AT (5 85)
+  BUTTON "OK" ID PositionOKButton AT (5 108 30 12)
+  BUTTON "Cancel" ID PositionCancelButton AT (PREVRIGHT+5 PREVTOP 36 12)
+  BUTTON "Tap on Map" ID PositionMapButton AT (PREVRIGHT+5 PREVTOP 56 12)
+  GRAFFITISTATEINDICATOR AT (144 109)
 END
 
 /* Telemetry sharing (share_form.c): who the radio answers a telemetry request from */

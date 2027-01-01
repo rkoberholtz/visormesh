@@ -62,6 +62,7 @@
 #define ConvoChanMenuBar   1014   /* Go, Edit, Channel (Add, Leave, Mute, Scope), Options */
 #define ConvoMenuBar       1017   /* Go, Edit, Options: a DM */
 #define NodeMenuBar        1046   /* MainMenuBar with the developer screens */
+#define MainMenuPosition   1048   /* Node and Map: My Position... (position.c) */
 #define RemoteMenuBar      1047   /* Go, Edit, Options: the console */
 #define EditMenuBar        1018   /* Edit only: forms with text fields */
 #define MainLinkGroup     1
@@ -306,6 +307,15 @@
 #define AutoAddFarList        3407
 #define AutoAddOKButton       3408
 #define AutoAddCancelButton   3409
+
+/* My Position (position.c) */
+#define PositionForm          3500
+#define PositionLatField      3501
+#define PositionLonField      3502
+#define PositionShareCheck    3503
+#define PositionOKButton      3504
+#define PositionCancelButton  3505
+#define PositionMapButton     3506
 
 #define SmallFontRes          1000
 #define LargeFontRes          1001

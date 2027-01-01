@@ -108,6 +108,8 @@ Err     SessionRebootAndReconnect(void);
 Err     SessionSetTelemetryModes(UInt8 modes);
 /* SELF_INFO's manual_add (VmAutoAddManual, protocol2.h), saved on the radio. */
 Err     SessionSetManualAdd(UInt8 manualAdd);
+/* The radio's own position (degrees * 1e6; 0, 0 for none), and whether its adverts carry it. */
+Err     SessionSetPosition(Int32 latE6, Int32 lonE6, Boolean share);
 /* Re-reads DEVICE_INFO and SELF_INFO, e.g. after changing settings. */
 Err     SessionRefresh(void);
 

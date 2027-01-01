@@ -7,6 +7,7 @@
 static UInt16 Be16(const UInt8 *p) VM_SECT4;
 static Int32 Be32(const UInt8 *p) VM_SECT4;
 static Int32 Lookup(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int32 v, Boolean *ok) VM_SECT4;
+static Boolean Reverse(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int32 w, Int32 *v) VM_SECT4;
 static Boolean Levels(const UInt8 *p, VmMapHeader *h) VM_SECT4;
 
 static UInt16 Be16(const UInt8 *p)
@@ -138,6 +139,41 @@ static Int32 Lookup(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int
 	b = Be32(table + 4 * (i + 1));
 	/* no overflow: b - a is a few hundred pixels for a step of 10000, and about 3000 at most for the world's 250000 */
 	return a + (Int32)(((b - a) * (Int32)frac) / (Int32)step);
+}
+
+/* Lookup's inverse: the value whose pixel is w. Longitudes rise along their table, latitudes' pixels fall. */
+static Boolean Reverse(const UInt8 *table, UInt16 count, Int32 v0, UInt32 step, Int32 w, Int32 *v)
+{
+	UInt16 lo = 0, hi = count - 1, mid;
+	Int32 a, b;
+	Boolean falls;
+
+	if (count < 2)
+		return 0;
+	a = Be32(table);
+	b = Be32(table + 4UL * hi);
+	falls = b < a;
+	if (falls ? (w > a || w < b) : (w < a || w > b))
+		return 0;
+	while (hi - lo > 1) {
+		mid = (UInt16)((lo + hi) / 2);
+		a = Be32(table + 4UL * mid);
+		if (falls ? w <= a : w >= a)
+			lo = mid;
+		else
+			hi = mid;
+	}
+	a = Be32(table + 4UL * lo);
+	b = Be32(table + 4UL * hi);
+	/* no overflow, as in Lookup */
+	*v = v0 + (Int32)(lo * step) + (b == a ? 0 : (w - a) * (Int32)step / (b - a));
+	return 1;
+}
+
+Boolean VmMapPosition(const VmMapHeader *h, Int32 wx, Int32 wy, Int32 *latE6, Int32 *lonE6)
+{
+	return Reverse(h->latTable, h->latCount, h->latS, h->step, wy, latE6) &&
+	       Reverse(h->lonTable, h->lonCount, h->lonW, h->step, wx, lonE6);
 }
 
 Boolean VmMapWorld(const VmMapHeader *h, Int32 latE6, Int32 lonE6, Int32 *wx, Int32 *wy)

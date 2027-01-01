@@ -53,6 +53,9 @@ Boolean VmMapParseHeader(const UInt8 *p, UInt32 len, VmMapHeader *h) VM_SECT4;
 /* World pixels at the map's max zoom; false outside the map's area. */
 Boolean VmMapWorld(const VmMapHeader *h, Int32 latE6, Int32 lonE6, Int32 *wx, Int32 *wy) VM_SECT4;
 
+/* The other way: the position of a world pixel; false outside the map's area. */
+Boolean VmMapPosition(const VmMapHeader *h, Int32 wx, Int32 wy, Int32 *latE6, Int32 *lonE6) VM_SECT4;
+
 /* World pixels at the max zoom to pixels at zoom index zi, from the zoom's tile (0, 0). */
 void    VmMapToZoom(const VmMapHeader *h, UInt8 zi, Int32 wx, Int32 wy, Int32 *x, Int32 *y) VM_SECT4;
 

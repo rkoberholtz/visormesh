@@ -7,6 +7,7 @@
 #include "map_geo.h"
 #include "map_vec.h"
 #include "map_scale.h"
+#include "position.h"
 #include "hs_card.h"
 #include "transport.h"
 #include "neigh.h"
@@ -37,6 +38,8 @@ static void Draw(void) VM_SECT4;
 static void DrawNodes(const RectangleType *r, Int32 vx, Int32 vy) VM_SECT4;
 static Int16 NodeByKey(const UInt8 *key) VM_SECT4;
 static void DrawNeighbours(const RectangleType *r, Int32 vx, Int32 vy) VM_SECT4;
+static void DrawSelf(const RectangleType *r, Int32 vx, Int32 vy) VM_SECT4;
+static void DrawBar(const RectangleType *r, const Char *line) VM_SECT4;
 static void DrawInfo(const RectangleType *r) VM_SECT4;
 static void DrawFooter(void) VM_SECT4;
 static void Halo(const Char *s, UInt16 len, Coord x, Coord y) VM_SECT4;
@@ -705,21 +708,54 @@ static void DrawNodes(const RectangleType *r, Int32 vx, Int32 vy)
 }
 
 /* The selected node: a bar along the bottom of the map. */
-static void DrawInfo(const RectangleType *r)
+/* The radio's own position, once it has been connected. */
+static void DrawSelf(const RectangleType *r, Int32 vx, Int32 vy)
+{
+	const VmSelfInfo *self = SessionSelf();
+	Int32 x, y;
+	Char g = GLYPH_SELF;
+
+	if (!(self->latE6 || self->lonE6) || !VmMapWorld(&gH, self->latE6, self->lonE6, &x, &y))
+		return;
+	VmMapToZoom(&gH, gZi, x, y, &x, &y);
+	x -= vx;
+	y -= vy;
+	if (x < -4 || y < -4 || x >= r->extent.x + 4 || y >= r->extent.y + 4)
+		return;
+	FntSetFont(vmSmallFont);
+	Halo(&g, 1, r->topLeft.x + (Coord)x - FntCharWidth(g) / 2, r->topLeft.y + (Coord)y - gUiFontHeight / 2);
+}
+
+/* A line across the bottom of the map, white on black. */
+static void DrawBar(const RectangleType *r, const Char *line)
 {
 	RectangleType bar;
+
+	bar.topLeft.x = r->topLeft.x;
+	bar.topLeft.y = r->topLeft.y + r->extent.y - gUiFontHeight - 2;
+	bar.extent.x = r->extent.x;
+	bar.extent.y = gUiFontHeight + 2;
+	WinEraseRectangle(&bar, 0);
+	FntSetFont(vmSmallFont);
+	WinSetDrawMode(winPaint);
+	DrawCut(line, bar.topLeft.x + 2, bar.topLeft.y + 1, bar.extent.x - 4);
+	WinInvertRectangle(&bar, 0);
+}
+
+static void DrawInfo(const RectangleType *r)
+{
 	MapNode *n;
 	/* glyph, name, age (up to 4) and the hint: 46 at most */
 	Char line[NAME_LEN + 48], age[12];
 	UInt32 now;
 
+	if (PositionPicking()) {
+		DrawBar(r, "Tap where this radio is");
+		return;
+	}
 	if (gSel < 0)
 		return;
 	n = &gNodes[gSel];
-	bar.topLeft.x = r->topLeft.x;
-	bar.topLeft.y = r->topLeft.y + r->extent.y - gUiFontHeight - 2;
-	bar.extent.x = r->extent.x;
-	bar.extent.y = gUiFontHeight + 2;
 	if (n->lastAdvert) {
 		now = SessionNow();
 		TxtFormatAge(age, now > n->lastAdvert ? now - n->lastAdvert : 0);
@@ -727,11 +763,7 @@ static void DrawInfo(const RectangleType *r)
 		StrCopy(age, "-");
 	}
 	StrPrintF(line, "%c %s  %s  (tap again to open)", TypeGlyph(n->type), n->name, age);
-	WinEraseRectangle(&bar, 0);
-	FntSetFont(vmSmallFont);
-	WinSetDrawMode(winPaint);
-	DrawCut(line, bar.topLeft.x + 2, bar.topLeft.y + 1, bar.extent.x - 4);
-	WinInvertRectangle(&bar, 0);
+	DrawBar(r, line);
 }
 
 /* The attribution, right of the buttons (which end at x 63): cut if it doesn't fit. */
@@ -799,6 +831,7 @@ static void DrawMap(const RectangleType *r)
 	if (!(gHide & HIDE_LINES))
 		DrawNeighbours(r, vx, vy);
 	DrawNodes(r, vx, vy);
+	DrawSelf(r, vx, vy);
 	DrawScale(r);
 	DrawInfo(r);
 #ifdef VM_MAP_TIMING
@@ -823,7 +856,7 @@ static void DrawScale(const RectangleType *r)
 
 	if (!px)
 		return;
-	if (gSel >= 0)
+	if (gSel >= 0 || PositionPicking())
 		y -= gUiFontHeight + 2;
 	/* on white: names and lines on the map run under it */
 	FntSetFont(vmSmallFont);
@@ -936,6 +969,7 @@ Boolean MapFormHandleEvent(EventType *event)
 		}
 		return true;
 	case frmCloseEvent:
+		PositionPickEnd();
 		EndMap();
 		break;                           /* let the form close normally */
 	case frmUpdateEvent:
@@ -967,6 +1001,15 @@ Boolean MapFormHandleEvent(EventType *event)
 			gCx -= (Int32)dx << shift;   /* drag the map along with the pen */
 			gCy -= (Int32)dy << shift;
 			ClampCenter();
+		} else if (PositionPicking()) {
+			UInt8 shift = gH.zooms[gH.zoomCount - 1].z - gH.zooms[gZi].z;
+			Int32 at[2];
+
+			FrmGetObjectBounds(form, FrmGetObjectIndex(form, MapGadget), &r);
+			if (VmMapPosition(&gH, gCx + ((Int32)(gDownX - r.topLeft.x - r.extent.x / 2) << shift),
+			                  gCy + ((Int32)(gDownY - r.topLeft.y - r.extent.y / 2) << shift), &at[0], &at[1]))
+				PositionDialog(at);      /* it has the map drawn again */
+			return true;
 		} else {
 			hit = NodeAt(gDownX, gDownY);
 			if (hit >= 0 && hit == gSel && ContactsGet(gNodes[hit].index, &c)) {

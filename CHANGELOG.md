@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- My Position, in Node's Options menu and the Map menu: sets the radio's own position, typed in or tapped on the map, and whether its adverts carry it. The Map shows it as a star.
+
 ### Changed
 
 - Sketches: pen strokes take about 12% less of a message, at the same accuracy, so more drawing fits in a picture.

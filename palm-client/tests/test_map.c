@@ -87,7 +87,7 @@ static void test_projection(void)
 		{ 39.952583, -75.165222 }, { 40.0137, -75.1803 }, { 39.70, -75.49 }, { 40.20, -74.83 }, { 39.8765, -74.9012 }
 	};
 	unsigned i;
-	Int32 wx, wy, x, y;
+	Int32 wx, wy, x, y, lat, lon;
 	double ex, ey;
 
 	VmMapParseHeader(buf, len, &h);
@@ -100,6 +100,23 @@ static void test_projection(void)
 		world(pts[i][0], pts[i][1], 12, &ex, &ey);
 		CHECK(fabs((x + h.zooms[0].ox) - ex) <= 1.0 && fabs((y + h.zooms[0].oy) - ey) <= 1.0);
 	}
+	/* and back: a tapped pixel's position is on that pixel again, give or take the rounding */
+	for (i = 0; i < 2000; i++) {
+		Int32 lat = h.latS + (Int32)((double)rand() / RAND_MAX * (h.latN - h.latS));
+		Int32 lon = h.lonW + (Int32)((double)rand() / RAND_MAX * (h.lonE - h.lonW));
+		Int32 lat2, lon2, wx2, wy2;
+
+		if (!VmMapWorld(&h, lat, lon, &wx, &wy) || !VmMapPosition(&h, wx, wy, &lat2, &lon2) ||
+		    !VmMapWorld(&h, lat2, lon2, &wx2, &wy2) || labs(wx2 - wx) > 1 || labs(wy2 - wy) > 1 ||
+		    labs(lat2 - lat) > 300 || labs(lon2 - lon) > 400) {     /* a pixel here is 172 by 132 of them */
+			CHECK(!"position round trip");
+			break;
+		}
+	}
+	CHECK(VmMapWorld(&h, h.latS, h.lonW, &wx, &wy) && VmMapPosition(&h, wx, wy, &lat, &lon));
+	CHECK(lat == h.latS && lon == h.lonW && !VmMapPosition(&h, wx - 1, wy, &lat, &lon) && !VmMapPosition(&h, wx, wy + 1, &lat, &lon));
+	CHECK(VmMapWorld(&h, h.latN, h.lonE, &wx, &wy) && VmMapPosition(&h, wx, wy, &lat, &lon));
+	CHECK(lat == h.latN && lon == h.lonE && !VmMapPosition(&h, wx + 1, wy, &lat, &lon) && !VmMapPosition(&h, wx, wy - 1, &lat, &lon));
 	CHECK(!VmMapWorld(&h, 39690000, -75165222, &wx, &wy));   /* south of the map */
 	CHECK(!VmMapWorld(&h, 39952583, -74800000, &wx, &wy));   /* east of it */
 	CHECK(!VmMapWorld(&h, 0, 0, &wx, &wy));                  /* "no position" */

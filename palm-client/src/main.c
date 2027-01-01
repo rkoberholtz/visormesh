@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "resources.h"
 #include "session.h"
+#include "position.h"
 #include "request.h"
 #include "contacts.h"
 #include "channels.h"
@@ -135,6 +136,7 @@ static Boolean HandleMenu(UInt16 itemID)
 	case MainMenuAbout:       AppAbout();                   return true;
 	case MainMenuConnect:     Connect();                    return true;
 	case MainMenuSetClock:    SetRadioClock();              return true;
+	case MainMenuPosition:    PositionDialog(NULL);         return true;
 	}
 	return false;
 }

@@ -11,6 +11,7 @@
 #include "contacts.h"
 #include "ui/text.h"
 #include "session.h"
+#include "pos_fmt.h"
 #include "request.h"
 #include "entropy.h"
 #include "heard.h"
@@ -578,28 +579,49 @@ Err SessionConnectLight(void)
 	return err;
 }
 
-static Err SetOtherParams(UInt8 manualAdd, UInt8 modes)
+static Err SetOtherParams(UInt8 manualAdd, UInt8 modes, UInt8 locPolicy)
 {
 	UInt8 frame[VM_HEADER_LEN + 5];
 	UInt16 len = VmBuildSetOtherParams(frame, sizeof(frame), manualAdd, modes,
-	                                   gSelf.advertLocPolicy, gSelf.multiAcks);
+	                                   locPolicy, gSelf.multiAcks);
 	Err err = SessionCommand(frame, len);
 
 	if (err == errNone) {
 		gSelf.manualAdd = manualAdd;
 		gSelf.telemetryModes = modes;
+		gSelf.advertLocPolicy = locPolicy;
 	}
 	return err;
 }
 
 Err SessionSetTelemetryModes(UInt8 modes)
 {
-	return SetOtherParams(gSelf.manualAdd, modes);
+	return SetOtherParams(gSelf.manualAdd, modes, gSelf.advertLocPolicy);
 }
 
 Err SessionSetManualAdd(UInt8 manualAdd)
 {
-	return SetOtherParams(manualAdd, gSelf.telemetryModes);
+	return SetOtherParams(manualAdd, gSelf.telemetryModes, gSelf.advertLocPolicy);
+}
+
+/* Sharing goes off before the position changes and on after it, so a failure halfway shares nothing new. */
+Err SessionSetPosition(Int32 latE6, Int32 lonE6, Boolean share)
+{
+	UInt8 frame[VM_HEADER_LEN + 9];
+	Err err = errNone;
+
+	if (!share && gSelf.advertLocPolicy)
+		err = SetOtherParams(gSelf.manualAdd, gSelf.telemetryModes, 0);
+	if (err == errNone && (latE6 != gSelf.latE6 || lonE6 != gSelf.lonE6)) {
+		err = SessionCommand(frame, VmBuildSetPosition(frame, sizeof(frame), latE6, lonE6));
+		if (err == errNone) {
+			gSelf.latE6 = latE6;
+			gSelf.lonE6 = lonE6;
+		}
+	}
+	if (err == errNone && share && !gSelf.advertLocPolicy)
+		err = SetOtherParams(gSelf.manualAdd, gSelf.telemetryModes, 1);
+	return err;
 }
 
 Err SessionRefresh(void)
