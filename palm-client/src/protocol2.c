@@ -10,6 +10,7 @@ static Boolean Unreserved(UInt8 c) VM_SECT5;
 static UInt16 PutStr(Char *out, UInt16 size, UInt16 at, const Char *s) VM_SECT5;
 static UInt16 PutEscaped(Char *out, UInt16 size, UInt16 at, const UInt8 *s, UInt16 n) VM_SECT5;
 static UInt16 PutHex(Char *out, UInt16 size, UInt16 at, const UInt8 *b, UInt16 n) VM_SECT5;
+static Boolean TakePath(const UInt8 *p, UInt16 len, UInt16 *at, UInt8 *pathLen, UInt8 *path) VM_SECT5;
 static Boolean Prefix(const Char *s, UInt16 len, const Char *p) VM_SECT5;
 static UInt16 Unescape(const Char *s, UInt16 len, UInt8 *out, UInt16 max) VM_SECT5;
 static Boolean HexBytes(const Char *s, UInt16 len, UInt8 *out, UInt16 n) VM_SECT5;
@@ -234,6 +235,46 @@ UInt16 VmBuildContactRoute(UInt8 *out, UInt16 outSize, const UInt8 *contact, UIn
 	for (i = 0; i < VM_MAX_PATH_SIZE; i++)
 		p[36 + i] = i < bytes ? path[i] : 0;
 	return VmEncodeFrame(out, outSize, p, sizeof(p));
+}
+
+UInt16 VmBuildFindPath(UInt8 *out, UInt16 outSize, const UInt8 *pubKey)
+{
+	UInt8 p[2 + VM_PUB_KEY_SIZE];
+	UInt16 i;
+
+	p[0] = VM_CMD_FIND_PATH;
+	p[1] = 0;
+	for (i = 0; i < VM_PUB_KEY_SIZE; i++)
+		p[2 + i] = pubKey[i];
+	return VmEncodeFrame(out, outSize, p, sizeof(p));
+}
+
+/* A path length byte and its path at p[*at]; 0 if they run past len or can't be a path. */
+static Boolean TakePath(const UInt8 *p, UInt16 len, UInt16 *at, UInt8 *pathLen, UInt8 *path)
+{
+	UInt16 i, n;
+
+	if (*at >= len)
+		return 0;
+	*pathLen = p[(*at)++];
+	n = VM_PATH_HOPS(*pathLen) * VM_PATH_HASH_BYTES(*pathLen);
+	if (VM_PATH_HASH_BYTES(*pathLen) > 3 || n > VM_MAX_PATH_SIZE || *at + n > len)
+		return 0;
+	for (i = 0; i < n; i++)
+		path[i] = p[(*at)++];
+	return 1;
+}
+
+/* Code, reserved, key prefix[6], out path length, out path, in path length, in path. */
+Boolean VmParseFoundPath(const UInt8 *p, UInt16 len, VmFoundPath *f)
+{
+	UInt16 i, at = 8;
+
+	if (len < 10 || p[0] != VM_PUSH_FOUND_PATH)
+		return 0;
+	for (i = 0; i < 6; i++)
+		f->key[i] = p[2 + i];
+	return TakePath(p, len, &at, &f->outLen, f->out) && TakePath(p, len, &at, &f->backLen, f->back);
 }
 
 Boolean VmHopsText(Char *out, UInt16 size, UInt8 pathLen, const UInt8 *path, const UInt8 *key)

@@ -108,6 +108,30 @@ static void test_hops(void)
 	}
 }
 
+static void test_found_path(void)
+{
+	UInt8 f[64], key[32];
+	/* out: two 3-byte hops; back: three of them */
+	UInt8 p[] = { 0x8D, 0, 1, 2, 3, 4, 5, 6, 0x82, 0x3f, 0x2a, 0x1b, 0x91, 0xc0, 0xdd,
+	              0x83, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+	const UInt8 direct[] = { 0x8D, 0, 1, 2, 3, 4, 5, 6, 0x80, 0x00 };
+	VmFoundPath r;
+	UInt16 i;
+
+	for (i = 0; i < 32; i++)
+		key[i] = (UInt8)(i + 1);
+	CHECK(VmBuildFindPath(f, sizeof(f), key) == 3 + 34 && f[1] == 34 && f[3] == 52 && f[4] == 0 && memcmp(f + 5, key, 32) == 0);
+	CHECK(VmParseFoundPath(p, sizeof(p), &r) && memcmp(r.key, key, 6) == 0);
+	CHECK(r.outLen == 0x82 && memcmp(r.out, p + 9, 6) == 0 && r.backLen == 0x83 && memcmp(r.back, p + 16, 9) == 0);
+	CHECK(VmParseFoundPath(direct, sizeof(direct), &r) && VM_PATH_HOPS(r.outLen) == 0 && VM_PATH_HOPS(r.backLen) == 0);
+	for (i = 0; i < sizeof(p); i++)
+		CHECK(!VmParseFoundPath(p, i, &r));              /* cut short anywhere */
+	p[8] = 0xC1;                                      /* no such hash size */
+	CHECK(!VmParseFoundPath(p, sizeof(p), &r));
+	p[8] = 0xBF;                                      /* 63 hops of 3 bytes: more than a path holds */
+	CHECK(!VmParseFoundPath(p, sizeof(p), &r));
+}
+
 static void test_share(void)
 {
 	Char out[200];
@@ -245,6 +269,7 @@ int main(void)
 	test_stats();
 	test_route();
 	test_hops();
+	test_found_path();
 	test_share();
 	test_hashtag();
 	if (failures) {

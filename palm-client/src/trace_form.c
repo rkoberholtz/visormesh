@@ -3,8 +3,9 @@
  * picked with Add), out and, with Round trip, back the same way, and lists
  * the SNR each hop heard it at and the time it took. Opened for a contact
  * (More > Trace / Route), it starts from the contact's route, and Set Route
- * makes the hops (out only) the contact's route. Ping is a trace to a
- * repeater one hop away and back.
+ * makes the hops (out only) the contact's route. Find asks the mesh for a
+ * route to the contact, and puts it in the hops for Set Route. Ping is a trace
+ * to a repeater one hop away and back.
  */
 #include <PalmOS.h>
 #include "resources.h"
@@ -31,6 +32,8 @@ static Boolean RouteText(Char *text, UInt16 size) VM_SECT5;
 static void    DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT5;
 static Int16   ReadHops(FormType *form, UInt8 *hops, UInt8 *size) VM_SECT5;
 static void    Run(FormType *form) VM_SECT5;
+static void    FindRoute(FormType *form) VM_SECT5;
+static void    DrawFound(UInt16 row, Coord x, Coord y, Coord w) VM_SECT5;
 static void    AddHop(FormType *form) VM_SECT5;
 static void    SetRoute(FormType *form) VM_SECT5;
 static Boolean IsSelf(const UInt8 *hash, UInt8 size) VM_SECT5;
@@ -48,6 +51,8 @@ static UInt32    gTripMs;
 static Err       gErr;
 static UInt8     gSent[VM_TRACE_MAX];   /* the path traced, for naming the hops */
 static RowList   gList;
+static VmFoundPath gFound;
+static Boolean   gFinding;              /* the list is Find's, not a trace's */
 static UInt8     gPathLen;              /* the route FillHops put in the field; VM_PATH_UNKNOWN for none */
 static UInt8     gPath[VM_MAX_PATH_SIZE];
 
@@ -131,6 +136,57 @@ static void FillFromRoute(FormType *form)
 	FillHops(form);
 }
 
+/* Find's rows: the outcome, then the hops there and the hops back, each under a line of its own. */
+static void DrawFound(UInt16 row, Coord x, Coord y, Coord w)
+{
+	UInt16 there = VM_PATH_HOPS(gFound.outLen);
+	const UInt8 *path = gFound.out;
+	UInt8 size = VM_PATH_HASH_BYTES(gFound.outLen);
+	Char line[48], msg[48];
+
+	if (row == 0) {
+		if (gErr == vmErrNoReply) {
+			StrCopy(line, "No answer.");
+		} else if (gErr != errNone) {
+			AppErrorText(gErr, msg);
+			StrCopy(line, msg);
+		} else {
+			StrPrintF(line, "Found in %lu.%lu s.", gTripMs / 1000, gTripMs % 1000 / 100);
+		}
+		DrawCut(line, x, y, w);
+		return;
+	}
+	if (gErr != errNone) {
+		/* who does answer: the radio's request is for telemetry */
+		if (gContact.type == VM_ADV_TYPE_CHAT)
+			DrawCut(row == 1 ? "People only answer if they share" : "telemetry with you.", x, y, w);
+		else
+			DrawCut(row == 1 ? "It only answers once you've" : "logged in to it.", x, y, w);
+		return;
+	}
+	row--;
+	if (row > there) {
+		row -= there + 1;
+		path = gFound.back;
+		size = VM_PATH_HASH_BYTES(gFound.backLen);
+		there = VM_PATH_HOPS(gFound.backLen);
+		if (row == 0) {
+			StrPrintF(line, there ? "Back, %u hop%s:" : "Back: direct", there, there == 1 ? "" : "s");
+			DrawCut(line, x, y, w);
+			return;
+		}
+	} else if (row == 0) {
+		StrPrintF(line, there ? "There, %u hop%s:" : "There: direct", there, there == 1 ? "" : "s");
+		DrawCut(line, x, y, w);
+		return;
+	}
+	line[0] = GLYPH_FORWARD;
+	line[1] = ' ';
+	line[2] = 0;
+	InfoHop(line, sizeof(line), path + (row - 1) * size, size);
+	DrawCut(line, x, y, w);
+}
+
 /*
  * Row 0: the outcome; then one per hop: who heard it and at what SNR, the
  * last being us.
@@ -141,7 +197,9 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	Coord x = b->topLeft.x + 1, y = b->topLeft.y, right = b->topLeft.x + b->extent.x - 1;
 	Char line[48], snr[8], msg[48];
 
-	if (row == 0) {
+	if (gFinding) {
+		DrawFound(row, x, y, b->extent.x - 2);
+	} else if (row == 0) {
 		if (gErr == vmErrNoReply)
 			StrCopy(line, "No answer: a hop missed it.");
 		else if (gErr != errNone) {
@@ -230,6 +288,7 @@ static void Run(FormType *form)
 			return;
 		}
 	}
+	gFinding = false;
 	MemMove(gSent, hops, total * size);
 	TitleStatus("tracing...");
 	gErr = SessionTrace(hops, total * size, size, &gTrace, &gTripMs);
@@ -237,6 +296,32 @@ static void Run(FormType *form)
 	if (gErr != errNone)
 		gTrace.hops = 0;
 	RowListSetCount(&gList, gErr == errNone ? 2 + gTrace.hops : 1);
+	RowListScrollTo(&gList, 0);
+	RowListDraw(&gList);
+}
+
+/* Asks the mesh for a route, which goes in the hops field: Set Route takes it from there. */
+static void FindRoute(FormType *form)
+{
+	if (!SessionIsConnected()) {
+		Note("Connect to the radio first (Node).");
+		return;
+	}
+	if (FrmCustomAlert(FindRouteAlert, gContact.name, gContact.type == VM_ADV_TYPE_CHAT ?
+	                   "if it shares telemetry with you" : "once you've logged in to it", "") != 0)
+		return;
+	TitleStatus("finding...");
+	gErr = SessionFindPath(gContact.pubKey, &gFound, &gTripMs);
+	TitleStatus("");
+	gFinding = true;
+	if (gErr == errNone) {
+		gPathLen = gFound.outLen;
+		MemMove(gPath, gFound.out, sizeof(gPath));
+		FillHops(form);
+		RowListSetCount(&gList, 3 + VM_PATH_HOPS(gFound.outLen) + VM_PATH_HOPS(gFound.backLen));
+	} else {
+		RowListSetCount(&gList, gErr == vmErrNoReply ? 3 : 1);
+	}
 	RowListScrollTo(&gList, 0);
 	RowListDraw(&gList);
 }
@@ -397,6 +482,7 @@ Boolean TraceFormHandleEvent(EventType *event)
 	switch (event->eType) {
 	case frmOpenEvent:
 		gErr = errNone;
+		gFinding = false;
 		gPathLen = VM_PATH_UNKNOWN;
 		TitleStatusReset();
 		RowListInit(&gList, TraceGadget, TraceScroll, VM_ROW_H, DrawRow, NULL, NULL);
@@ -410,8 +496,10 @@ Boolean TraceFormHandleEvent(EventType *event)
 			StrCopy(gLabel, "Repeaters to trace through:");
 		gLabel[LABEL_MAX] = 0;
 		FrmCopyLabel(form, TraceForLabel, gLabel);
-		if (!gForContact)
+		if (!gForContact) {
 			FrmHideObject(form, FrmGetObjectIndex(form, TraceRouteButton));
+			FrmHideObject(form, FrmGetObjectIndex(form, TraceFindButton));
+		}
 		FrmDrawForm(form);
 		RowListDraw(&gList);
 		FrmSetFocus(form, FrmGetObjectIndex(form, TraceField));
@@ -432,6 +520,9 @@ Boolean TraceFormHandleEvent(EventType *event)
 		switch (event->data.ctlSelect.controlID) {
 		case TraceGoButton:
 			Run(form);
+			return true;
+		case TraceFindButton:
+			FindRoute(form);
 			return true;
 		case TraceAddButton:
 			AddHop(form);

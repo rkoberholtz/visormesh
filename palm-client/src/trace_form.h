@@ -1,6 +1,7 @@
 /*
  * Trace Path (Go menu, or a contact's More > Trace / Route) and Ping (a
- * repeater's More). Both send a trace, so both transmit.
+ * repeater's More). Both send a trace, and Find floods a request, so all
+ * transmit.
  */
 #ifndef VM_TRACE_FORM_H
 #define VM_TRACE_FORM_H

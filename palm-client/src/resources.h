@@ -282,6 +282,8 @@
 #define TraceDoneButton       2809
 #define TraceForLabel         2810
 #define TraceRouteAlert       2811
+#define TraceFindButton       2812
+#define FindRouteAlert        2813   /* ^1 name, ^2 when it answers */
 #define PingAlert             2812
 
 #define StaleAlert            2900

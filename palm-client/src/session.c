@@ -1476,6 +1476,29 @@ Err SessionLogin(const UInt8 *pubKey, const Char *password, Boolean *isAdmin)
 	return errNone;
 }
 
+Err SessionFindPath(const UInt8 *pubKey, VmFoundPath *out, UInt32 *tripMs)
+{
+	static const UInt8 foundCode[] = { VM_PUSH_FOUND_PATH };
+	UInt8 frame[VM_HEADER_LEN + 2 + VM_PUB_KEY_SIZE];
+	UInt32 start = TimGetTicks(), deadline;
+	VmSent sent;
+	Err err = SessionRequestSent(frame, VmBuildFindPath(frame, sizeof(frame), pubKey), &sent);
+
+	if (err != errNone)
+		return err;
+	/* the radio's estimate is for the flood out; the answer has to come back as well */
+	deadline = TimGetTicks() + (sent.timeoutMs * 2 + 4000UL) / 1000UL * SysTicksPerSecond();
+	for (;;) {
+		err = WaitForAny(foundCode, 1, (Int32)(deadline - TimGetTicks()));
+		if (err != errNone)
+			return err;
+		if (VmParseFoundPath(gDecoder.payload, gDecoder.len, out) && MemCmp(out->key, pubKey, sizeof(out->key)) == 0)
+			break;
+	}
+	*tripMs = (TimGetTicks() - start) * 1000UL / SysTicksPerSecond();
+	return errNone;
+}
+
 Err SessionRequestSent(const UInt8 *frame, UInt16 len, VmSent *sent)
 {
 	static const UInt8 sentCode[] = { VM_RESP_SENT };

@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Added
 
 - My Position, in Node's Options menu and the Map menu: sets the radio's own position, typed in or tapped on the map, and whether its adverts carry it. The Map shows it as a star.
+- Find, on a contact's Trace / Route: asks the mesh for a route to it and lists the repeaters there and back. Set Route then uses it. People answer if they share telemetry with you, repeaters and rooms once you've logged in.
 
 ### Changed
 

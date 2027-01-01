@@ -13,6 +13,7 @@
 #define VM_CMD_GET_BATT_AND_STORAGE 20
 #define VM_CMD_GET_CONTACT_BY_KEY   30
 #define VM_CMD_SEND_TRACE_PATH      36
+#define VM_CMD_FIND_PATH            52
 #define VM_CMD_GET_STATS            56
 #define VM_CMD_SET_AUTOADD          58
 #define VM_CMD_GET_AUTOADD          59
@@ -21,6 +22,7 @@
 #define VM_RESP_BATT_AND_STORAGE    12
 #define VM_RESP_STATS               24
 #define VM_PUSH_TRACE_DATA          0x89
+#define VM_PUSH_FOUND_PATH          0x8D
 #define VM_RESP_CHANNEL_DATA        27      /* from SYNC_NEXT_MESSAGE, like a channel message */
 #define VM_DATA_TYPE_MCO            0x0120  /* MCO Advanced app data: MCOimg pictures */
 #define VM_DATA_TYPE_SQ1            0x0180  /* meshseq's sq1 songs (sq1.h) */
@@ -119,6 +121,20 @@ UInt8   VmAutoAddManual(const VmAutoAdd *a, UInt8 manualAdd) VM_SECT5;
 
 /* A RESP_CONTACT's route: the path length byte (VM_PATH_*) and its bytes (up to 64). */
 Boolean VmContactPath(const UInt8 *p, UInt16 len, UInt8 *pathLen, UInt8 *path) VM_SECT5;
+/*
+ * SEND_PATH_DISCOVERY_REQ: floods a telemetry request to a contact, whose
+ * answer brings the route it took each way. So only a node that gives us
+ * telemetry answers: a person who shares it, or a repeater or room we're
+ * logged into. The radio doesn't keep the route.
+ */
+UInt16 VmBuildFindPath(UInt8 *out, UInt16 outSize, const UInt8 *pubKey) VM_SECT5;
+typedef struct {
+	UInt8 key[6];
+	UInt8 outLen, backLen;              /* path length bytes (VM_PATH_*) */
+	UInt8 out[VM_MAX_PATH_SIZE];        /* to the contact, from our end */
+	UInt8 back[VM_MAX_PATH_SIZE];       /* from it, from its end */
+} VmFoundPath;
+Boolean VmParseFoundPath(const UInt8 *p, UInt16 len, VmFoundPath *f) VM_SECT5;
 /*
  * ADD_UPDATE_CONTACT from a RESP_CONTACT with a new route: hops of hashSize
  * bytes (0 hops: a neighbour, sent direct). Everything else is kept as the

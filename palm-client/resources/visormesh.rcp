@@ -1019,11 +1019,21 @@ BEGIN
   CHECKBOX "Round trip (back the same way)" ID TraceRoundCheck AT (1 42 AUTO 12)
   GADGET ID TraceGadget AT (0 56 153 88)
   SCROLLBAR ID TraceScroll AT (153 56 7 88) VALUE 0 MIN 0 MAX 0 PAGESIZE 1
-  BUTTON "Trace" ID TraceGoButton AT (1 147 AUTO AUTO)
-  BUTTON "Set Route" ID TraceRouteButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
-  BUTTON "Done" ID TraceDoneButton AT (PREVRIGHT+5 PREVTOP AUTO AUTO)
+  BUTTON "Trace" ID TraceGoButton AT (1 147 32 12)
+  BUTTON "Done" ID TraceDoneButton AT (PREVRIGHT+3 PREVTOP 30 12)
+  BUTTON "Find" ID TraceFindButton AT (PREVRIGHT+3 PREVTOP 28 12)
+  BUTTON "Set Route" ID TraceRouteButton AT (PREVRIGHT+3 PREVTOP 49 12)
   GRAFFITISTATEINDICATOR AT (150 148)
   LIST "" ID TraceHopList AT (40 16 118 AUTO) NONUSABLE VISIBLEITEMS 10
+END
+
+ALERT ID FindRouteAlert
+CONFIRMATION
+DEFAULTBUTTON 1
+BEGIN
+  TITLE "Find Route"
+  MESSAGE "Ask the mesh for a route to ^1? This floods a request. It only answers ^2."
+  BUTTONS "Find" "Cancel"
 END
 
 ALERT ID TraceRouteAlert

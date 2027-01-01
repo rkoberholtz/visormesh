@@ -92,6 +92,8 @@ Err     SessionQuery(const UInt8 *frame, UInt16 len, UInt8 code, UInt8 *reply, U
  * is from the send to the answer.
  */
 Err     SessionTrace(const UInt8 *path, UInt16 pathBytes, UInt8 hashSize, VmTrace *out, UInt32 *tripMs);
+/* Asks the mesh for a route to a contact (VmBuildFindPath: a flood) and waits the same way. */
+Err     SessionFindPath(const UInt8 *pubKey, VmFoundPath *out, UInt32 *tripMs);
 /* Sends a complete command frame and requires RESP_OK. */
 Err     SessionCommand(const UInt8 *frame, UInt16 len);
 /*
