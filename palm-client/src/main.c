@@ -273,7 +273,8 @@ static void SetRadioClock(void)
 		FrmCustomAlert(NoteAlert, "The radio's clock is set.", "", "");
 		break;
 	case VM_CLOCK_AHEAD:
-		FrmCustomAlert(NoteAlert, "The radio's clock is ahead of the Visor's and can't be set back. Restart the radio, then set it.", "", "");
+		FrmCustomAlert(NoteAlert, "The radio's clock is ahead, and can't be set back. Check UTC in Node > Settings first. "
+		               "If that's right, turn the radio off, battery too, for longer than it's ahead, then connect again.", "", "");
 		break;
 	default:
 		FrmCustomAlert(NoteAlert, "The radio didn't answer. Try again.", "", "");

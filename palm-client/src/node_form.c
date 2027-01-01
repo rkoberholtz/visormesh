@@ -113,7 +113,7 @@ static void DrawClockLine(void)
 		t.hour = (UInt8)dt.hour;
 		t.minute = (UInt8)dt.minute;
 	}
-	ScrRadioClock(line, rt ? &t : NULL, SessionClockMismatch(), (Int32)PrefGetPreference(prefMinutesWestOfGMT));
+	ScrRadioClock(line, rt ? &t : NULL, (Int32)(rt - SessionNow()));
 	DrawCut(line, 5, 105 + VM_ROW_H, 155);
 	FntSetFont(old);
 }

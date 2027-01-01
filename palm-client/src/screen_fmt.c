@@ -172,22 +172,44 @@ void ScrVisorClock(Char *out, const ScrTime *local, Int16 off)
 	Put(out, &i, ")");
 }
 
-void ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sys)
+void ScrRadioClock(Char *out, const ScrTime *radio, Int32 ahead)
 {
 	UInt16 i = 0;
+	UInt32 off = ahead < 0 ? 0 - (UInt32)ahead : (UInt32)ahead, hours = (off + SCR_CLOCK_OFF) / 3600;
+	Boolean whole = hours && off + SCR_CLOCK_OFF - hours * 3600 < 2 * SCR_CLOCK_OFF;
 
 	out[0] = 0;
 	Put(out, &i, "Radio ");
-	if (radio)
-		PutDate(out, &i, radio, '/', 0);
-	else
+	if (!radio) {
 		Put(out, &i, "--");
-	if (mismatch) {
-		Put(out, &i, " UTC: MISMATCH");
 		return;
 	}
-	Put(out, &i, " UTC, sys ");
-	PutInt(out, &i, sys);
+	if (off < SCR_CLOCK_OFF) {
+		PutDate(out, &i, radio, '/', 0);
+		Put(out, &i, " UTC");
+		return;
+	}
+	out[--i] = 0;                 /* no room for the date as well */
+	Put(out, &i, ": ");
+	if (off >= 48UL * 3600) {
+		PutNum(out, &i, off / 86400, 1);
+		Put(out, &i, " days");
+	} else {
+		if (!whole)
+			hours = off / 3600;
+		if (hours) {
+			PutNum(out, &i, hours, 1);
+			Put(out, &i, whole ? " h" : " h ");
+		}
+		if (!whole) {
+			PutNum(out, &i, off % 3600 / 60, 1);
+			Put(out, &i, " min");
+		}
+	}
+	Put(out, &i, ahead < 0 ? " behind" : " ahead");
+	/* whole hours, and no more than a time zone can be: most likely the UTC setting */
+	if (whole && hours <= 14)
+		Put(out, &i, ", check UTC");
 }
 
 void ScrContactSummary(Char *out, Char glyph, const Char *type, const Char *route, Boolean loggedIn)

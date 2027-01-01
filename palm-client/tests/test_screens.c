@@ -127,13 +127,35 @@ static void test_node(void)
 	CHECK(strcmp(s, "Visor 12/31 23:59 (UTC-5:00)") == 0);
 	ScrVisorClock(s, &t, 765);   /* +12:45, the widest zone */
 	fits("Node clock", s, W_NODE);
-	ScrRadioClock(s, &t, 0, -765);
-	CHECK(strcmp(s, "Radio 12/31 23:59 UTC, sys -765") == 0);
+	ScrRadioClock(s, NULL, 0);
+	CHECK(strcmp(s, "Radio --") == 0);
+	ScrRadioClock(s, &t, 0);
+	CHECK(strcmp(s, "Radio 12/31 23:59 UTC") == 0);
+	ScrRadioClock(s, &t, -179);
+	CHECK(strcmp(s, "Radio 12/31 23:59 UTC") == 0);
+	ScrRadioClock(s, &t, 180);
+	CHECK(strcmp(s, "Radio: 3 min ahead") == 0);
+	ScrRadioClock(s, &t, -59L * 60);
+	CHECK(strcmp(s, "Radio: 1 h behind, check UTC") == 0);
+	/* whole hours, near enough: a wrong UTC setting */
+	ScrRadioClock(s, &t, 5 * 3600L + 100);
+	CHECK(strcmp(s, "Radio: 5 h ahead, check UTC") == 0);
+	ScrRadioClock(s, &t, 5 * 3600L - 100);
+	CHECK(strcmp(s, "Radio: 5 h ahead, check UTC") == 0);
+	ScrRadioClock(s, &t, 5 * 3600L + 1200);
+	CHECK(strcmp(s, "Radio: 5 h 20 min ahead") == 0);
+	ScrRadioClock(s, &t, -26 * 3600L);
+	CHECK(strcmp(s, "Radio: 26 h behind") == 0);   /* more than any zone */
+	ScrRadioClock(s, &t, -14 * 3600L);
+	CHECK(strcmp(s, "Radio: 14 h behind, check UTC") == 0);
 	fits("Node radio clock", s, W_NODE);
-	ScrRadioClock(s, &t, 1, 0);
+	ScrRadioClock(s, &t, -(47 * 3600L + 50 * 60));
 	fits("Node radio clock", s, W_NODE);
-	ScrRadioClock(s, NULL, 0, 300);
-	CHECK(strcmp(s, "Radio -- UTC, sys 300") == 0);
+	ScrRadioClock(s, &t, 7L * 86400);
+	CHECK(strcmp(s, "Radio: 7 days ahead") == 0);
+	ScrRadioClock(s, &t, -2147483647L - 1);
+	CHECK(strcmp(s, "Radio: 24855 days behind") == 0);
+	fits("Node radio clock", s, W_NODE);
 }
 
 static void test_contact(void)
@@ -146,10 +168,10 @@ static void test_contact(void)
 	fits("Contact summary", s, W_CONTACT);
 	ScrContactSummary(s, GLYPH_ROOM, "Room", "32 hops", 1);
 	fits("Contact summary", s, W_CONTACT);
-	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "32 hops", 0);
+	ScrContactSummary(s, GLYPH_COMPANION, "Person", "32 hops", 0);
 	fits("Contact summary", s, W_CONTACT);
-	ScrContactSummary(s, GLYPH_COMPANION, "Companion", "direct", 0);
-	CHECK(strcmp(s + 1, " Companion, direct") == 0);
+	ScrContactSummary(s, GLYPH_COMPANION, "Person", "direct", 0);
+	CHECK(strcmp(s + 1, " Person, direct") == 0);
 	ScrContactsTitle(s, 12, 350);
 	CHECK(strcmp(s, "Contacts (12)") == 0);
 	ScrContactsTitle(s, 314, 350);

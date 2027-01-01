@@ -41,8 +41,12 @@ Int16  ScrPopupTop(Int16 rowTop, Int16 rowBottom, Int16 areaBottom, Int16 h) VM_
 
 /* Node: "Visor 11/8 14:02 (UTC-5:00)" */
 void   ScrVisorClock(Char *out, const ScrTime *local, Int16 offsetMin) VM_SECT5;
-/* Node: "Radio 11/8 19:02 UTC, sys 300", or "... UTC: MISMATCH"; radio NULL while it's unknown. */
-void   ScrRadioClock(Char *out, const ScrTime *radio, Boolean mismatch, Int32 sysMinutesWest) VM_SECT5;
+/*
+ * Node: "Radio 11/8 19:02 UTC", or from SCR_CLOCK_OFF seconds out, by how much:
+ * "Radio: 5 h ahead, check UTC". radio is NULL while it's unknown.
+ */
+#define SCR_CLOCK_OFF  180
+void   ScrRadioClock(Char *out, const ScrTime *radio, Int32 aheadSeconds) VM_SECT5;
 
 /* The telemetry a contact may ask for (its flags' VM_SHARE_* bits). */
 void   ScrContactShare(Char *out, UInt8 flags) VM_SECT5;

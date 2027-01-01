@@ -1063,6 +1063,6 @@ CONFIRMATION
 DEFAULTBUTTON 1
 BEGIN
   TITLE "Set Radio Clock"
-  MESSAGE "Set the radio's clock to the Visor's?\n\n^1\n\nThe radio's clock can only move forward: if this is wrong, only restarting the radio puts it back."
+  MESSAGE "Set the radio's clock to the Visor's?\n\n^1\n\nThe radio's clock can only move forward: if this is wrong, it is hard to undo."
   BUTTONS "Set" "Cancel"
 END

@@ -356,7 +356,6 @@ static Err QueryRadio(UInt16 firstTries)
 
 /* Sets the radio's clock from ours if it's behind (the firmware only lets it move forward). */
 static UInt32 gRadioTime = 0;       /* radio clock at gRadioTimeAt (our local seconds) */
-static Boolean gClockMismatch = false;
 static UInt32 gRadioTimeAt = 0;
 
 void SessionSyncClock(void)
@@ -373,11 +372,11 @@ void SessionSyncClock(void)
 	gRadioTimeAt = TimGetSeconds();
 	/*
 	 * The radio's clock can only move forward, so a wrong Visor date (a slip in
-	 * the date picker set it 11 months ahead once) can't be undone short of a
-	 * radio reboot. If the radio's clock looks set, only correct small drift.
+	 * the date picker set it 11 months ahead once) can't be undone:
+	 * a reboot doesn't reset it, as it starts from its newest contact's time.
+	 * If the radio's clock looks set, only correct small drift.
 	 */
-	gClockMismatch = radio >= VM_CLOCK_VALID && (now > radio + VM_CLOCK_MAX_STEP || radio > now + VM_CLOCK_MAX_STEP);
-	if (gClockMismatch)
+	if (radio >= VM_CLOCK_VALID && now > radio + VM_CLOCK_MAX_STEP)
 		return;
 	if (radio + VM_CLOCK_SLACK < now) {
 		len = VmBuildSetTime(frame, sizeof(frame), now);
@@ -404,13 +403,7 @@ UInt8 SessionSetClock(void)
 		return VM_CLOCK_FAILED;
 	gRadioTime = now;
 	gRadioTimeAt = TimGetSeconds();
-	gClockMismatch = false;
 	return VM_CLOCK_SET;
-}
-
-Boolean SessionClockMismatch(void)
-{
-	return gClockMismatch;
 }
 
 UInt32 SessionRadioTime(void)

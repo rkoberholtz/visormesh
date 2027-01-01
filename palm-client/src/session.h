@@ -144,7 +144,6 @@ void    SessionSyncClock(void);
 #define VM_CLOCK_FAILED  2
 UInt8   SessionSetClock(void);
 /* True if the radio's and the Visor's clocks differ by more than a week (one is wrong; not synced). */
-Boolean SessionClockMismatch(void);
 /* The radio's clock (UTC) as last read, advanced by the time since; 0 if never read. */
 UInt32  SessionRadioTime(void);
 
