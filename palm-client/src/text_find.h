@@ -15,6 +15,12 @@
 UInt16 TextFind(const Char *s, UInt16 len, const Char *find) VM_SECT3;
 
 /*
+ * Where a message's own words start, past the "@[Name] " it opens with; 0 if
+ * that's all there is.
+ */
+UInt16 TextAfterMentions(const Char *s, UInt16 len) VM_SECT3;
+
+/*
  * Where a message's readable text starts: past a picture's or song's code
  * ("im3:...", "sq1:..."), whose letters would match at random. len if there's
  * nothing else. In the first segment: the launch for the Visor's Find uses it.

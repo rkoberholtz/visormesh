@@ -33,7 +33,7 @@ Err  UiFontSetLarge(Boolean large) VM_SECT2;
 /* "── Label ──" from x to x + width at y, in the small font. */
 void DrawSection(const Char *label, Coord x, Coord y, Coord width) VM_SECT2;
 
-/* A name chip: text inverted (white on black), VM_CHIP_H tall. Returns its width. */
+/* A name chip: text inverted (white on black), VM_CHIP_H tall, cut to end by the lists' right edge. Returns its width. */
 #define VM_CHIP_H        (gUiFontHeight + 2)
 Coord DrawChip(const Char *text, Coord x, Coord y) VM_SECT2;
 /* The width DrawChip would take, without drawing. */

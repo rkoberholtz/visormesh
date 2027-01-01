@@ -8,6 +8,7 @@
 #define VM_SCREEN_FMT_H
 
 #include "protocol2.h"
+#include "ui/text.h"     /* gTxtLarge */
 
 #define SCR_LINE  48
 
@@ -32,13 +33,31 @@ typedef struct {
 } ScrStats;
 void   ScrStatsText(ScrStats *out, const VmStats *st, const VmBattery *batt, Boolean hasBatt) VM_SECT5;
 
+/*
+ * Columns that differ with the text size, from the row's text (x 1 of a list
+ * 153 wide, so to 151). tests/test_screens.c measures them in both.
+ */
+/* A contact's key: bytes to a row, and where they start, after "Key" */
+#define SCR_KEY_X        18
+#define SCR_KEY_BYTES    (gTxtLarge ? 12 : 16)
+#define SCR_KEY_ROWS     (gTxtLarge ? 3 : 2)
+/* When a node was heard, "12-31 18:06", then its signal (no "dBm" in large) */
+#define SCR_HEARD_SNR_X  (gTxtLarge ? 58 : 48)
+/* Heard Packets: the time (no seconds in large), type (shorter names in large), hops, who */
+#define SCR_PKT_TYPE_X   (gTxtLarge ? 29 : 34)
+#define SCR_PKT_HOPS_X   (gTxtLarge ? 62 : 72)
+#define SCR_PKT_WHO_X    (gTxtLarge ? 100 : 104)
+/* The console's answers start 6 in */
+#define SCR_REMOTE_X     6
+#define SCR_REMOTE_W     (151 - SCR_REMOTE_X)
+
 /* Home's row columns, from the row's left edge. */
 #define SCR_HOME_NAME_X   8
-#define SCR_HOME_NAME_W   56
+#define SCR_HOME_RIGHT    152
 #define SCR_HOME_BADGE_R  84
 #define SCR_HOME_AGE_R    100
 #define SCR_HOME_GAP      4     /* between the badge and the age: closer, "1" and "25m" read as 125m */
-/* Where a Home row's badge ends and how wide its name can be, given the widths of its age and badge (0 = none). */
+/* Where a Home row's badge ends and how wide its name can be: all the room its age and badge (widths, 0 = none) leave. */
 void   ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW) VM_SECT5;
 
 /*

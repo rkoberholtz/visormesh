@@ -5,6 +5,7 @@
  * command line to finish; the others are sent at once).
  */
 #include <PalmOS.h>
+#include "screen_fmt.h"
 #include "resources.h"
 #include "session.h"
 #include "contact_form.h"
@@ -42,16 +43,16 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	case VM_RL_CMD:
 		mark = GLYPH_FORWARD;
 		WinDrawChars(&mark, 1, x, y);
-		WinDrawChars(l->text, StrLen(l->text), x + 6, y);
+		WinDrawChars(l->text, StrLen(l->text), x + SCR_REMOTE_X, y);
 		/* underline our commands so they stand apart from the answers */
-		WinDrawGrayLine(x + 6, y + VM_ROW_H - 1, x + 6 + FntCharsWidth(l->text, StrLen(l->text)), y + VM_ROW_H - 1);
+		WinDrawGrayLine(x + SCR_REMOTE_X, y + VM_ROW_H - 1, x + SCR_REMOTE_X + FntCharsWidth(l->text, StrLen(l->text)), y + VM_ROW_H - 1);
 		break;
 	case VM_RL_NOTE:
 		WinDrawGrayLine(x, y + VM_ROW_H / 2, x + 3, y + VM_ROW_H / 2);
-		WinDrawChars(l->text, StrLen(l->text), x + 6, y);
+		WinDrawChars(l->text, StrLen(l->text), x + SCR_REMOTE_X, y);
 		break;
 	default:
-		WinDrawChars(l->text, StrLen(l->text), x + 6, y);
+		WinDrawChars(l->text, StrLen(l->text), x + SCR_REMOTE_X, y);
 		break;
 	}
 	FntSetFont(old);

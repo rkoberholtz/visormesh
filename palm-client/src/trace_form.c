@@ -158,7 +158,7 @@ static void DrawFound(UInt16 row, Coord x, Coord y, Coord w)
 	if (gErr != errNone) {
 		/* who does answer: the radio's request is for telemetry */
 		if (gContact.type == VM_ADV_TYPE_CHAT)
-			DrawCut(row == 1 ? "People only answer if they share" : "telemetry with you.", x, y, w);
+			DrawCut(row == 1 ? "People only answer if they" : "share telemetry with you.", x, y, w);
 		else
 			DrawCut(row == 1 ? "It only answers once you've" : "logged in to it.", x, y, w);
 		return;

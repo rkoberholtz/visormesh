@@ -38,7 +38,6 @@ static void Refresh(void) VM_SECT2;
 static void ShowDetails(UInt16 row) VM_SECT2;
 
 #define NAME_X   8
-#define NAME_W   82
 
 static RowList gList;
 
@@ -182,8 +181,8 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	if (row < SelfRows()) {
 		mark = GLYPH_SELF;
 		WinDrawChars(&mark, 1, x + 1, y);
-		DrawCut(SessionSelf()->name, x + NAME_X, y, NAME_W);
-		DrawRight("you", right - 1, y);
+		end = DrawRight("you", right - 1, y) - 4;
+		DrawCut(SessionSelf()->name, x + NAME_X, y, end - (x + NAME_X));
 		FntSetFont(old);
 		return;
 	}

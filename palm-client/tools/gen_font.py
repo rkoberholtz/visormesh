@@ -409,6 +409,13 @@ def pad_symbol(rows, ascent, descent):
     return [blank] * (ascent - SYMBOL_ASCENT) + rows + [blank] * (descent - SYMBOL_DESCENT)
 
 
+# The BDFs' m is a small M in 4x6, easily read as an H, and touches the next letter in 5x8.
+LETTER_M = {
+    'small': ['------', '##-#--', '#-#-#-', '#-#-#-', '#-#-#-', '------'],
+    'large': ['------', '------', '------', '##-#--', '#-#-#-', '#-#-#-', '#-#-#-', '------'],
+}
+
+
 def make_font(name, path, ascent, descent):
     """Builds one font, writes resources/<name>font.nfnt and .txt; returns its 256 widths."""
     height = ascent + descent
@@ -417,6 +424,7 @@ def make_font(name, path, ascent, descent):
     for code in list(range(0x20, 0x7F)) + list(range(0xA0, 0x100)):
         if code in bdf:
             font[code] = bdf[code][1]
+    font[ord('m')] = LETTER_M[name]
     for code, _name, src in SYMBOLS:
         if isinstance(src, int):
             rows = bdf[src][1]

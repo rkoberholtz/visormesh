@@ -1,4 +1,5 @@
 #include <PalmOS.h>
+#include "text_find.h"
 #include "protocol.h"
 #include "ui/glyphs.h"
 #include "ui/text.h"
@@ -116,19 +117,15 @@ static void SetPreview(VmConvRow *r, const VmMsgHeader *h)
 	UInt16 len = 0;
 
 	if (h->dir == VM_DIR_OUT) {
-		StrCopy(r->preview, "you: ");
-		len = 5;
-	} else if (h->sender[0]) {
-		StrNCopy(r->preview, h->sender, 12);
-		r->preview[12] = 0;
-		len = StrLen(r->preview);
-		r->preview[len++] = ':';
-		r->preview[len++] = ' ';
+		r->preview[0] = GLYPH_SELF;
+		r->preview[1] = ' ';
+		len = 2;
 	}
 	label = McoViewLabel(text, h->textLen);       /* a picture: its name, not its Base91 */
 	if (!label && Sq1ViewKind(text, h->textLen) == SQ1_ONLY)
 		label = "[song]";                          /* a song likewise */
-	StrNCopy(r->preview + len, label ? label : text, VM_PREVIEW_LEN - 1 - len);
+	/* not who sent it: there's room for a dozen characters, and names took them all */
+	StrNCopy(r->preview + len, label ? label : text + TextAfterMentions(text, h->textLen), VM_PREVIEW_LEN - 1 - len);
 	r->preview[VM_PREVIEW_LEN - 1] = 0;
 	for (len = 0; r->preview[len]; len++)        /* one line: breaks become spaces */
 		if (r->preview[len] == '\n' || r->preview[len] == '\r')

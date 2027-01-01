@@ -49,7 +49,8 @@ static void More(FormType *form) VM_SECT3;
 static void ShowButtons(FormType *form) VM_SECT3;
 static Boolean Add(FormType *form) VM_SECT3;
 
-#define INFO_ROWS 6      /* type/route, heard, telemetry sharing, key x2, the Signal header; a favourite has one more */
+#define KEY_ROW   3
+#define INFO_ROWS (KEY_ROW + SCR_KEY_ROWS + 1)   /* type/route, heard, telemetry sharing, the key, the Signal header; a favourite has one more */
 #define MAX_HIST  (VM_HEARD_MAX)
 
 static VmContact gContact;
@@ -105,8 +106,8 @@ static void DrawHex(const UInt8 *bytes, UInt16 n, Coord x, Coord y)
 {
 	Char hex[2 * 16 + 1];
 
-	if (n > 16)
-		n = 16;
+	if (n > SCR_KEY_BYTES)
+		n = SCR_KEY_BYTES;
 	TxtHex(bytes, n, hex);
 	WinDrawChars(hex, (Int16)(2 * n), x, y);
 }
@@ -121,6 +122,8 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	FontID old = FntSetFont(vmSmallFont);
 	Coord x = b->topLeft.x + 1, y = b->topLeft.y, right = b->topLeft.x + b->extent.x - 1;
 	Char line[SCR_LINE], route[12], when[16], snr[8];
+	Coord left;
+	UInt16 k;
 	ScrTime t;
 	UInt32 now = SessionNow();
 
@@ -128,6 +131,19 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		line[0] = GLYPH_HEART;
 		StrCopy(line + 1, " Favourite");
 		WinDrawChars(line, StrLen(line), x, y);
+		FntSetFont(old);
+		return;
+	}
+	if (row >= KEY_ROW && row < KEY_ROW + SCR_KEY_ROWS) {
+		k = (row - KEY_ROW) * SCR_KEY_BYTES;
+		if (k == 0)
+			WinDrawChars("Key", 3, x, y);
+		DrawHex(gContact.pubKey + k, VM_PUB_KEY_SIZE - k, x + SCR_KEY_X, y);
+		FntSetFont(old);
+		return;
+	}
+	if (row == INFO_ROWS - 1) {
+		DrawSection(gHistCount ? "heard directly" : "not heard directly yet", b->topLeft.x, y, b->extent.x);
 		FntSetFont(old);
 		return;
 	}
@@ -153,16 +169,6 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		ScrContactShare(line, gContact.flags);
 		DrawCut(line, x, y, right - x);
 		break;
-	case 3:
-		WinDrawChars("Key", 3, x, y);
-		DrawHex(gContact.pubKey, 16, x + 18, y);
-		break;
-	case 4:
-		DrawHex(gContact.pubKey + 16, 16, x + 18, y);
-		break;
-	case 5:
-		DrawSection(gHistCount ? "heard directly" : "not heard directly yet", b->topLeft.x, y, b->extent.x);
-		break;
 	default: {
 		const VmHeard *h = &gHist[row - INFO_ROWS];
 
@@ -175,13 +181,13 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 			break;
 		}
 		TxtFormatSnr(snr, h->snrQ);
-		StrPrintF(line, "%s %ddBm", snr, (Int16)h->rssi);
-		WinDrawChars(line, StrLen(line), x + 48, y);
 		if (h->kind == VM_HEARD_RELAY && h->count > 1)
 			StrPrintF(line, "relay x%u", h->count);
 		else
 			StrCopy(line, h->kind == VM_HEARD_RELAY ? "relay" : "advert");
-		DrawRight(line, right, y);
+		left = DrawRight(line, right, y);
+		StrPrintF(line, gTxtLarge ? "%s %d" : "%s %ddBm", snr, (Int16)h->rssi);
+		DrawCut(line, x + SCR_HEARD_SNR_X, y, left - 3 - (x + SCR_HEARD_SNR_X));
 		break;
 	}
 	}

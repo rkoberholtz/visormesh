@@ -32,6 +32,7 @@ import sys
 import tempfile
 
 SCREEN = 160
+LIST_W = 151
 
 # A screen's own helpers that draw their text on one line: (file, function) -> room in px.
 # None: never given a literal, and safe for other reasons (noted).
@@ -199,6 +200,8 @@ def check_c(paths, widths):
                     problems.append('%s:%d: "%s" is %d px, %s() has room for %d' % (
                         path, no, m.group(1), w, name, WRAPPERS[key]))
     cut = re.compile(r'DrawCut\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*(\d+)\s*,[^,]+,\s*(\d+)\s*\)')
+    # a width worked out at run time: a list's rows are 151 wide at most
+    listed = re.compile(r'DrawCut\(((?:[^,()"]|"(?:[^"\\]|\\.)*")*"(?:[^"\\]|\\.)*"(?:[^,()"]|"(?:[^"\\]|\\.)*")*),[^;]*[a-zA-Z]\w*\s*\)?\)*;')
     chars = re.compile(r'WinDrawChars\(\s*"((?:[^"\\]|\\.)*)"\s*,[^,]+,\s*(\d+)\s*,')
     for path in paths:
         for no, line in enumerate(open(path, encoding='latin-1'), 1):
@@ -207,6 +210,11 @@ def check_c(paths, widths):
                 if w > int(m.group(3)):
                     problems.append('%s:%d: "%s" is %d px, cut at %s: use DrawWrap' % (
                         path, no, m.group(1), w, m.group(3)))
+            for m in listed.finditer(line):
+                for s in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)):
+                    w = sum(widths[b] for b in c_literal(s))
+                    if w > LIST_W:
+                        problems.append('%s:%d: "%s" is %d px, a list row has %d' % (path, no, s, w, LIST_W))
             for m in chars.finditer(line):
                 w = sum(widths[b] for b in c_literal(m.group(1)))
                 if int(m.group(2)) + w > SCREEN:

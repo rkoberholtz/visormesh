@@ -1,4 +1,5 @@
 #include <PalmOS.h>
+#include "screen_fmt.h"
 #include "resources.h"
 #include "session.h"
 #include "ui/text.h"
@@ -18,7 +19,6 @@ static void Done(void) VM_SECT3;
 static void Enqueue(UInt8 kind, const Char *text, UInt16 len) VM_SECT3;
 
 #define MAX_LINES   120
-#define WRAP_W      148
 #define SLACK_TICKS (8 * SysTicksPerSecond())    /* past the radio's estimate, before "no answer" */
 #define MAX_QUEUE   12
 
@@ -96,7 +96,7 @@ static void AddText(UInt8 kind, const Char *text, UInt16 len)
 		return;
 	}
 	while (off < len) {
-		n = TxtWrap(text + off, (UInt16)(len - off), WRAP_W, TxtSmallWidth, &used);
+		n = TxtWrap(text + off, (UInt16)(len - off), SCR_REMOTE_W, TxtSmallWidth, &used);
 		if (used == 0)
 			break;
 		AddLine(kind, text + off, n);

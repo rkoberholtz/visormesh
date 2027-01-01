@@ -47,6 +47,24 @@ UInt16 TextReadable(const Char *s, UInt16 len)
 	return i;
 }
 
+UInt16 TextAfterMentions(const Char *s, UInt16 len)
+{
+	UInt16 i = 0, k;
+
+	while (i + 1 < len && s[i] == '@' && s[i + 1] == '[') {
+		for (k = i + 2; k < len && s[k] != ']'; k++)
+			;
+		if (k == len)
+			break;
+		for (k++; k < len && (s[k] == ' ' || s[k] == '\n'); k++)
+			;
+		if (k == len)
+			return 0;
+		i = k;
+	}
+	return i;
+}
+
 void TextSnippet(Char *out, const Char *s, UInt16 len, UInt16 pos)
 {
 	UInt16 i = 0, n = 0, k;

@@ -11,12 +11,14 @@
 #include "info_fmt.h"
 #include "ui/draw.h"
 #include "ui/text.h"
+#include "screen_fmt.h"
 #include "ui/rowlist.h"
 #include "packets_form.h"
 
 static Boolean Shown(const VmRxLog *rx) VM_SECT5;
 static void    Filter(void) VM_SECT5;
-static const Char *TypeName(UInt8 type) VM_SECT5;
+static const Char *TypeName(UInt8 type) VM_SECT2;
+static const Char *ShortType(UInt8 type) VM_SECT2;
 static void    DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT5;
 static void    Details(UInt16 row) VM_SECT5;
 static void    Reload(Boolean draw) VM_SECT5;
@@ -93,6 +95,21 @@ static const Char *TypeName(UInt8 type)
 	return "Other";
 }
 
+/* For the list in the large font: up to 6 characters. */
+static const Char *ShortType(UInt8 type)
+{
+	switch (type) {
+	case 0:  return "Req";
+	case 1:  return "Resp";
+	case 5:  return "Chan";
+	case 6:  return "ChData";
+	case 7:  return "Anon";
+	case 10: return "Multi";
+	case 11: return "Ctrl";
+	}
+	return TypeName(type);
+}
+
 /* "17:32:05 Advert  3 hops  6.2 dB" and who it's from or came through. */
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 {
@@ -103,17 +120,18 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	DateTimeType dt;
 	VmContact c;
 	Char line[48], snr[8];
+	const Char *type = gTxtLarge ? ShortType(rx->payloadType) : TypeName(rx->payloadType);
 	Coord left;
 
 	TimSecondsToDateTime(SessionLocalPalm(p->time), &dt);
 	StrPrintF(line, "%02u:%02u:%02u", dt.hour, dt.minute, dt.second);
-	WinDrawChars(line, StrLen(line), x, y);
-	WinDrawChars(TypeName(rx->payloadType), StrLen(TypeName(rx->payloadType)), x + 34, y);
+	WinDrawChars(line, gTxtLarge ? 5 : 8, x, y);
+	WinDrawChars(type, StrLen(type), x + SCR_PKT_TYPE_X, y);
 	if (!rx->flood)
 		StrCopy(line, "direct");
 	else
 		StrPrintF(line, "%u hop%s", rx->hops, rx->hops == 1 ? "" : "s");
-	WinDrawChars(line, StrLen(line), x + 72, y);
+	WinDrawChars(line, StrLen(line), x + SCR_PKT_HOPS_X, y);
 	TxtFormatSnr(snr, (Int8)rx->snrQ);
 	left = DrawRight(snr, right, y);
 	/* an advert's node, else the last relay, by name if we know it */
@@ -123,7 +141,7 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	else if (rx->fromLen && rx->fromLen <= 3)
 		InfoHop(line, sizeof(line), rx->from, rx->fromLen);
 	if (line[0])
-		DrawCut(line, x + 104, y, left - 3 - (x + 104));
+		DrawCut(line, x + SCR_PKT_WHO_X, y, left - 3 - (x + SCR_PKT_WHO_X));
 	FntSetFont(old);
 }
 

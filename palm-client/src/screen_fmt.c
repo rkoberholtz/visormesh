@@ -338,15 +338,13 @@ Int16 ScrPopupTop(Int16 rowTop, Int16 rowBottom, Int16 areaBottom, Int16 h)
 
 void ScrHomeRow(Int16 ageW, Int16 badgeW, Int16 *badgeR, Int16 *nameW)
 {
-	Int16 room;
-
 	*badgeR = SCR_HOME_AGE_R - ageW - SCR_HOME_GAP;
 	if (*badgeR > SCR_HOME_BADGE_R)
 		*badgeR = SCR_HOME_BADGE_R;
-	*nameW = SCR_HOME_NAME_W;
-	room = *badgeR - badgeW - 2 - SCR_HOME_NAME_X;
-	if (badgeW && *nameW > room)
-		*nameW = room;
+	if (badgeW)
+		*nameW = *badgeR - badgeW - 2 - SCR_HOME_NAME_X;
+	else
+		*nameW = (ageW ? SCR_HOME_AGE_R - ageW - SCR_HOME_GAP : SCR_HOME_RIGHT) - SCR_HOME_NAME_X;
 }
 
 void ScrContactsTitle(Char *out, UInt16 count, UInt16 max)

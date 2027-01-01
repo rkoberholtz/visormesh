@@ -82,8 +82,25 @@ static void test_snippet(void)
 	CHECK(out[0] == GLYPH_ELLIPSIS && out[1] == want[17]);
 }
 
+static UInt16 after(const char *s)
+{
+	return TextAfterMentions(s, (UInt16)strlen(s));
+}
+
+static void test_mentions(void)
+{
+	CHECK(after("hello") == 0);
+	CHECK(after("") == 0);
+	CHECK(after("@[Bob] hello") == 7);
+	CHECK(after("@[Bob] @[Al] hi") == 13);
+	CHECK(after("@[Bob]\nhi") == 7);
+	CHECK(after("@[Bob]") == 0 && after("@[Bob] ") == 0);     /* nothing else: show it */
+	CHECK(after("@[Bob hello") == 0 && after("@bob hi") == 0 && after("hi @[Bob] x") == 0);
+}
+
 int main(void)
 {
+	test_mentions();
 	test_find();
 	test_readable();
 	test_snippet();

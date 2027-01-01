@@ -258,8 +258,46 @@ static void test_home(void)
 			CHECK(nameW >= 35);     /* still shows some of the name */
 		}
 		ScrHomeRow(ageW, 0, &badgeR, &nameW);
-		CHECK(nameW == SCR_HOME_NAME_W);
+		CHECK(SCR_HOME_NAME_X + nameW + SCR_HOME_GAP == SCR_HOME_AGE_R - ageW);
 	}
+	/* no messages: the name has the row */
+	ScrHomeRow(0, 0, &badgeR, &nameW);
+	CHECK(SCR_HOME_NAME_X + nameW == SCR_HOME_RIGHT);
+}
+
+static int width(const char *s)
+{
+	return TxtWidth(s, (UInt16)strlen(s), TxtSmallWidth);
+}
+
+/* Rows with fixed columns: each column's longest text ends before the next starts. */
+static void test_columns(void)
+{
+	static const char *longTypes[] = { "Request", "Response", "DM", "Ack", "Advert", "Channel", "Ch data", "Anon req",
+		"Path", "Trace", "Multipart", "Control", "Raw", "Other" };
+	static const char *shortTypes[] = { "Req", "Resp", "DM", "Ack", "Advert", "Chan", "ChData", "Anon",
+		"Path", "Trace", "Multi", "Ctrl", "Raw", "Other" };
+	char hex[40];
+	UInt16 i;
+
+	/* a contact's key, and all of it */
+	memset(hex, '0', sizeof(hex));
+	hex[2 * SCR_KEY_BYTES] = 0;
+	CHECK(width("Key") < SCR_KEY_X);
+	CHECK(SCR_KEY_X + width(hex) <= W_CONTACT);
+	CHECK(SCR_KEY_BYTES * SCR_KEY_ROWS >= 32 && SCR_KEY_BYTES * (SCR_KEY_ROWS - 1) < 32);
+	/* when a node was heard, its signal, and how */
+	CHECK(width("12-31 18:06") + 2 < SCR_HEARD_SNR_X);
+	CHECK(SCR_HEARD_SNR_X + width(gTxtLarge ? "-10dB -107" : "-10dB -107dBm") + 3 <= W_CONTACT - width("relay x2"));
+	CHECK(width("12-31 18:06") + 3 <= W_CONTACT - width("advert via 12 hops"));
+	/* Heard Packets */
+	CHECK(width(gTxtLarge ? "18:08" : "18:08:33") < SCR_PKT_TYPE_X);
+	for (i = 0; i < sizeof(longTypes) / sizeof(longTypes[0]); i++)
+		CHECK(SCR_PKT_TYPE_X + width(gTxtLarge ? shortTypes[i] : longTypes[i]) < SCR_PKT_HOPS_X);
+	CHECK(SCR_PKT_HOPS_X + width("63 hops") < SCR_PKT_WHO_X && SCR_PKT_HOPS_X + width("direct") < SCR_PKT_WHO_X);
+	CHECK(SCR_PKT_WHO_X + width("0351") + 3 <= W_CONTACT - width("-10dB"));
+	/* the console */
+	CHECK(SCR_REMOTE_X + SCR_REMOTE_W <= W_CONTACT);
 }
 
 /* An actions popup stays on the screen, whichever row it's for (Home's list ends at 144, a conversation's at 120). */
@@ -287,8 +325,10 @@ int main(void)
 	test_flash();
 	test_popup();
 	test_home();
+	test_columns();
 	gTxtLarge = 1;
 	test_home();
+	test_columns();
 	test_secs();
 	test_stats();
 	test_node();

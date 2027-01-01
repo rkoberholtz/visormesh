@@ -1,6 +1,7 @@
 /* Host-side tests for Home's conversation list (src/convos.c, src/pins.c). Run with `make test`. */
 #include <PalmOS.h>
 #include <stdlib.h>
+#include "ui/glyphs.h"
 #include "../src/convos.h"
 #include "../src/channels.h"
 #include "../src/contacts.h"
@@ -167,15 +168,20 @@ int main(void)
 	CHECK(gRows[0].kind == VM_ROW_SECTION && strcmp(gRows[0].name, "Channels") == 0);
 	CHECK(gRows[4].kind == VM_ROW_SECTION && strcmp(gRows[4].name, "Direct") == 0);
 	CHECK(strcmp(gRows[5].name, "p003") == 0 && gRows[5].unread == 1 && gRows[5].failed && gRows[5].last == 300);
-	CHECK(strcmp(gRows[5].preview, "you: answer") == 0);
+	CHECK(gRows[5].preview[0] == GLYPH_SELF && strcmp(gRows[5].preview + 1, " answer") == 0);
 	CHECK(strncmp(gRows[6].name, "004d09", 6) == 0);        /* not a contact: the start of its key */
 	CHECK(strcmp(gRows[7].name, "p000") == 0 && strcmp(gRows[7].preview, "hello") == 0);
 	CHECK(strcmp(gRows[8].name, "p002") == 0 && gRows[8].last == 0);
+	/* a channel's preview is what was said: not who said it, nor who to */
+	m = Dm(0, 260, 0, "@[Al] go bird");
+	strcpy(m->h.sender, "WatertightMesh");
+	Build();
+	CHECK((r = Row(n, "p000")) != 0 && strcmp(r->preview, "go bird") == 0);
 	/* a later send that worked clears the mark; of two in one second, the one stored later shows */
 	Dm(3, 400, 1, "again");
 	Dm(3, 400, 1, "and again");
 	n = Build();
-	CHECK(!gRows[5].failed && strcmp(gRows[5].preview, "you: and again") == 0);
+	CHECK(!gRows[5].failed && gRows[5].preview[0] == GLYPH_SELF && strcmp(gRows[5].preview + 1, " and again") == 0);
 
 	/* more people than rows: a conversation far down Contacts is still listed, and once */
 	People(208);
