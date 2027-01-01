@@ -701,6 +701,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		gTitleEnd = TitleFit(gTitle);
 		FrmCopyTitle(form, gTitle);
 		TitleStatusReset();
+		UiFieldSetFont(form, ConvoField);
 		RowListInit(&gList, ConvoGadget, ConvoScroll, LINE_H, DrawLine, NULL, NULL);
 		gList.hold = Hold;
 		gNewFrom = FirstUnread();

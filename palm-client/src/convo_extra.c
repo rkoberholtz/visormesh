@@ -8,6 +8,7 @@
 #include "messages.h"
 #include "sha256.h"
 #include "ui/text.h"
+#include "ui/draw.h"
 #include "convo_extra.h"
 
 static Boolean Have(Char (*names)[VM_NAME_SIZE], UInt16 n, const Char *name) VM_SECT5;
@@ -94,6 +95,7 @@ Boolean ConvoMentionPick(UInt16 listId, UInt16 fieldId, Boolean typedAt)
 		items[i] = names[i];
 	pick = -1;
 	if (n) {
+		list->font = UiFieldFont();
 		LstSetListChoices(list, items, n);
 		LstSetHeight(list, n < 8 ? n : 8);
 		pick = LstPopupList(list);

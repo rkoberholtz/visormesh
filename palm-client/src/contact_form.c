@@ -510,6 +510,7 @@ Boolean ContactAddFormHandleEvent(EventType *event)
 	switch (event->eType) {
 	case frmOpenEvent:
 		FrmSetControlGroupSelection(form, ContactAddTypeGroup, ContactAddChatPush);
+		UiFieldSetFont(form, ContactAddNameField);
 		FrmDrawForm(form);
 		FrmSetFocus(form, FrmGetObjectIndex(form, ContactAddNameField));
 		return true;

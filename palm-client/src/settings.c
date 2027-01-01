@@ -11,6 +11,7 @@
 #include "session.h"
 #include "settings.h"
 #include "app.h"
+#include "ui/draw.h"
 
 /* In the fourth code segment: see sections.h for the rules. */
 static void *GetObject(FormType *form, UInt16 id) VM_SECT4;
@@ -320,6 +321,7 @@ Boolean SettingsFormHandleEvent(EventType *event)
 
 	switch (event->eType) {
 	case frmOpenEvent:
+		UiFieldSetFont(form, SettingsNameField);
 		InitForm(form);
 		FrmDrawForm(form);
 		FrmSetFocus(form, FrmGetObjectIndex(form, SettingsNameField));

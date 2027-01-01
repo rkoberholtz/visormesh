@@ -11,6 +11,8 @@
 
 #define vmSmallFont      ((FontID)fntAppFontCustomBase)   /* the UI font, small or large */
 
+#define vmFieldFont      ((FontID)(fntAppFontCustomBase + 1))
+
 /* VM_SMALL_FONT_HEIGHT or VM_LARGE_FONT_HEIGHT, whichever font is in use. */
 extern UInt16 gUiFontHeight;
 #define VM_ROW_H         (gUiFontHeight + 1)   /* UI-font line pitch */
@@ -18,6 +20,13 @@ extern UInt16 gUiFontHeight;
 /* Registers the UI font, the larger one if large (call at launch / release at exit). */
 Err  UiFontInit(Boolean large) VM_SECT2;
 void UiFontRelease(void) VM_SECT2;
+/*
+ * For fields and lists with names or messages in them: Palm's standard font
+ * with the app's emoji (field_font.h). stdFont if there was no memory for it.
+ */
+FontID UiFieldFont(void) VM_SECT2;
+/* Gives a form's field that font, before the form is drawn. */
+void UiFieldSetFont(FormType *form, UInt16 fieldId) VM_SECT2;
 /* Switches between the fonts; forms opened afterwards lay out for the new one. */
 Err  UiFontSetLarge(Boolean large) VM_SECT2;
 

@@ -2,17 +2,57 @@
 #include "../resources.h"
 #include "draw.h"
 #include "text.h"
+#include "field_font.h"
 
 /* In the second code segment: see sections.h for the rules. */
 
 
+static void MakeFieldFont(void) VM_SECT2;
+
 static MemHandle gFontH = 0;
+static UInt8    *gFieldFont = NULL;
 UInt16 gUiFontHeight = VM_SMALL_FONT_HEIGHT;
+
+static void MakeFieldFont(void)
+{
+	MemHandle h = DmGetResource('NFNT', LargeFontRes);
+	const UInt8 *std, *app;
+	FontID old;
+	UInt16 size;
+
+	if (!h)
+		return;
+	app = (const UInt8 *)MemHandleLock(h);
+	old = FntSetFont(stdFont);
+	std = (const UInt8 *)FntGetFontPtr();
+	FntSetFont(old);
+	size = VmFieldFont(std, app, NULL, 0);
+	gFieldFont = MemPtrNew(size);
+	if (gFieldFont && (VmFieldFont(std, app, gFieldFont, size) == 0 ||
+	                   FntDefineFont(vmFieldFont, (FontPtr)gFieldFont) != errNone)) {
+		MemPtrFree(gFieldFont);
+		gFieldFont = NULL;
+	}
+	MemHandleUnlock(h);
+	DmReleaseResource(h);
+}
+
+FontID UiFieldFont(void)
+{
+	return gFieldFont ? vmFieldFont : stdFont;
+}
+
+void UiFieldSetFont(FormType *form, UInt16 fieldId)
+{
+	FldSetFont(FrmGetObjectPtr(form, FrmGetObjectIndex(form, fieldId)), UiFieldFont());
+}
 
 Err UiFontInit(Boolean large)
 {
 	if (gFontH)
 		return errNone;
+	if (!gFieldFont)
+		MakeFieldFont();
 	gFontH = DmGetResource('NFNT', large ? LargeFontRes : SmallFontRes);
 	if (!gFontH)
 		return DmGetLastErr();
@@ -46,6 +86,10 @@ void UiFontRelease(void)
 		MemHandleUnlock(gFontH);
 		DmReleaseResource(gFontH);
 		gFontH = 0;
+	}
+	if (gFieldFont) {
+		MemPtrFree(gFieldFont);
+		gFieldFont = NULL;
 	}
 }
 

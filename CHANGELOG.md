@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Fixed
 
+- Emoji show on the writing lines, in the lists of names and in name fields. Those used Palm's own font, which drew other characters for them.
 - Control characters in a received message are left out instead of showing as boxes.
 
 ## [0.8.0] - 2026-12-31

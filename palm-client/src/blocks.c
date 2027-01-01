@@ -2,6 +2,7 @@
 #include "resources.h"
 #include "app.h"
 #include "ui/text.h"
+#include "ui/draw.h"
 #include "blocks.h"
 
 static void    Load(void) VM_SECT5;
@@ -192,6 +193,7 @@ void BlocksManage(UInt16 listId)
 			TxtHex(gBlocks.list[i].key, VM_BLOCK_KEY_SIZE, keyed[i] + 4);
 		}
 	}
+	list->font = UiFieldFont();
 	LstSetListChoices(list, names, gBlocks.count);
 	LstSetHeight(list, gBlocks.count < 8 ? gBlocks.count : 8);
 	pick = LstPopupList(list);
