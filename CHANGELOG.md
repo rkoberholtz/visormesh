@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Fixed
 
+- Node showed a guess at the radio's clock while it wasn't connected.
 - In the large text size, a contact's public key ran off the screen; it now takes three rows. Its heard list and Heard Packets had columns running into each other.
 - A long name's label in a conversation ran off the screen in the large text size.
 - Long lines in a repeater's console ran under the scroll bar.

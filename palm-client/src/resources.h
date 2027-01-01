@@ -1,4 +1,5 @@
 #ifndef VM_RESOURCES_H
+#define PasswordAlert         2007
 #define VM_RESOURCES_H
 
 #define MainForm          1000
@@ -132,7 +133,6 @@
 #define RemoteDoneButton      2108
 #define RemoteCmdList         2109
 
-#define PasswordAlert         2007
 #define RemoveContactAlert    2008
 
 #define HomeForm              1500

@@ -117,7 +117,7 @@ static void DrawClockLine(void)
 	RectangleType r;
 	ScrTime t;
 	Char line[SCR_LINE];
-	UInt32 rt = SessionRadioTime();
+	UInt32 rt = SessionIsConnected() ? SessionRadioTime() : 0;      /* offline it would be a guess */
 	FontID old = FntSetFont(vmSmallFont);
 
 	RctSetRectangle(&r, 0, 104, 160, 20);
@@ -156,6 +156,7 @@ static void ConnectOrDisconnect(FormType *form)
 	if (SessionIsConnected()) {
 		SessionDisconnect();
 		ShowRadioInfo(form);
+		DrawClockLine();
 		return;
 	}
 	gStatusForm = form;

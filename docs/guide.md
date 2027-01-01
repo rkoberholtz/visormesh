@@ -21,7 +21,7 @@ Settings on that screen has the radio's name, preset, frequency, power and path 
 
 **Set UTC there to your time zone's hours from UTC**, such as -5 for US Eastern in winter. The Visor doesn't know its time zone, and a wrong value puts the wrong time on the messages you send. Change it when the clocks change.
 
-The last line on Node is the radio's clock. When it's 3 minutes or more out, the line says by how much, as in the picture. If that's a whole number of hours, check UTC first. The radio's clock can't be set back: if it's ahead and UTC is right, turn the radio off, battery included, for longer than it's ahead, then connect again.
+The last line on Node is the radio's clock, while it's connected. When it's 3 minutes or more out, the line says by how much, as in the picture. If that's a whole number of hours, check UTC first. The radio's clock can't be set back: if it's ahead and UTC is right, turn the radio off, battery included, for longer than it's ahead, then connect again.
 
 Home and conversations show "online" at the top right while connected, with the radio's battery beside it. When it isn't connected, tap that corner to connect. A warning appears when the battery is low.
 
