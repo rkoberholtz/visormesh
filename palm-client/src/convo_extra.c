@@ -12,7 +12,6 @@
 
 static Boolean Have(Char (*names)[VM_NAME_SIZE], UInt16 n, const Char *name) VM_SECT5;
 
-#define PICK_MAX     40
 #define PICK_RECENT  20    /* senders from the conversation, newest first, before the contacts */
 
 void ConvoOpenHashtag(const Char *tag)
@@ -59,13 +58,17 @@ Boolean ConvoMentionPick(UInt16 listId, UInt16 fieldId, Boolean typedAt)
 	Char (*names)[VM_NAME_SIZE];
 	Char **items;
 	const VmMsgHeader *h;
-	UInt16 n = 0, i, count;
+	UInt16 n = 0, i, count, max = PICK_RECENT;
 	VmContact c;
 	Char buf[VM_NAME_SIZE + 5];
 	Int16 pick;
 
-	names = MemPtrNew(PICK_MAX * VM_NAME_SIZE);
-	items = MemPtrNew(PICK_MAX * sizeof(Char *));
+	count = ContactsCount();
+	for (i = 0; i < count; i++)
+		if (ContactsGet(i, &c) && c.type == VM_ADV_TYPE_CHAT)
+			max++;
+	names = MemPtrNew((UInt32)max * VM_NAME_SIZE);
+	items = MemPtrNew((UInt32)max * sizeof(Char *));
 	if (!names || !items) {
 		if (names)
 			MemPtrFree(names);
@@ -84,7 +87,7 @@ Boolean ConvoMentionPick(UInt16 listId, UInt16 fieldId, Boolean typedAt)
 		MessagesRelease(i - 1);
 	}
 	count = ContactsCount();
-	for (i = 0; i < count && n < PICK_MAX; i++)
+	for (i = 0; i < count && n < max; i++)
 		if (ContactsGet(i, &c) && c.type == VM_ADV_TYPE_CHAT && c.name[0] && !Have(names, n, c.name))
 			StrCopy(names[n++], c.name);
 	for (i = 0; i < n; i++)

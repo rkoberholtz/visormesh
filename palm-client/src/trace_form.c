@@ -38,7 +38,6 @@ static void    AddHop(FormType *form) VM_SECT5;
 static void    SetRoute(FormType *form) VM_SECT5;
 static Boolean IsSelf(const UInt8 *hash, UInt8 size) VM_SECT5;
 
-#define MAX_REPEATERS 40
 #define LABEL_MAX     32
 #define FIELD_TEXT    61      /* the hops field holds 60 */
 #define HOPS_MAX      (VM_MAX_PATH_SIZE + 4)   /* bytes: a whole route, and a repeater's own code */
@@ -333,39 +332,45 @@ static void AddHop(FormType *form)
 	FieldType *f = GetObject(form, TraceField);
 	Char **names;
 	UInt8 (*keys)[4];
-	UInt16 i, n = 0, count = ContactsCount();
+	UInt16 i, n = 0, max = 0, count = ContactsCount();
 	UInt8 size = TraceSize();
 	VmContact c;
 	Char hex[10];
 	Int16 pick;
 
-	names = MemPtrNew(MAX_REPEATERS * (sizeof(Char *) + VM_NAME_SIZE));
-	keys = MemPtrNew(MAX_REPEATERS * 4);
+	for (i = 0; i < count; i++)
+		if (ContactsGet(i, &c) && c.type == VM_ADV_TYPE_REPEATER)
+			max++;
+	if (max == 0) {
+		Note("No repeaters in the contacts yet. Type a hop's code instead.");
+		return;
+	}
+	names = MemPtrNew((UInt32)max * (sizeof(Char *) + VM_NAME_SIZE));
+	keys = MemPtrNew((UInt32)max * 4);
 	if (!names || !keys) {
 		if (names)
 			MemPtrFree(names);
 		if (keys)
 			MemPtrFree(keys);
+		Note("There isn't enough memory for the list. Type the hop's code instead.");
 		return;
 	}
-	for (i = 0; i < count && n < MAX_REPEATERS; i++) {
+	for (i = 0; i < count && n < max; i++) {
 		if (!ContactsGet(i, &c) || c.type != VM_ADV_TYPE_REPEATER)
 			continue;
-		names[n] = (Char *)(names + MAX_REPEATERS) + n * VM_NAME_SIZE;
+		names[n] = (Char *)(names + max) + n * VM_NAME_SIZE;
 		StrCopy(names[n], c.name);
 		MemMove(keys[n], c.pubKey, 4);
 		n++;
 	}
-	if (n == 0) {
-		Note("No repeaters in the contacts yet. Type a hop's code instead.");
-	} else {
+	if (n) {
 		LstSetListChoices(list, names, n);
 		LstSetHeight(list, n < 10 ? n : 10);
 		pick = LstPopupList(list);
 		if (pick >= 0) {
 			/* the size of the codes already typed, if any */
 			const Char *t = FldGetTextPtr(f);
-			UInt8 typed[VM_TRACE_MAX], tsize;
+			UInt8 typed[HOPS_MAX], tsize;
 
 			if (t && *t && VmParseHopCodes(t, typed, sizeof(typed), &tsize) > 0)
 				size = tsize;

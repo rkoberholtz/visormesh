@@ -63,7 +63,7 @@ static Int32 FloorDiv(Int32 a, Int32 b) VM_SECT4;
 
 #define HIDE_BASEMAP    0x01   /* plain white under the nodes, to see them better */
 #define HIDE_LINES      0x02   /* the repeater neighbour lines */
-#define MAX_NODES       150
+#define MAX_LABELS      37
 #define CACHE_TILES     4
 #define TAP_SLOP        4      /* pixels a pen can move and still be a tap */
 #define HIT_RADIUS      8
@@ -295,18 +295,23 @@ static void SaveView(void)
 /* Contacts with a position inside the map; the rest aren't shown at all. */
 static void LoadNodes(void)
 {
-	UInt16 count, i;
+	UInt16 count, i, max = 0;
 	VmContact c;
 	MapNode *n;
 
 	gNodeCount = 0;
 	gSel = -1;
-	gNodes = (MapNode *)MemPtrNew(MAX_NODES * sizeof(MapNode));
-	if (!gNodes)
-		return;
 	ContactsOpen();
 	count = ContactsCount();
-	for (i = 0; i < count && gNodeCount < MAX_NODES; i++) {
+	for (i = 0; i < count; i++)
+		if (ContactsGet(i, &c) && (c.latE6 || c.lonE6))
+			max++;
+	/* short of memory: as many as fit */
+	while (max && !(gNodes = (MapNode *)MemPtrNew((UInt32)max * sizeof(MapNode))))
+		max /= 2;
+	if (!gNodes)
+		return;
+	for (i = 0; i < count && gNodeCount < max; i++) {
 		if (!ContactsGet(i, &c) || (c.latE6 == 0 && c.lonE6 == 0))
 			continue;
 		n = &gNodes[gNodeCount];
@@ -660,7 +665,7 @@ static void DrawNeighbours(const RectangleType *r, Int32 vx, Int32 vy)
 
 static void DrawNodes(const RectangleType *r, Int32 vx, Int32 vy)
 {
-	RectangleType labels[MAX_NODES / 4];
+	RectangleType labels[MAX_LABELS];
 	UInt16 nLabels = 0, i, j, len;
 	Int32 x, y;
 	Coord sx, sy, w;
