@@ -1,5 +1,7 @@
 # Progress
 
+![SB-LoRa milestones](images/progress.svg)
+
 ## Milestones
 
 ### Hardware: SB-LoRa v0.1
