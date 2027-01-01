@@ -825,7 +825,9 @@ static void DrawScale(const RectangleType *r)
 		return;
 	if (gSel >= 0)
 		y -= gUiFontHeight + 2;
-	RctSetRectangle(&bar, x - 1, y - 4, px + 3, 6);
+	/* on white: names and lines on the map run under it */
+	FntSetFont(vmSmallFont);
+	RctSetRectangle(&bar, x - 2, y - gUiFontHeight + 1, px + 8 + FntCharsWidth(label, StrLen(label)), gUiFontHeight + 2);
 	WinEraseRectangle(&bar, 0);
 	RctSetRectangle(&bar, x, y - 3, 1, 4);
 	WinDrawRectangle(&bar, 0);
@@ -833,7 +835,6 @@ static void DrawScale(const RectangleType *r)
 	WinDrawRectangle(&bar, 0);
 	RctSetRectangle(&bar, x, y, px + 1, 1);
 	WinDrawRectangle(&bar, 0);
-	FntSetFont(vmSmallFont);
 	Halo(label, StrLen(label), x + px + 4, y - gUiFontHeight + 2);
 }
 
