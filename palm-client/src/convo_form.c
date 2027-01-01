@@ -17,6 +17,7 @@
 #include "ui/rowlist.h"
 #include "ui/emoji.h"
 #include "msg_menu.h"
+#include "names.h"
 #include "convo_extra.h"
 #include "msg_delete.h"
 #include "protocol2.h"
@@ -377,7 +378,7 @@ static void DrawCounter(void)
 	const Char *t = FldGetTextPtr(field);
 	UInt16 limit = gAppConv.type == VM_CONV_CHANNEL ? VM_MAX_CHANNEL_TEXT : VM_MAX_DM_TEXT;
 	UInt8 utf8[VM_MAX_DM_TEXT + 4];
-	UInt16 used = t ? TxtPalmToUtf8(t, StrLen(t), utf8, sizeof(utf8)) : 0;
+	UInt16 used = t ? NamesTextToUtf8(t, StrLen(t), utf8, sizeof(utf8)) : 0;
 	RectangleType r;
 	Char buf[12];
 	FontID old = FntSetFont(vmSmallFont);
@@ -488,7 +489,7 @@ static void Send(FormType *form)
 
 	if (!t || !*t)
 		return;
-	if (TxtPalmToUtf8(t, StrLen(t), utf8, limit) == 0) {
+	if (NamesTextToUtf8(t, StrLen(t), utf8, limit) == 0) {
 		StrPrintF(msg, "That's over the %u-byte limit.", limit);
 		FrmCustomAlert(SettingsErrorAlert, msg, "", "");
 		return;

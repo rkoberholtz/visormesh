@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Fixed
 
 - Emoji show on the writing lines, in the lists of names, in name fields and in the titles of conversations and contacts. Those used Palm's own font, which drew other characters for them.
+- A mention or reaction to someone whose name the Visor can't show exactly, such as one with an emoji it has no picture for, is sent with their real name, so their app knows it's for them. Mentions of your own name are noticed in the same way.
 - Control characters in a received message are left out instead of showing as boxes.
 
 ## [0.8.0] - 2026-12-31

@@ -3,6 +3,7 @@
 #include "protocol.h"
 #include "session.h"
 #include "contacts.h"
+#include "names.h"
 #include "ui/text.h"
 
 /* In the second code segment: see sections.h for the rules. */
@@ -101,6 +102,7 @@ static Err AddContact(const VmContact *c, void *ctx)
 
 	if (!h)
 		return DmGetLastErr();
+	NamesNote((const UInt8 *)copy.name, StrLen(copy.name), false);
 	TxtUtf8NameToPalm(copy.name, sizeof(copy.name));
 	DmWrite(MemHandleLock(h), 0, &copy, sizeof(VmContact));
 	MemHandleUnlock(h);
@@ -143,6 +145,7 @@ static Err UpsertContact(const VmContact *c, void *ctx)
 	VmContact copy = *c;
 	MemHandle h;
 
+	NamesNote((const UInt8 *)copy.name, StrLen(copy.name), false);
 	TxtUtf8NameToPalm(copy.name, sizeof(copy.name));
 	for (i = 0; i < n; i++) {
 		h = DmQueryRecord(gDb, i);

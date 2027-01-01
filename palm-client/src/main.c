@@ -7,6 +7,7 @@
 #include "channels.h"
 #include "messages.h"
 #include "reactions.h"
+#include "names.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -474,6 +475,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		ChannelsClose();
 		MessagesClose();
 		ReactionsClose();
+		NamesClose();
 		UiFontRelease();
 		ShotCancel();
 		BgSetAppOpen(false);

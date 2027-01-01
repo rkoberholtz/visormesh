@@ -6,6 +6,7 @@
 #include "channels.h"
 #include "messages.h"
 #include "reactions.h"
+#include "names.h"
 #include "mutes.h"
 #include "convos.h"
 #include "resources.h"
@@ -345,6 +346,7 @@ UInt16 BgCheckRun(void)
 	ChannelsClose();
 	MessagesClose();
 	ReactionsClose();
+	NamesClose();
 	return kinds;
 }
 

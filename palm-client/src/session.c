@@ -21,6 +21,7 @@
 #include "scopes.h"
 #include "rxpath.h"
 #include "reactions.h"
+#include "names.h"
 #include "reaction_fmt.h"
 #include "protocol2.h"
 #include "packets_form.h"
@@ -53,6 +54,7 @@ static Boolean gMsgWaiting = false;
 static UInt16  gChanged = 0;
 static VmDeviceInfo gDevice;
 static VmSelfInfo gSelf;
+static UInt8      gSelfUtf8[VM_NAME_SIZE + 1];   /* our name as the radio has it, for mentions of it */
 
 /*
  * Received bytes not yet fed to the decoder. Kept across calls because one
@@ -336,8 +338,10 @@ static Err StartApp(void)
 	err = Request(frame, len, VM_RESP_SELF_INFO, 1);
 	if (err == errNone && !VmParseSelfInfo(gDecoder.payload, gDecoder.len, &gSelf))
 		err = vmErrBadReply;
-	if (err == errNone)
+	if (err == errNone) {
+		StrNCopy((Char *)gSelfUtf8, gSelf.name, sizeof(gSelfUtf8) - 1);
 		TxtUtf8NameToPalm(gSelf.name, sizeof(gSelf.name));
+	}
 	return err;
 }
 
@@ -821,9 +825,8 @@ static Boolean MentionsUs(const VmMessage *m)
 		return false;
 	tag[0] = '@';
 	tag[1] = '[';
-	n = TxtPalmToUtf8(gSelf.name, StrLen(gSelf.name), tag + 2, VM_NAME_SIZE);
-	if (n == 0)
-		return false;
+	n = StrLen((const Char *)gSelfUtf8);
+	MemMove(tag + 2, gSelfUtf8, n);
 	tag[2 + n] = ']';
 	n += 3;
 	for (i = 0; i + n <= m->textLen; i++)
@@ -963,6 +966,8 @@ Err SessionSyncMessages(void)
 		}
 		if (BlocksMessage(&m))
 			continue;           /* blocked (blocks.h): dropped, reactions too */
+		if (m.isChannel && !cut)
+			NamesNote(m.text, TxtSplitSender((const Char *)m.text, m.textLen), true);
 		if (!cut && ReactionsTake(&m, SessionNow())) {
 			gChanged |= VM_CHANGED_MESSAGES;
 			continue;
@@ -1104,7 +1109,7 @@ static Err SendRecord(UInt16 index)
 	if (!hdr)
 		return dmErrIndexOutOfRange;
 	h = *hdr;
-	n = TxtPalmToUtf8((const Char *)(hdr + 1), hdr->textLen, utf8,
+	n = NamesTextToUtf8((const Char *)(hdr + 1), hdr->textLen, utf8,
 	                  h.conv.type == VM_CONV_CHANNEL ? VM_MAX_CHANNEL_TEXT : VM_MAX_DM_TEXT);
 	MessagesRelease(index);
 	if (n == 0) {
@@ -1254,7 +1259,7 @@ Err SessionSendReaction(const VmConv *conv, const UInt8 *hash, const Char *targe
 		return serErrNotOpen;
 	emojiLen = TxtPalmToUtf8(&glyph, 1, emoji, sizeof(emoji));
 	if (channel)
-		nameLen = TxtPalmToUtf8(target, StrLen(target), name, sizeof(name));
+		nameLen = NamesToUtf8(target, name, sizeof(name));
 	n = VmReactBuild(channel, name, nameLen, emoji, emojiLen, hash, text,
 	                 channel ? VM_MAX_CHANNEL_TEXT : VM_MAX_DM_TEXT);
 	if (n == 0 || emojiLen == 0 || (channel && nameLen == 0))

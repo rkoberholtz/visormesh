@@ -3,6 +3,7 @@
 #include "channels.h"
 #include "reaction_fmt.h"
 #include "rxpath.h"
+#include "names.h"
 #include "ui/text.h"
 #include "ui/glyphs.h"
 #include "reactions.h"
@@ -211,7 +212,7 @@ Boolean MessageHash(UInt16 index, UInt8 *hash)
 	if (!h)
 		return false;
 	len = h->textLen;
-	n = TxtPalmToUtf8((const Char *)(h + 1), len, utf8, sizeof(utf8));
+	n = NamesTextToUtf8((const Char *)(h + 1), len, utf8, sizeof(utf8));      /* as it was sent */
 	channel = h->conv.type == VM_CONV_CHANNEL;
 	ts = h->timestamp;
 	MessagesRelease(index);
