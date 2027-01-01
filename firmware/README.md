@@ -1,8 +1,12 @@
-# Firmware
+# Radio firmware
 
-## meshcore-xiao-nrf52-uart-companion.patch
+The radio runs MeshCore's companion firmware with a small patch. Normally the companion talks over USB or Bluetooth, and the Visor can't use either. The patch makes it talk on the XIAO's serial pins as well: D6 (TX) and D7 (RX), at 115200 8N1.
 
-Adds a `Xiao_nrf52_companion_radio_uart` PlatformIO env to MeshCore. It runs the companion protocol on the XIAO nRF52840's hardware UART, D6 (TX, P1.11) / D7 (RX, P1.12), at 115200 8N1, for the Visor. It also keeps the USB link (`ENABLE_USB_INTERFACE`) for bench testing and setup with meshcore-cli or the MeshCore app. I2C moves to unused internal pins 16/17.
+USB still works, so you can set the radio up with meshcore-cli or the MeshCore app.
+
+## Build and flash it
+
+You need PlatformIO. Plug the XIAO into USB, then:
 
 ```sh
 cd firmware
@@ -12,15 +16,23 @@ make MESHCORE_URL=~/Code_Repo/MeshCore-Stock   # clone from a local checkout ins
 make upload UPLOAD_PORT=/dev/cu.usbmodemXXXX   # pick the port explicitly
 ```
 
-The patch is generated against MeshCore `a366955c` (2026-09-30), pinned as `MESHCORE_REF` in the `Makefile`. `meshcore/` is a git-ignored build checkout.
+To check that it worked, ask the radio for its details. It should answer with a DEVICE_INFO frame:
+
+```sh
+tools/companion_query.py /dev/cu.usbmodemXXXX
+```
+
+This has been tested on the SB-LoRa board's XIAO, over USB and over D6/D7, with MeshCore v1.17.1.
+
+## About the patch
+
+`meshcore-xiao-nrf52-uart-companion.patch` adds a PlatformIO environment called `Xiao_nrf52_companion_radio_uart`. It's made for MeshCore `a366955c` (2026-09-30), which the `Makefile` pins as `MESHCORE_REF`. The build uses its own copy of MeshCore in `meshcore/`, which git ignores.
+
+D6 and D7 are P1.11 and P1.12. MeshCore normally uses them for I2C, so the patch moves I2C to the unused internal pins 16 and 17. USB stays on through `ENABLE_USB_INTERFACE`.
 
 I2C is moved off D6/D7 with `build_unflags`. A `-U` flag in `build_flags` doesn't work under PlatformIO: it collects `-D` defines together and emits `-U` after them, which erases the new value too.
 
-On Apple Silicon without Rosetta, the nRF52 platform's default GCC 7.2.1 (x86_64-only) won't run. The Makefile pins PlatformIO's native GCC 14.2.1 for the build checkout instead (`TOOLCHAIN_PIN`). Stock MeshCore nRF52 releases use GCC 7, so treat GCC 14 builds as untested until they've run on hardware.
-
-Verified: builds cleanly (RAM 60.8%, flash 54.0%); the compile flags show `PIN_WIRE_SCL=16`, `PIN_WIRE_SDA=17`, `SERIAL_TX=D6`, `SERIAL_RX=D7`.
-
-Verified on hardware (2026-11-01): flashed to the SB-LoRa XIAO (serial `87F2365FB1415308`). Over USB it answers `CMD_DEVICE_QUERY` with DEVICE_INFO: MeshCore v1.17.1, "Seeed Xiao-nrf52". Over an FT232R USB-TTL adapter on D6 (TX) / D7 (RX) at 115200 8N1 it returns the identical DEVICE_INFO frame.
+On Apple Silicon without Rosetta, the nRF52 platform's default GCC 7.2.1 (x86_64-only) won't run. The Makefile pins PlatformIO's native GCC 14.2.1 for the build checkout instead (`TOOLCHAIN_PIN`). Stock MeshCore nRF52 releases use GCC 7, but the GCC 14 build is the one running on the SB-LoRa board.
 
 ## tools/companion_query.py
 

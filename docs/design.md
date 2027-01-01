@@ -1,53 +1,54 @@
 # Design notes
 
-Decisions and background carried over from the original planning conversation (claude.ai, October 2026).
+This page explains how VisorMesh works and why it's built this way. The details of the current board are in its own [design notes](../hardware/sb-lora/rev2/design-notes.md).
 
-## Target device
+## The Visor is a terminal
 
-- Handspring **Visor Neo**, Palm OS **3.5.2H3.0** (Handspring 3.5 build), DragonBall VZ at 33 MHz, 8 MB RAM, runs on 2x AAA. USB HotSync cradle (no serial cradle).
-- No BLE or WiFi. The radio is never powered from the AAAs: an SX1262 at 22 dBm TX draws over 100 mA.
+The Visor doesn't do any mesh networking itself. A separate radio runs MeshCore's companion firmware and handles LoRa, routing and encryption. The Visor shows your messages and sends the radio commands.
 
-## Architecture
+There are two reasons. MeshCore's Ed25519 and X25519 encryption would be painfully slow on the Visor's processor, a 33 MHz DragonBall VZ. And the radio has to keep listening while the Visor sleeps.
 
-The Visor is a dumb terminal for a MeshCore companion radio. Running Ed25519/X25519 on a 16 to 33 MHz DragonBall would be painfully slow. The companion protocol is simple byte framing, which the Visor handles easily.
+The companion protocol suits this well. It's only small frames of bytes over a serial link, which the Visor handles easily.
 
-### Companion protocol (serial)
+## Power
 
-- 115200 8N1. The radio is the server and the Visor app is the client.
-- Radio → app frames start with `0x3E` (`>`). App → radio frames start with `0x3C` (`<`). Each is followed by a 2-byte little-endian length.
-- `MAX_FRAME_SIZE` = 172 bytes.
-- Minimal client command set: `APP_START`, `GET_CONTACTS`, `SYNC_NEXT_MESSAGE`, `SEND_TXT_MSG`, the channel-message equivalents, and handling of the `0x8x` push codes.
-- First bring-up probe: `CMD_DEVICE_QUERY` = `<` + len + `0x16 0x03`, expect a `>`-framed DEVICE_INFO reply.
-- Reference: Companion Radio Protocol page on the eastmesh wiki.
+The Visor Neo runs on two AAA batteries. An SX1262 draws over 100 mA when it transmits at 22 dBm, so the radio never runs from them. It has its own LiPo on the module, charged through the XIAO's USB-C port.
 
-## Transport options considered
+The Visor can sleep whenever it likes. The radio holds messages until the app asks for them, so when the Visor wakes, the app fetches messages until there are none left.
 
-1. **Cradle-connector serial**: 3.3 V TTL UART, no level shifter needed. Requires companion firmware on a hardware UART instead of USB-CDC, since the Visor can't be a USB host. Verify the pinout with a scope first, because sources disagree. Don't wire the HotSync line.
-2. **Raw IR (SIR)**: `SrmOpen(serPortIrPort, ...)` paired with an MCP2120 and a TFDU transceiver on the radio. Needs line of sight.
-3. **Intel/Xircom SpringPort Wireless Ethernet** (802.11b) to a WiFi companion on TCP 4000. Rare module and WEP-era, so a stunt rather than a daily driver.
-4. **Custom Springboard LoRa module**: **chosen**, now the SB-LoRa board. The Palm-side protocol code is the same as option 1. Only the transport routines differ.
+## How the Visor reaches the radio
 
-## SB-LoRa module (hardware/sb-lora)
+Everything above the link itself is the same whichever way the radio is connected. `palm-client/src/transport.h` is the interface, and there are two versions of it:
 
-This describes rev 1. Rev 2 replaces the SPI bridge with a UART on the bus, which the app now drives instead: see `hardware/sb-lora/rev2/README.md`.
+- **Slot:** the SB-LoRa module. Its UART sits on the Springboard bus, so the app reads and writes it like memory, with an interrupt when data arrives.
+- **USB or Serial:** the Visor's cradle, through Palm OS's Serial Manager. The Visor can't be a USB host, so over USB it needs a bridge program on a Mac between it and the radio.
 
-- XIAO nRF52840 + Wio-SX1262 stack on 1x7 pin headers, running MeshCore companion firmware with the UART on D6 (TX) / D7 (RX). See `firmware/`.
-- The Visor reaches it through bus-SPI (springSD-style CS0/CS1 latch trick) into an **SC16IS740** SPI-UART bridge. A 14.7456 MHz crystal gives 115200 baud (DLL=8).
-- Power is isolated: only the SN74LVC1T45s span the Visor and XIAO supplies. The LiPo is soldered to the XIAO BAT pads and charged by the XIAO over USB-C.
-- VDOCK charging sits behind JP1, which is left **open**.
-- There's no module ROM in v0.1, so the client installs to RAM.
-- The springSD v1.1 connector footprint and bus routines (Dmitry Grinberg) are the basis for J1 and the 68k bus code.
+Two other ideas were considered and dropped. Infrared would have needed line of sight to the radio. The Intel/Xircom SpringPort Wireless Ethernet module could have reached a radio over Wi-Fi, but it's rare and dates from the WEP era.
 
-## Palm client plans
+## The companion protocol
 
-- Toolchain: prc-tools (m68k gcc) or CodeWarrior, Palm OS 3.5 SDK, plus Handspring HsExt headers for Springboard notifications.
-- Use the New Serial Manager (`Srm*`) for cradle and IR. Use `SrmReceiveWindowOpen/Close` for zero-copy parsing, and `SrmSetWakeupHandler` + `SrmPrimeWakeupHandler(portId, 3)` to wake on the frame header.
-- On SB-LoRa, the transport is the bus-SPI routines driving the SC16IS740 (IRQ* on the Springboard interrupt line). Put the SC16IS740 to sleep (IER bit 4) when idle to stay under the 100 µA standby limit.
-- Power model: let the Visor sleep. The companion queues messages, and on wake the client drains with `SYNC_NEXT_MESSAGE` until NO_MORE_MESSAGES.
-- Store contacts and messages in Palm databases, not the heap. Set the backup bit so HotSync keeps a copy.
-- Develop in POSE with a Visor ROM matching 3.5.2H3 (Platinum/Prism or Neo/Pro profile matching the unit). POSE can bridge its serial port to a real companion board, but it can't emulate the Springboard module.
-- Install: HotSync (Palm Desktop 4.x in an XP VM, or `pilot-xfer -p /dev/ttyUSB1 -i visormesh.prc` on Linux), or the user's Springboard CF adapter if its ROM has an installer. The CF adapter and SB-LoRa share the single slot.
+The link runs at 115200 8N1. The radio is the server and the app is the client.
 
-## Future (v0.2 ideas)
+Each frame starts with one byte for its direction, followed by a 2-byte little-endian length. Frames from the radio start with `>` (`0x3E`), and frames from the app start with `<` (`0x3C`). The contents can be up to 172 bytes (`MAX_FRAME_SIZE`).
 
-- Small flash on CS0 with a module ROM header, so the client auto-launches on insert with no install step.
+A good first test of any link is `CMD_DEVICE_QUERY`, which is `<`, the length, then `0x16 0x03`. The radio should answer with DEVICE_INFO. Besides answering commands, the radio sends its own notices, with codes of `0x80` and up, when something happens.
+
+The 68k processor is big-endian and the protocol is little-endian, so `protocol.c` puts numbers together byte by byte.
+
+## The module
+
+The XIAO and the Wio-SX1262 sit on a board of our own, SB-LoRa. Beside them are a flash chip and the UART.
+
+The flash holds a small installer, VisorMesh and the world map. When you plug the module in, the installer copies VisorMesh to the Visor if it's missing or older, and opens it. The app then runs from the Visor's own memory. It can't run from the module, because its interrupt handler would disappear when you pulled the module out, and the Visor would reset.
+
+The slot and the XIAO have separate power supplies, and only level translators connect the two sides. Neither can feed power into the other. The board can also be set up to charge through the slot's VDOCK pin, but that jumper (JP1) is left open.
+
+Rev 1 worked differently. It had no flash, and reached the radio through an SC16IS740 bridge chip over SPI, using a bus trick and a connector footprint from Dmitry Grinberg's springSD. Version 0.2 was the last app to support it. The [rev 1 README](../hardware/sb-lora/rev1/README.md) describes that board.
+
+## The app
+
+The app is written in C for Palm OS 3.5, built with GCC 2.95 and PilRC. It keeps contacts, channels and messages in Palm databases, so they survive a restart.
+
+Palm OS limits each piece of program code to 32 KB, so the app is split into several segments. `palm-client/src/sections.h` has the rules for what goes where.
+
+The target is the Visor Neo with Palm OS 3.5.2H3.0 and 8 MB of memory.
