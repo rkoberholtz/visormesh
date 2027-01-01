@@ -1,6 +1,6 @@
 # VisorMesh
 
-VisorMesh turns a Handspring Visor, a Palm OS handheld from around 2000, into a [MeshCore](https://github.com/meshcore-dev/MeshCore) companion. You read and write messages on the Visor with a stylus, and a LoRa radio in its Springboard slot puts them on the mesh.
+VisorMesh turns a Handspring Visor, a Palm OS handheld from around 2000, into a full [MeshCore](https://github.com/meshcore-dev/MeshCore) companion. The UI takes inspiration from the [MeshTerm](https://meshterm.net) project, and lets you use the Visor's stylus to interact. The SB-LoRa module, also part of this project, connects the Visor directly to the Mesh.
 
 <img src="docs/images/visor-module.jpg" width="420" alt="VisorMesh running on a Visor Neo, online through the radio module in its Springboard slot">
 
@@ -41,7 +41,7 @@ The [user guide](docs/guide.md) goes through every screen. Some of its pictures 
 
 The app works, and I use it on a Visor Neo with the first finished module. The module loads the app onto the Visor by itself, connects to the radio, and sends and receives messages.
 
-The case is still a draft. I've printed a lid, but the fit in the Visor isn't confirmed. How long the module runs on a charge hasn't been measured yet.
+The case is still a draft. I've printed a version of it, but there are some tweaks in the works. I also don't yet have the final battery in place and am using a temporary pack until one that fits my case design arrives.
 
 The [progress log](docs/progress.md) has the full history.
 
@@ -53,13 +53,13 @@ The [progress log](docs/progress.md) has the full history.
 
 You can try the app before building a module. Put the Visor in its USB cradle, and a [small bridge program](palm-client/README.md) on a Mac connects it to the radio.
 
-The radio has its own battery and does all the LoRa work, routing and encryption. It stays on the mesh while the Visor sleeps, and holds your messages until the Visor wakes up and asks for them.
+The radio has its own battery and does all the LoRa work. It will stay connected to the mesh while the Visor sleeps and hold the messages for the Visor to pull when it's woken up.
 
 ## Getting it onto the Visor
 
 Download `visormesh-<version>.prc` from the [latest release](https://github.com/rkoberholtz/visormesh/releases/latest) and install it over HotSync, like any Palm app.
 
-If you've built the module, install `VMUpdater-<version>.prc` too. Run it once with the module in the slot and it writes the app to the module's memory. From then on, plugging the module into a Visor installs VisorMesh and opens it.
+If you've built the module, install `VMUpdater-<version>.prc` too. Run it once with the module in the slot and it will write the app to the module's memory. From then on, plugging the module into a Visor installs VisorMesh and opens it.
 
 To build the app yourself, see the [app's README](palm-client/README.md#build).
 
@@ -67,7 +67,7 @@ To build the app yourself, see the [app's README](palm-client/README.md#build).
 
 The module comes with a basic world map: coasts, borders and cities, plus main roads and rivers in the lower 48 states and southern Canada.
 
-For streets, you make a map of your own area with the Map Picker. It runs on macOS, Windows and Linux, and only needs Python 3:
+For streets, you will need to make a map of your own area with the Map Picker. It runs on macOS, Windows and Linux, and only needs Python 3:
 
 ```sh
 cd palm-client
