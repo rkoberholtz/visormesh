@@ -116,6 +116,8 @@ The world map comes with the module. A detailed map of your own area is made on 
 
 **Your own position:** Map > My Position... (also in Node's Options menu) sets where your radio is. Type the latitude and longitude, or use Tap on Map: zoom in first, then tap the place. The map shows it as a star. Tick **Send it in my adverts** only if you want others to see it: anyone on the mesh can, from the next advert you send. To remove your position, empty both fields.
 
+![My Position: latitude, longitude and whether adverts carry it](images/screen-position.png)
+
 ## Radio tools
 
 | Radio Stats | Heard Packets |
