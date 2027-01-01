@@ -81,7 +81,6 @@ static Line   *gLines = NULL;
 static UInt16  gCount = 0;
 static UInt16  gShow = MAX_MSGS;    /* messages shown (the newest) */
 static RowList gList;
-static Char    gTitle[VM_NAME_SIZE + 2];
 static Coord   gTitleEnd;       /* where the title's tab ends */
 static UInt8   gShownState;     /* what DrawStatus showed: ConnState() */
 static UInt32  gFound = 0;          /* unique ID of the message a search opened this at: its time is marked */
@@ -405,7 +404,7 @@ static void DrawStatus(void)
 	gShownState = ConnState();
 	TitleConnState("");
 	if (over)
-		FrmCopyTitle(FrmGetActiveForm(), gTitle);
+		TitleNameDraw(FrmGetActiveForm(), true);
 }
 
 /* The oldest unread message of this conversation, or NO_NEW. */
@@ -685,6 +684,7 @@ static Boolean Hold(UInt16 row, const RectangleType *b, void *ctx)
 Boolean ConvoFormHandleEvent(EventType *event)
 {
 	FormType *form = FrmGetActiveForm();
+	Char name[VM_NAME_SIZE];
 	Int16 tapped = -1;
 
 	switch (event->eType) {
@@ -697,9 +697,8 @@ Boolean ConvoFormHandleEvent(EventType *event)
 			if (!AllocLines())
 				return false;
 		}
-		ConvName(&gAppConv, gTitle, VM_NAME_SIZE);
-		gTitleEnd = TitleFit(gTitle);
-		FrmCopyTitle(form, gTitle);
+		ConvName(&gAppConv, name, sizeof(name));
+		gTitleEnd = TitleName(form, name, true);
 		TitleStatusReset();
 		UiFieldSetFont(form, ConvoField);
 		RowListInit(&gList, ConvoGadget, ConvoScroll, LINE_H, DrawLine, NULL, NULL);
@@ -710,6 +709,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		RowListSetCount(&gList, gCount);
 		ScrollToNew();
 		FrmDrawForm(form);
+		TitleNameDraw(form, false);
 		RowListDraw(&gList);
 		DrawCounter();
 		DrawStatus();
@@ -732,6 +732,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		if (event->data.frmUpdate.updateCode == frmRedrawUpdateCode) {
 			/* e.g. after the on-screen keyboard: redraw everything, not just the transcript */
 			FrmDrawForm(form);
+			TitleNameDraw(form, false);
 			RowListDraw(&gList);
 			DrawCounter();
 			TitleStatusReset();

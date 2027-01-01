@@ -59,6 +59,8 @@ static Boolean IsEmoji(UInt16 c)
 {
 	UInt16 i;
 
+	if (c == (UInt8)GLYPH_EMOJI)
+		return 1;                        /* the plain smiley, for those without a picture */
 	for (i = 0; i < VM_EMOJI_CPS; i++)
 		if (gEmojiGlyphs[i] == c)
 			return 1;

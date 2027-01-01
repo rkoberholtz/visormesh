@@ -18,6 +18,7 @@
 #include "contacts_form.h"
 #include "heard.h"
 #include "app.h"
+#include "ui/title.h"
 #include "ui/draw.h"
 #include "ui/text.h"
 #include "ui/rowlist.h"
@@ -55,7 +56,6 @@ static VmContact gContact;
 static VmHeard   gHist[MAX_HIST];
 static UInt16    gHistCount;
 static RowList   gList;
-static Char      gTitle[VM_NAME_SIZE + 2];
 
 void ContactFormOpen(const VmContact *c)
 {
@@ -413,12 +413,11 @@ Boolean ContactFormHandleEvent(EventType *event)
 
 	switch (event->eType) {
 	case frmOpenEvent:
-		StrNCopy(gTitle, gContact.name, VM_NAME_SIZE - 1);
-		gTitle[VM_NAME_SIZE - 1] = 0;
-		FrmCopyTitle(form, gTitle);
+		TitleName(form, gContact.name, false);
 		RowListInit(&gList, ContactGadget, ContactScroll, VM_ROW_H, DrawRow, NULL, NULL);
 		Load();
 		FrmDrawForm(form);
+		TitleNameDraw(form, false);
 		ShowButtons(form);
 		RowListDraw(&gList);
 		return true;
@@ -426,6 +425,7 @@ Boolean ContactFormHandleEvent(EventType *event)
 	case frmUpdateEvent:
 		if (event->data.frmUpdate.updateCode == frmRedrawUpdateCode) {
 			FrmDrawForm(form);
+			TitleNameDraw(form, false);
 			ShowButtons(form);
 		}
 		Load();

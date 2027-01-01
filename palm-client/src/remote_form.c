@@ -9,6 +9,7 @@
 #include "session.h"
 #include "contact_form.h"
 #include "remote.h"
+#include "ui/title.h"
 #include "ui/draw.h"
 #include "ui/rowlist.h"
 #include "remote_form.h"
@@ -24,7 +25,6 @@ static void PickCommand(FormType *form) VM_SECT3;
 #define READ_SETTINGS "get name|get radio|get tx|get repeat|get advert.interval|get flood.advert.interval|get flood.max|get path.hash.mode|ver|clock"
 
 static RowList gList;
-static Char    gTitle[VM_NAME_SIZE + 2];
 
 static void *GetObject(FormType *form, UInt16 id)
 {
@@ -113,12 +113,11 @@ Boolean RemoteFormHandleEvent(EventType *event)
 
 	switch (event->eType) {
 	case frmOpenEvent:
-		StrNCopy(gTitle, RemoteTarget()->name, VM_NAME_SIZE - 1);
-		gTitle[VM_NAME_SIZE - 1] = 0;
-		FrmCopyTitle(form, gTitle);
+		TitleName(form, RemoteTarget()->name, false);
 		RowListInit(&gList, RemoteGadget, RemoteScroll, VM_ROW_H, DrawRow, NULL, NULL);
 		Reload(false);
 		FrmDrawForm(form);
+		TitleNameDraw(form, false);
 		RowListDraw(&gList);
 		FrmSetFocus(form, FrmGetObjectIndex(form, RemoteField));
 		if (RemoteLineCount() == 0) {
@@ -131,8 +130,10 @@ Boolean RemoteFormHandleEvent(EventType *event)
 		return true;
 
 	case frmUpdateEvent:
-		if (event->data.frmUpdate.updateCode == frmRedrawUpdateCode)
+		if (event->data.frmUpdate.updateCode == frmRedrawUpdateCode) {
 			FrmDrawForm(form);
+			TitleNameDraw(form, false);
+		}
 		Reload(true);
 		return true;
 

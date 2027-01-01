@@ -247,7 +247,7 @@ UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
 			if (cp == 0x200D)
 				joined = emoji;
 			else if (c) {
-				emoji = c == GLYPH_EMOJI || EmojiCodepoint((UInt8)c) != 0;
+				emoji = TxtIsEmoji(c);
 				joined = 0;
 			}
 		}
@@ -294,6 +294,56 @@ Boolean TxtIsSymbol(Char c)
 	UInt8 u = (UInt8)c;
 
 	return (u >= 0x7F && u < 0xA0) || (u < ' ' && u != 0 && u != '\t' && u != '\n' && u != '\r');
+}
+
+Boolean TxtIsEmoji(Char c)
+{
+	return c == GLYPH_EMOJI || EmojiCodepoint((UInt8)c) != 0;
+}
+
+#define ELLIPSIS ((Char)0x85)
+
+Int16 TxtTitle(const Char *name, Int16 maxW, TxtWidthFn text, TxtWidthFn emoji, Char *out, UInt16 size,
+               TxtMark *marks, UInt16 max, UInt16 *count)
+{
+	Int16 space = text(' '), dots = text(ELLIPSIS), w, x = 0, endX = 0;
+	UInt16 n = 0, chars, k, end = 0, endMarks = 0;
+
+	*count = 0;
+	/* end: the last place the ellipsis would fit, should the rest not */
+	for (; *name; name++) {
+		if (x + dots <= maxW && n + 2 <= size) {
+			end = n;
+			endX = x;
+			endMarks = *count;
+		}
+		if (TxtIsEmoji(*name)) {
+			w = emoji(*name);
+			chars = (UInt16)((w + space - 1) / space);
+		} else {
+			w = text(*name);
+			chars = 1;
+		}
+		if (x + (TxtIsEmoji(*name) ? (Int16)chars * space : w) > maxW || n + chars + 1 > size ||
+		    (TxtIsEmoji(*name) && *count == max)) {
+			out[end] = ELLIPSIS;
+			out[end + 1] = 0;
+			*count = endMarks;
+			return endX + dots;
+		}
+		if (TxtIsEmoji(*name)) {
+			marks[*count].c = *name;
+			marks[(*count)++].x = x + ((Int16)chars * space - w) / 2;
+			for (k = 0; k < chars; k++)
+				out[n++] = ' ';
+			x += (Int16)chars * space;
+		} else {
+			out[n++] = *name;
+			x += w;
+		}
+	}
+	out[n] = 0;
+	return x;
 }
 
 /* One emoji of a name, or its country's two letters for a flag: what one or two GLYPH_EMOJI stood for. */

@@ -232,6 +232,39 @@ static void test_same_name(void)
 	CHECK(!TxtSameName(flag, "B") && !TxtSameName(flag, "BU") && !TxtSameName(duck, was));
 }
 
+static Int16 W5(Char c) { return c == ' ' ? 2 : 5; }
+static Int16 W9(Char c) { (void)c; return 9; }
+
+/* Titles: the system's letters 5 px wide and spaces 2, emoji 9 */
+static void test_title(void)
+{
+	static const char duck[] = { 'B', 'o', GLYPH_DUCK, 'b', GLYPH_EMOJI, 0 }, ducks[] = { GLYPH_DUCK, GLYPH_DUCK, GLYPH_DUCK, 0 };
+	char out[20];
+	TxtMark m[4];
+	UInt16 n, i, k, size;
+	Int16 w, maxW, used;
+
+	CHECK(TxtTitle("Bob", 15, W5, W9, out, sizeof(out), m, 4, &n) == 15 && n == 0 && strcmp(out, "Bob") == 0);
+	CHECK(TxtTitle("Bobby", 24, W5, W9, out, sizeof(out), m, 4, &n) == 20 && strcmp(out, "Bob\x85") == 0);
+	CHECK(TxtTitle("", 24, W5, W9, out, sizeof(out), m, 4, &n) == 0 && out[0] == 0);
+	/* 5 spaces, 10 px, for 9 px of emoji */
+	CHECK(TxtTitle(duck, 100, W5, W9, out, sizeof(out), m, 4, &n) == 35 && strcmp(out, "Bo     b     ") == 0);
+	CHECK(n == 2 && m[0].c == GLYPH_DUCK && m[0].x == 10 && m[1].c == GLYPH_EMOJI && m[1].x == 25);
+	/* every width, room and number of marks: what's drawn stays inside, and each mark over spaces */
+	for (maxW = 5; maxW < 40; maxW++)
+		for (size = 2; size <= sizeof(out); size++)
+			for (i = 0; i < 2; i++) {
+				const char *s = i ? ducks : duck;
+
+				memset(out, 'x', sizeof(out));
+				w = TxtTitle(s, maxW, W5, W9, out, size, m, 2, &n);
+				CHECK(strlen(out) < size && w <= maxW && n <= 2);
+				for (used = 0, k = 0; out[k]; k++)
+					used += W5(out[k]);
+				CHECK(used == w && (n == 0 || m[n - 1].x + 9 <= w));
+			}
+}
+
 static void test_to_utf8(void)
 {
 	UInt8 out[16];
@@ -260,6 +293,7 @@ int main(void)
 	test_utf8();
 	test_to_utf8();
 	test_emoji();
+	test_title();
 	test_same_name();
 	if (failures) {
 		printf("%d failure(s)\n", failures);

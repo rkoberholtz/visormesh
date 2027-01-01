@@ -3,10 +3,14 @@
 #include "session.h"
 #include "battery.h"
 #include "ui/draw.h"
+#include "ui/text.h"
 #include "ui/title.h"
 
 #define TITLE_PAD 8      /* the tab's width past its text */
-#define ELLIPSIS  ((Char)0x85)   /* chrHorizontalEllipsis (3.1 and later ROMs) */
+#define TITLE_X    3     /* where the system starts a title's text, */
+#define TITLE_BASE 11    /* and its baseline */
+#define NAME_SIZE  80    /* the titles' room in visormesh.rcp: an emoji takes several spaces */
+#define MARKS      16
 
 #define BATT_W    12      /* an 11 px body with room for the bar, and the terminal */
 #define BATT_H    7
@@ -15,7 +19,13 @@
 static void Status(const Char *text, UInt8 bar) VM_SECT3;
 static void DrawBattery(Coord x, Coord y, UInt8 bar) VM_SECT3;
 
-static Coord gLeft = 160;
+static Int16 BoldWidth(Char c) VM_SECT3;
+static Int16 EmojiWidth(Char c) VM_SECT3;
+
+static Coord   gLeft = 160;
+static Char    gName[NAME_SIZE];       /* the title, spaces for its emoji */
+static TxtMark gMarks[MARKS];
+static UInt16  gMarkCount;
 
 void TitleStatusReset(void)
 {
@@ -94,21 +104,45 @@ Boolean TitleStatusTapped(const EventType *event)
 	return true;
 }
 
-Coord TitleFit(Char *title)
+/* Widths in the font the system draws titles in, and the emoji's */
+static Int16 BoldWidth(Char c)
 {
-	FontID old = FntSetFont(vmSmallFont);
-	Int16 maxW = 158 - FntCharsWidth("connecting", 10) - 4 - TITLE_PAD;
-	Int16 w = maxW, len = StrLen(title);
-	Boolean fits;
+	FontID old = FntSetFont(boldFont);
+	Int16 w = FntCharWidth(c);
 
-	FntSetFont(boldFont);
-	if (FntCharsWidth(title, len) > maxW) {
-		w = maxW - FntCharWidth(ELLIPSIS);
-		FntCharsInWidth(title, &w, &len, &fits);
-		title[len++] = ELLIPSIS;
-		title[len] = 0;
-	}
-	w = FntCharsWidth(title, len) + TITLE_PAD;
 	FntSetFont(old);
 	return w;
+}
+
+static Int16 EmojiWidth(Char c)
+{
+	FontID old = FntSetFont(UiFieldFont());
+	Int16 w = FntCharWidth(c);
+
+	FntSetFont(old);
+	return w;
+}
+
+Coord TitleName(FormType *form, const Char *name, Boolean status)
+{
+	FontID old = FntSetFont(vmSmallFont);
+	Int16 maxW = (status ? 158 - FntCharsWidth("connecting", 10) - 4 : 160) - TITLE_PAD, w;
+
+	FntSetFont(old);
+	w = TxtTitle(name, maxW, BoldWidth, EmojiWidth, gName, sizeof(gName), gMarks, MARKS, &gMarkCount);
+	FrmCopyTitle(form, gName);
+	return w + TITLE_PAD;
+}
+
+void TitleNameDraw(FormType *form, Boolean text)
+{
+	FontID old;
+	UInt16 i;
+
+	if (text)
+		FrmCopyTitle(form, gName);
+	old = FntSetFont(UiFieldFont());
+	for (i = 0; i < gMarkCount; i++)
+		WinDrawInvertedChars(&gMarks[i].c, 1, TITLE_X + gMarks[i].x, TITLE_BASE - FntBaseLine());
+	FntSetFont(old);
 }

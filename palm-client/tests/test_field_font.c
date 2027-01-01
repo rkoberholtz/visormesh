@@ -55,7 +55,7 @@ int main(void)
 	CHECK(VmFieldFont(std, app, out, size) == size);
 	CHECK(W(out, 7) == W(std, 7) && W(out, 9) == W(std, 9) && W(out, 10) == W(std, 10) && W(out, 3) >= W(app, 3));
 	for (c = 0; c < 256; c++) {
-		for (emoji = 0, i = 0; i < VM_EMOJI_CPS; i++)
+		for (emoji = c == (UInt8)GLYPH_EMOJI, i = 0; i < VM_EMOJI_CPS; i++)
 			emoji |= gEmojiGlyphs[i] == c;
 		x = Draw(emoji ? app : std, c, a);
 		CHECK(c == 0 || Draw(out, c, b) == x);
@@ -69,7 +69,7 @@ int main(void)
 				same &= (a[r][x] == '#') == (b[r][x] == '#');
 		CHECK(c == 0 || same);
 	}
-	CHECK(n >= 42);
+	CHECK(n == 43);
 	CHECK(Draw(std, -1, a) == Draw(out, -1, b) && memcmp(a, b, sizeof(a)) == 0);
 	free(out);
 	free(std);

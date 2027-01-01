@@ -60,6 +60,25 @@ UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize) V
 /* True if c is one of the fonts' symbols or emoji: 0x7F-0x9F and the control characters but \t, \n and \r. */
 Boolean TxtIsSymbol(Char c) VM_SECT2;
 
+/* True if c is an emoji in the fonts, the plain smiley included. */
+Boolean TxtIsEmoji(Char c) VM_SECT2;
+
+/* An emoji in a title, x px from the start of its text. */
+typedef struct {
+	Char  c;
+	Int16 x;
+} TxtMark;
+
+/*
+ * A name for a title, which the system draws in its own font: each emoji
+ * becomes spaces at least as wide as it, and goes in marks to be drawn there.
+ * 'text' gives the system font's widths, 'emoji' the emoji's. Cut with an
+ * ellipsis (the system's, 0x85) to fit maxW px, size characters and max
+ * marks. Returns the width; *count is the number of marks.
+ */
+Int16 TxtTitle(const Char *name, Int16 maxW, TxtWidthFn text, TxtWidthFn emoji, Char *out, UInt16 size,
+               TxtMark *marks, UInt16 max, UInt16 *count) VM_SECT2;
+
 /*
  * True if the names (as the Visor has them) are the same. 'was' may have been
  * saved when the fonts had fewer emoji: a GLYPH_EMOJI in it matches any emoji,

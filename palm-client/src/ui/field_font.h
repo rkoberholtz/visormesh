@@ -9,7 +9,7 @@
 #include "../protocol.h"
 
 /*
- * Palm's font std with app's emoji glyphs (gEmojiGlyphs) in place of its own
+ * Palm's font std with app's emoji glyphs (gEmojiGlyphs, and the plain smiley) in place of its own
  * at those codes, on the same baseline. Both and out are NFNT resources as
  * the Visor has them (big-endian). Returns the size; out may be NULL to ask
  * for it. 0 if it's over outSize.

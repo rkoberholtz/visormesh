@@ -25,9 +25,13 @@ Coord   TitleStatusLeft(void) VM_SECT3;
 /* A tap on it while offline: queues Options > Connect. */
 Boolean TitleStatusTapped(const EventType *event) VM_SECT3;
 /*
- * Cuts title with an ellipsis so its tab ends before "connecting", which is
- * wider than the battery and "online"; returns where the tab ends.
+ * A name as the form's title, its emoji included: cut with an ellipsis to fit
+ * the screen, or with status so its tab ends before "connecting", which is
+ * wider than the battery and "online". Returns where the tab ends. Call it
+ * when the form opens, and TitleNameDraw each time the form has been drawn.
  */
-Coord   TitleFit(Char *title) VM_SECT3;
+Coord   TitleName(FormType *form, const Char *name, Boolean status) VM_SECT3;
+/* The name's emoji, which the system can't draw; with text, the title itself first. */
+void    TitleNameDraw(FormType *form, Boolean text) VM_SECT3;
 
 #endif
