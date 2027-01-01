@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
 ### Added
 
 - 30 more emoji have their own picture, 42 in all, chosen by what people use on the mesh: duck, eagle, bat, llama, beaver, shamrock, running shoe, laptop, weather, more faces and hands, and others. Similar ones share a picture. Messages already on the Visor keep their smileys.
