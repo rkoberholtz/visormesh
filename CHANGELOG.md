@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 
 - My Position, in Node's Options menu and the Map menu: sets the radio's own position, typed in or tapped on the map, and whether its adverts carry it. The Map shows it as a star.
