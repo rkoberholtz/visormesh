@@ -11,6 +11,8 @@
 #include "drafts.h"
 #include "outbox.h"
 #include "passwords.h"
+#include "batt_log.h"
+#include "batt_form.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -181,6 +183,7 @@ static Boolean AppHandleEvent(EventType *event)
 	case PacketsForm:     FrmSetEventHandler(form, PacketsFormHandleEvent);     break;
 	case TraceForm:       FrmSetEventHandler(form, TraceFormHandleEvent);       break;
 	case SearchForm:      FrmSetEventHandler(form, SearchFormHandleEvent);      break;
+	case BattForm:        FrmSetEventHandler(form, BattFormHandleEvent);        break;
 	case SketchForm:      FrmSetEventHandler(form, SketchFormHandleEvent);      break;
 	}
 	return true;
@@ -483,6 +486,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 		NamesClose();
 		DraftsClose();
 		PasswordsClose();
+		BattLogClose();
 		UiFontRelease();
 		ShotCancel();
 		BgSetAppOpen(false);

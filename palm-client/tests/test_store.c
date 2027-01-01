@@ -1,9 +1,10 @@
-/* Host-side tests for drafts, remembered passwords (src/store.c and its users). */
+/* Host-side tests for drafts, remembered passwords and battery readings (src/store.c and its users). */
 #include <PalmOS.h>
 #include "palm/dm_fake.h"
 #include "../src/channels.h"
 #include "../src/drafts.h"
 #include "../src/passwords.h"
+#include "../src/batt_log.h"
 
 static int failures;
 
@@ -116,10 +117,64 @@ static void Passwords(void)
 	CHECK(!PasswordGet(a, pw) && PasswordForget(a) && PasswordGet(b, pw) && gDmLocks == 0);
 }
 
+static void Battery(void)
+{
+	UInt8 node[6] = { 1, 2, 3, 4, 5, 6 };
+	VmBattSample s[VM_BATT_SAMPLES];
+	UInt16 n, i, lo, hi;
+	Int16 x, y, last = -1;
+	Char t[48];
+	UInt32 t0 = 1798000000UL, day = 86400;
+
+	CHECK(BattLogGet(node, s) == 0);
+	BattLogNote(node, 0, t0);               /* a board that can't measure */
+	CHECK(BattLogGet(node, s) == 0);
+	BattLogNote(node, 3900, t0);
+	BattLogNote(node, 3950, t0 + 60);       /* soon after: replaces it */
+	BattLogNote(node, 4100, t0 + 2 * day);
+	BattLogNote(node, 3610, t0 + day);      /* out of order, after a clock change */
+	BattLogClose();
+	n = BattLogGet(node, s);
+	CHECK(n == 3 && s[0].mv == 3950 && s[0].when == t0 + 60 && s[1].mv == 3610 && s[2].mv == 4100);
+	BattRange(s, n, &lo, &hi);
+	CHECK(lo == 3600 && hi == 4200);
+	BattPoint(s, n, 0, lo, hi, 120, 90, &x, &y);
+	CHECK(x == 0 && y > 0 && y < 89);
+	BattPoint(s, n, 2, lo, hi, 120, 90, &x, &y);
+	CHECK(x == 119);
+	BattSummary(t, s, n);
+	CHECK(strcmp(t, "3.61 to 4.10 V, 3 readings") == 0);
+	BattVolts(t, 4005);
+	CHECK(strcmp(t, "4.01") == 0);
+
+	/* full: the oldest go, in order, within the graph, however long the time */
+	for (i = 0; i < 200; i++)
+		BattLogNote(node, (UInt16)(3500 + i), t0 + (3 + i * 30UL) * day);
+	n = BattLogGet(node, s);
+	CHECK(n == VM_BATT_SAMPLES && s[n - 1].mv == 3699 && s[0].mv == 3699 - 63);
+	BattRange(s, n, &lo, &hi);
+	for (i = 0; i < n; i++) {
+		BattPoint(s, n, i, lo, hi, 120, 90, &x, &y);
+		CHECK(x >= last && x < 120 && y >= 0 && y < 90);
+		last = x;
+	}
+	BattLogNote(node, 3000, t0);            /* older than all it holds */
+	CHECK(BattLogGet(node, s) == VM_BATT_SAMPLES && s[0].mv == 3636);
+	/* one reading, or several the same: still a range */
+	s[0].mv = 65535;
+	BattRange(s, 1, &lo, &hi);
+	s[0].mv = 4000;
+	BattRange(s, 1, &lo, &hi);
+	BattPoint(s, 1, 0, lo, hi, 120, 90, &x, &y);
+	CHECK(hi - lo == 200 && x == 60 && y >= 0 && y < 90);
+	CHECK(gDmLocks == 0);
+}
+
 int main(void)
 {
 	Drafts();
 	Passwords();
+	Battery();
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;

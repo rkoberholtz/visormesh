@@ -7,6 +7,7 @@
 #include "app.h"
 #include "remote.h"
 #include "neigh.h"
+#include "batt_log.h"
 
 /* In an extra code segment (VM_SECT3): see sections.h for the rules. */
 static void AddLine(UInt8 kind, const Char *text, UInt16 len) VM_SECT3;
@@ -247,6 +248,7 @@ Boolean RemoteOnStatus(const UInt8 *frame, UInt16 len)
 
 	if (!VmParseStatus(frame, len, prefix, &s) || !Mine(prefix))
 		return false;
+	BattLogNote(prefix, s.battMv, SessionNow());
 	for (i = 0; i < VM_STATUS_LINES; i++) {
 		VmFormatStatusLine(&s, i, line);
 		AddText(VM_RL_INFO, line, StrLen(line));

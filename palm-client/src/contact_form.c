@@ -27,6 +27,7 @@
 #include "remote.h"
 #include "login_form.h"
 #include "passwords.h"
+#include "batt_form.h"
 #include "trace_form.h"
 #include "blocks.h"
 #include "beam.h"
@@ -294,6 +295,7 @@ Boolean ContactRemove(const VmContact *c)
 #define MORE_REMOVE  6
 #define MORE_SHARE   7
 #define MORE_FAV     8
+#define MORE_BATT    9
 #define MORE_FORGET  10
 #define MORE_X       84      /* as in visormesh.rcp */
 #define MORE_Y       60
@@ -312,6 +314,8 @@ static void More(FormType *form)
 	if (t == VM_ADV_TYPE_ROOM || t == VM_ADV_TYPE_REPEATER) {
 		items[n] = "Admin Console";
 		acts[n++] = MORE_CONSOLE;
+		items[n] = "Battery History";
+		acts[n++] = MORE_BATT;
 	}
 	items[n] = "Trace / Route";
 	acts[n++] = MORE_TRACE;
@@ -349,6 +353,9 @@ static void More(FormType *form)
 	case MORE_CONSOLE:
 		if (Connected() && (SessionIsLoggedIn(gContact.pubKey) || Login(form)))
 			RemoteOpen(&gContact);
+		break;
+	case MORE_BATT:
+		BattFormOpen(&gContact);
 		break;
 	case MORE_FORGET:
 		FrmCustomAlert(NoteAlert, PasswordForget(gContact.pubKey) ? "The password is forgotten. Login asks for it again."

@@ -327,6 +327,10 @@
 #define LoginOKButton         3604
 #define LoginCancelButton     3605
 
+/* Battery History (batt_form.c) */
+#define BattForm              3700
+#define BattDoneButton        3701
+
 #define OfflineSendAlert      2915
 #define WaitingAlert          2916
 

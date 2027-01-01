@@ -519,6 +519,16 @@ BEGIN
   GRAFFITISTATEINDICATOR AT (144 91)
 END
 
+/* A repeater's battery voltage over time (batt_form.c) */
+FORM ID BattForm AT (0 0 160 160)
+NOFRAME
+USABLE
+MENUID MainMenuBar
+BEGIN
+  TITLE "                                                                               "
+  BUTTON "Done" ID BattDoneButton AT (1 147 30 12)
+END
+
 ALERT ID OfflineSendAlert
 CONFIRMATION
 DEFAULTBUTTON 2

@@ -111,6 +111,8 @@ Tap Login on a repeater's or room's page and give its password. A room opens its
 
 Tick **Remember it on this Visor** when you log in, and Login won't ask for that one's password again. Anyone holding the Visor can then log in to it too. More > Forget Password removes it, and so does removing the contact. HotSync doesn't copy these passwords to the computer.
 
+**Battery history:** each Status you ask for keeps the battery's voltage. More > Battery History shows them as a graph, up to 64 readings. Nothing is asked for by itself.
+
 ## Map
 
 | World map | Your own area |

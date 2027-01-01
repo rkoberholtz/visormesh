@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../src/screen_fmt.h"
+#include "../src/batt_graph.h"
 #include "../src/ui/text.h"
 #include "../src/ui/glyphs.h"
 
@@ -321,6 +322,24 @@ static void test_popup(void)
 	CHECK(ScrPopupTop(60, 70, 120, 79) == 41);       /* neither fits: it was at -19 */
 }
 
+/* Battery History (batt_form.c): its two lines in 154 px, and the scale's volts right of a graph that ends at 128. */
+static void test_batt(void)
+{
+	static const VmBattSample far[2] = { { 0, 13444 }, { 1, 14444 } };
+	VmBattSample s[VM_BATT_SAMPLES];
+	Char t[48];
+	UInt16 i;
+
+	for (i = 0; i < VM_BATT_SAMPLES; i++)
+		s[i] = far[i & 1];
+	BattSummary(t, s, VM_BATT_SAMPLES);
+	CHECK(strlen(t) < sizeof(t) && TxtWidth(t, (UInt16)strlen(t), TxtSmallWidth) <= 154);
+	strcpy(t, "14.44 V on 12-28 18:06");
+	CHECK(TxtWidth(t, (UInt16)strlen(t), TxtSmallWidth) <= 154);
+	BattVolts(t, 14444);
+	CHECK(157 - TxtWidth(t, (UInt16)strlen(t), TxtSmallWidth) > 128);
+}
+
 int main(void)
 {
 	test_flash();
@@ -335,6 +354,10 @@ int main(void)
 	test_node();
 	test_contact();
 	test_trace();
+	gTxtLarge = 0;
+	test_batt();
+	gTxtLarge = 1;
+	test_batt();
 	if (failures) {
 		printf("%d failure(s)\n", failures);
 		return 1;
