@@ -62,6 +62,9 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 	} else if (r->unread) {
 		/* open circle: a muted channel's unread */
 		StrPrintF(badge, "%c%u", r->muted ? GLYPH_UNKNOWN : GLYPH_COMPANION, r->unread);
+	} else if (r->waiting) {
+		badge[0] = GLYPH_ELLIPSIS;
+		badge[1] = 0;
 	}
 	if (r->last) {
 		UInt32 now = SessionNow();

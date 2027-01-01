@@ -189,6 +189,7 @@ UInt16 ConvosBuild(VmConvRow *rows, UInt16 max)
 			if (h->dir == VM_DIR_OUT && h->received > r->lastOut) {
 				r->lastOut = h->received;
 				r->failed = h->status == VM_ST_FAILED;
+				r->waiting = h->status == VM_ST_WAITING;
 			}
 		}
 		MessagesRelease(i - 1);

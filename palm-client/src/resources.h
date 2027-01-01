@@ -320,6 +320,9 @@
 #define PositionCancelButton  3505
 #define PositionMapButton     3506
 
+#define OfflineSendAlert      2915
+#define WaitingAlert          2916
+
 #define SmallFontRes          1000
 #define LargeFontRes          1001
 #define EmojiArtRes           1002

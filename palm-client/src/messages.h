@@ -36,6 +36,7 @@ typedef struct {
 #define VM_ST_SENT     2   /* radio sent it; a DM waits for its ack, a channel message is done */
 #define VM_ST_ACKED    3
 #define VM_ST_FAILED   4
+#define VM_ST_WAITING  5   /* written offline: goes out on the next connection (outbox.h) */
 
 typedef struct {
 	VmConv conv;
@@ -87,6 +88,8 @@ Err     MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now
 /* Stores an outgoing message as pending; *index is its record. */
 Err     MessagesAddOutgoing(const VmConv *conv, const Char *text, UInt32 now, UInt16 *index) VM_SECT2;
 void    MessagesSetStatus(UInt16 index, UInt8 status, UInt32 ack, UInt32 ackDeadline) VM_SECT2;
+/* Before a message that waited goes out: its time is when it's sent. */
+void    MessagesRestamp(UInt16 index, UInt32 now) VM_SECT2;
 /* Before a retry: the radio wants a higher attempt number for the same message. */
 void    MessagesBumpAttempt(UInt16 index) VM_SECT2;
 /* Marks the DM with this ack acked. Returns true if one matched. */

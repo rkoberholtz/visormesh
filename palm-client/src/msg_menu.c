@@ -306,11 +306,12 @@ static void PathDetails(UInt16 msg)
 	hasEx = MessagesExtra(msg, &ex);
 	text[0] = 0;
 	if (hdr.dir == VM_DIR_OUT) {
-		InfoClock(text, sizeof(text), "Sent", hdr.timestamp);
+		InfoClock(text, sizeof(text), hdr.status == VM_ST_WAITING ? "Written" : "Sent", hdr.timestamp);
 		StrCat(text, "\n");
 		switch (hdr.status) {
 		case VM_ST_PENDING: StrCat(text, "Waiting for the radio"); break;
 		case VM_ST_SENT:    StrCat(text, hdr.conv.type == VM_CONV_CHANNEL ? "Sent (channels report no delivery)" : "Sent, not confirmed yet"); break;
+		case VM_ST_WAITING: StrCat(text, "Waiting for the next connection"); break;
 		case VM_ST_ACKED:   StrCat(text, "Delivered"); break;
 		case VM_ST_FAILED:  StrCat(text, "Not delivered"); break;
 		}

@@ -21,6 +21,7 @@
 #include "convo_extra.h"
 #include "msg_delete.h"
 #include "drafts.h"
+#include "outbox.h"
 #include "protocol2.h"
 #include "mco_view.h"
 #include "sq1_view.h"
@@ -44,6 +45,7 @@ static UInt16 ShowForFound(void) VM_SECT2;
 static void Refresh(Boolean toEnd) VM_SECT2;
 static void Send(FormType *form) VM_SECT2;
 static void SaveDraft(FormType *form) VM_SECT2;
+static void DontSend(UInt16 msg) VM_SECT2;
 static void InsertMention(const Char *sender) VM_SECT2;
 static void Tapped(UInt16 row, Coord penX) VM_SECT2;
 static Boolean AllocLines(void) VM_SECT2;
@@ -126,6 +128,7 @@ static void SuffixOf(const VmMsgHeader *h, Char *out)
 		return;
 	}
 	switch (h->status) {
+	case VM_ST_WAITING:
 	case VM_ST_PENDING: out[0] = GLYPH_ELLIPSIS; out[1] = 0; break;
 	case VM_ST_SENT:    if (h->conv.type == VM_CONV_DIRECT) { out[0] = GLYPH_PENDING; out[1] = 0; } break;
 	case VM_ST_ACKED:   out[0] = GLYPH_ACKED; out[1] = 0; break;
@@ -498,10 +501,20 @@ static void Send(FormType *form)
 		return;
 	}
 	if (!SessionIsConnected()) {
-		FrmCustomAlert(SettingsErrorAlert, "Connect to the radio first (Node).", "", "");
+		index = FrmAlert(OfflineSendAlert);      /* 0 connect, 1 later, 2 cancel */
+		if (index == 2 || (index == 0 && AppConnect(TitleStatus, false) != errNone)) {
+			DrawStatus();
+			return;
+		}
+	} else {
+		index = 0;
+	}
+	err = index == 1 ? OutboxAdd(&gAppConv, t) : SessionSend(&gAppConv, t, &index);
+	if (err == serErrNotOpen || err == dmErrMemError || err == memErrNotEnoughSpace) {
+		AppErrorText(err, msg);         /* not stored: the text stays here */
+		FrmCustomAlert(SettingsErrorAlert, msg, "", "");
 		return;
 	}
-	err = SessionSend(&gAppConv, t, &index);
 	FldDelete(field, 0, FldGetTextLength(field));
 	DraftSave(&gConv, NULL);
 	DrawCounter();
@@ -516,6 +529,26 @@ static void Send(FormType *form)
 static void SaveDraft(FormType *form)
 {
 	DraftSave(&gConv, FldGetTextPtr(FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField))));
+}
+
+/* A message waiting for a connection: say so, and take it back if asked, to the compose line if that's empty. */
+static void DontSend(UInt16 msg)
+{
+	FormType *form = FrmGetActiveForm();
+	FieldType *field = FrmGetObjectPtr(form, FrmGetObjectIndex(form, ConvoField));
+	const VmMsgHeader *h;
+
+	if (FrmAlert(WaitingAlert) != 1)
+		return;
+	h = MessagesLock(msg);
+	if (!h)
+		return;
+	if (FldGetTextLength(field) == 0)
+		FldInsert(field, (const Char *)(h + 1), h->textLen);
+	MessagesRelease(msg);
+	MessagesDelete(msg);
+	DrawCounter();
+	Refresh(false);
 }
 
 /* Inserts "@[Name] " at the cursor, to reply to someone in a channel (MeshTerm's Enter on a message). */
@@ -608,7 +641,7 @@ static void ShowEarlier(void)
 static void Tapped(UInt16 row, Coord penX)
 {
 	const VmMsgHeader *h;
-	Boolean failed, reply;
+	Boolean failed, waiting, reply;
 	Char sender[VM_NAME_SIZE];
 
 	if (gLines[row].kind == L_MORE) {
@@ -634,6 +667,7 @@ static void Tapped(UInt16 row, Coord penX)
 	if (!h)
 		return;
 	failed = h->dir == VM_DIR_OUT && h->status == VM_ST_FAILED;
+	waiting = h->dir == VM_DIR_OUT && h->status == VM_ST_WAITING;
 	reply = h->dir == VM_DIR_IN && h->conv.type == VM_CONV_CHANNEL && h->sender[0];
 	if (reply)
 		StrCopy(sender, h->sender);
@@ -641,6 +675,8 @@ static void Tapped(UInt16 row, Coord penX)
 	if (failed && FrmAlert(RetryAlert) == 0) {
 		SessionRetry(gLines[row].msg);
 		Refresh(false);
+	} else if (waiting) {
+		DontSend(gLines[row].msg);
 	} else if (reply) {
 		InsertMention(sender);
 	}

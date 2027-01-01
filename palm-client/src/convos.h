@@ -22,6 +22,7 @@ typedef struct {
 	UInt16  unread;
 	UInt32  last;                 /* Unix seconds of the newest message, 0 = none */
 	Boolean failed;               /* the newest outgoing message here wasn't delivered */
+	Boolean waiting;              /* it's waiting for a connection (outbox.h) */
 	UInt32  lastOut;              /* when that message was stored (Unix seconds) */
 	Boolean muted;                /* a muted channel (mutes.h) */
 	Boolean pinned;               /* pinned (pins.h): listed in the Pinned section */

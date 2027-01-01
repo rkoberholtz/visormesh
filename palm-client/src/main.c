@@ -9,6 +9,7 @@
 #include "reactions.h"
 #include "names.h"
 #include "drafts.h"
+#include "outbox.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -364,6 +365,8 @@ static void Poll(void)
 		SoundsNotify(SessionTakeSounds(), formId == ConvoForm ? &gAppConv : NULL);
 	/* only these two show the battery (TitleConnState) */
 	if (BatteryTick() && (formId == HomeForm || formId == ConvoForm))
+		changed |= VM_CHANGED_MESSAGES;
+	if (OutboxTick())
 		changed |= VM_CHANGED_MESSAGES;
 	if (AutoAddTick())
 		changed |= VM_CHANGED_CONTACTS;

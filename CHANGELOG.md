@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Added
 
+- Messages can be written while offline. Send offers to connect and send now, or to keep the message, which then goes out at the next connection. Tap a waiting one to take it back.
 - Trace Path lists the repeaters you've put in by name.
 
 ### Changed

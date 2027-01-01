@@ -28,7 +28,7 @@ EDIT_KEYS = set('UXCPSKG')
 # session.c functions whose requests must only try once.
 ONCE = ('SendRecord', 'SessionSendReaction', 'SessionSyncMessages', 'SessionSendAdvert',
         'SessionRequestSent', 'SessionTrace', 'SessionLogin', 'SessionAskRegions',
-        'SessionSendChannelData')
+        'SessionSendChannelData', 'SessionSendWaiting')
 EXTRA = re.compile(r'\bVM_SECT[2-8]\b')
 
 

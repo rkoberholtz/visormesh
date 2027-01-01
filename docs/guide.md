@@ -45,6 +45,8 @@ Write on the lines at the bottom and tap Send, or make the Graffiti return strok
 
 In a direct conversation, a tick means the message was delivered. Tap one that failed to send it again.
 
+**Writing while offline:** Send asks whether to connect and send now, or later. Later keeps the message, marked "..", and sends it when the app next connects. Tap it before then to take it back. What you've written but not sent stays in its conversation when you leave it or the app.
+
 - **Mention someone:** tap their message on a channel, or write `@` and pick a name.
 - **Add an emoji:** Options > Insert Emoji... Ones the Visor has no picture for show as a smiley; tap an emoji in a message to see it larger, with its name.
 - **React, reply, copy, save to Memo Pad, block or delete:** tap and hold the message. Deleting only removes the Visor's copy.

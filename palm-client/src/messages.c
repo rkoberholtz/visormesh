@@ -259,6 +259,16 @@ void MessagesSetStatus(UInt16 index, UInt8 status, UInt32 ack, UInt32 ackDeadlin
 		gNextAckDeadline = ackDeadline;
 }
 
+void MessagesRestamp(UInt16 index, UInt32 now)
+{
+	VmMsgHeader hdr;
+
+	if (!gDb || !ReadHeader(index, &hdr))
+		return;
+	hdr.timestamp = now;
+	WriteHeader(index, &hdr);
+}
+
 void MessagesBumpAttempt(UInt16 index)
 {
 	VmMsgHeader hdr;

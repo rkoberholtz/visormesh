@@ -1245,6 +1245,33 @@ Err SessionSend(const VmConv *conv, const Char *text, UInt16 *index)
 	return err;
 }
 
+Err SessionSendWaiting(UInt16 index)
+{
+	const VmMsgHeader *hdr = gConnected ? MessagesLock(index) : NULL;
+	VmMsgHeader h;
+	VmChannel ch;
+	Err err;
+
+	if (!hdr)
+		return vmErrPending;
+	h = *hdr;
+	MessagesRelease(index);
+	if (h.conv.type == VM_CONV_CHANNEL) {
+		/* the slot may hold another channel by now: ask the radio, as the stored list can be old */
+		if (h.conv.channel != VM_SLOT_GONE && SessionGetChannel(h.conv.channel, &ch) != errNone)
+			return vmErrPending;
+		if (h.conv.channel == VM_SLOT_GONE || MemCmp(ch.secret, h.conv.key, sizeof(h.conv.key)) != 0) {
+			MessagesSetStatus(index, VM_ST_FAILED, 0, 0);
+			return vmErrRadio;
+		}
+	}
+	MessagesRestamp(index, SessionNow());
+	err = SendRecord(index);
+	if (err == errNone && h.conv.type == VM_CONV_DIRECT)
+		AutoTrack(index);
+	return err;
+}
+
 Err SessionSendReaction(const VmConv *conv, const UInt8 *hash, const Char *target, Char glyph)
 {
 	static const UInt8 dmCodes[] = { VM_RESP_SENT };

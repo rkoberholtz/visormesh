@@ -511,6 +511,24 @@ BEGIN
   BUTTONS "Log In" "Cancel"
 END
 
+ALERT ID OfflineSendAlert
+CONFIRMATION
+DEFAULTBUTTON 2
+BEGIN
+  TITLE "Offline"
+  MESSAGE "Connect to the radio and send this now, or send it when you next connect?"
+  BUTTONS "Connect" "Later" "Cancel"
+END
+
+ALERT ID WaitingAlert
+INFORMATION
+DEFAULTBUTTON 0
+BEGIN
+  TITLE "Waiting To Send"
+  MESSAGE "This goes out when VisorMesh is next connected to the radio."
+  BUTTONS "OK" "Don't Send"
+END
+
 ALERT ID RemoveContactAlert
 WARNING
 DEFAULTBUTTON 1

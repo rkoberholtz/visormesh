@@ -169,6 +169,11 @@ Err     SessionGetChannel(UInt8 slot, VmChannel *out);
  * pending -> sent (channel: final) -> acked / failed. Never retried by itself.
  */
 Err     SessionSend(const VmConv *conv, const Char *text, UInt16 *index);
+/*
+ * Sends a message that was waiting (outbox.h calls it). vmErrPending: it
+ * couldn't be tried and is still waiting; anything else is SessionSend's.
+ */
+Err     SessionSendWaiting(UInt16 index);
 /* Sends a failed message again (next attempt number). */
 Err     SessionRetry(UInt16 index);
 /*
