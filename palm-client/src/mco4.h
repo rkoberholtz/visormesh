@@ -112,10 +112,17 @@ UInt16  Mco4Encode(const Mco4Doc *doc, UInt8 nonce, UInt8 *out, UInt16 max) VM_S
 /*
  * A freehand stroke's points, simplified in place: repeats dropped, then
  * Douglas-Peucker, keeping every point more than tol/4 cells off the line
- * between its kept neighbours. At most MCO4_SIMPLIFY_MAX points, all within
+ * between its kept neighbours. With doc (its size is used) and work, the
+ * points kept are instead those that take the fewest bits as a PATH and leave
+ * none further off than that; never more bits than without. At most MCO4_SIMPLIFY_MAX points, all within
  * 128 cells of each other; returns how many are left (the ends always stay).
  */
 #define MCO4_SIMPLIFY_MAX 256
-UInt16  Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol) VM_SECT7;
+/* Scratch for the choice of points: for each delta width, the fewest bits to each point and where from. */
+typedef struct {
+	UInt16 cost[5][MCO4_SIMPLIFY_MAX];
+	UInt8  prev[5][MCO4_SIMPLIFY_MAX];
+} Mco4Fit;
+UInt16  Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol, const Mco4Doc *doc, Mco4Fit *work) VM_SECT7;
 
 #endif

@@ -27,6 +27,8 @@
 #define OP_PATH_DELTA 10
 #define OP_ELLIPSE_AXIS 13
 
+#define FIT_BACK 16      /* how far back Fit looks: the time it takes grows with the square */
+
 typedef struct {
 	UInt8  *out;             /* NULL: only count */
 	UInt32  pos, max;        /* bits */
@@ -44,7 +46,9 @@ static void    PutOptional(Wr *w, Int16 c) VM_SECT7;
 static UInt32  PathBits(const Wr *w, const Mco4Point *p, UInt16 n, UInt16 shortBits) VM_SECT7;
 static void    PutPath(Wr *w, const Mco4Figure *f, const Mco4Point *p) VM_SECT7;
 static Boolean Encodable(const Wr *w, const Mco4Doc *d) VM_SECT7;
-static Boolean Off(Mco4Point a, Mco4Point b, Mco4Point q, UInt16 tol) VM_SECT7;
+static UInt32  Near2(Mco4Point a, Mco4Point b) VM_SECT7;
+static UInt16  OffPoint(const Mco4Point *p, UInt16 i, UInt16 j, UInt16 tol, Boolean any) VM_SECT7;
+static void    Fit(const Mco4Point *p, UInt16 n, UInt16 tol, const Mco4Doc *doc, Mco4Fit *f, UInt8 *keep) VM_SECT7;
 
 static const UInt16 kWidths[4] = { 3, 4, 5, 6 };
 static const UInt16 kSize[16] = { 2, 4, 8, 16, 32, 64, 16, 32, 8, 8, 16, 32, 64, 128, 256, 512 };
@@ -349,26 +353,131 @@ UInt16 Mco4Encode(const Mco4Doc *d, UInt8 nonce, UInt8 *out, UInt16 max)
 	return (UInt16)(1 + w.pos / 8);
 }
 
-/* Whether q is more than tol/4 cells from the line through a and b (from a, if they meet). */
-static Boolean Off(Mco4Point a, Mco4Point b, Mco4Point q, UInt16 tol)
+static UInt32 Near2(Mco4Point a, Mco4Point b)
 {
-	Int32 dx = b.x - a.x, dy = b.y - a.y, qx = q.x - a.x, qy = q.y - a.y;
-	Int32 cross = dx * qy - dy * qx;
-	UInt32 len2 = (UInt32)(dx * dx + dy * dy), t2 = (UInt32)tol * tol, c;
+	Int16 x = (Int16)(a.x - b.x), y = (Int16)(a.y - b.y);
 
-	if (len2 == 0)
-		return (UInt32)(qx * qx + qy * qy) * 16 > t2;
-	/* |cross| / len > tol / 4, as cross^2 > tol^2 len^2 / 16 (exact in integers; fits for points in 128 cells) */
-	c = (UInt32)(cross < 0 ? -cross : cross);
-	return c * c > t2 * len2 / 16;
+	return (UInt32)((Int32)x * x + (Int32)y * y);
 }
 
-UInt16 Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol)
+/*
+ * Of the points between i and j, the farthest of those more than tol/4 from
+ * the segment joining the two; 0 if none is. With any, the first one found.
+ * (16-bit differences multiply in one 68k instruction; this is most of a fit's time.)
+ */
+static UInt16 OffPoint(const Mco4Point *p, UInt16 i, UInt16 j, UInt16 tol, Boolean any)
+{
+	Mco4Point a = p[i], b = p[j];
+	Int16 dx = (Int16)(b.x - a.x), dy = (Int16)(b.y - a.y), qx, qy;
+	UInt16 t2 = (UInt16)(tol * tol), far = 0, k;
+	Int32 len2 = (Int32)dx * dx + (Int32)dy * dy, dot, cross, best = -1;
+	UInt32 rest = (UInt32)t2 * (UInt32)len2 / 16, root = 0, bit = 1UL << 30, d;
+
+	/* |cross| / len > tol / 4, as |cross| > the root of tol^2 len^2 / 16 (exact: both are integers) */
+	while (bit > rest)
+		bit >>= 2;
+	for (; bit; bit >>= 2) {
+		d = root + bit;
+		root >>= 1;
+		if (rest >= d) {
+			rest -= d;
+			root += bit;
+		}
+	}
+	for (k = i + 1; k < j; k++) {
+		qx = (Int16)(p[k].x - a.x);
+		qy = (Int16)(p[k].y - a.y);
+		dot = (Int32)dx * qx + (Int32)dy * qy;
+		if (dot <= 0 || dot >= len2) {       /* beyond an end: the distance to it */
+			d = Near2(p[k], dot <= 0 ? a : b);
+			if (d * 16 <= t2)
+				continue;
+			cross = (Int32)(d + len2);       /* splits before any point beside the segment */
+		} else {
+			cross = (Int32)dx * qy - (Int32)dy * qx;
+			if (cross < 0)
+				cross = -cross;
+			if ((UInt32)cross <= root)
+				continue;
+		}
+		if (any)
+			return k;
+		if (cross > best) {
+			best = cross;
+			far = k;
+		}
+	}
+	return far;
+}
+
+/*
+ * Chooses the points (keep: the plain choice, then the better one) by the
+ * fewest bits to reach each point from an earlier one it can be joined to, for
+ * the absolute form and each delta width. Looks FIT_BACK points back, and
+ * along the plain choice's own segments, so it's never worse than that.
+ */
+static void Fit(const Mco4Point *p, UInt16 n, UInt16 tol, const Mco4Doc *doc, Mco4Fit *f, UInt8 *keep)
+{
+	UInt16 i, j, s, last = 0, from, count, bits, x, y, bestS = 0, bestBits = 0xFFFF, W = doc->width, H = doc->height;
+	UInt16 mx = (UInt16)((W + 7) / 8), my = (UInt16)((H + 7) / 8), zx, zy;
+	UInt16 xBits = Bitlen((UInt32)W + 2 * (mx < 1 ? 1 : mx > 16 ? 16 : mx) - 1);
+	UInt16 yBits = Bitlen((UInt32)H + 2 * (my < 1 ? 1 : my > 16 ? 16 : my) - 1);
+
+	for (s = 0; s < 5; s++)
+		f->cost[s][0] = 0;
+	for (i = 1; i < n; i++) {
+		for (s = 0; s < 5; s++)
+			f->cost[s][i] = 0xFFFF;
+		for (from = 1; from <= FIT_BACK + 1; from++) {
+			if (from <= FIT_BACK && from <= i) {
+				j = i - from;
+				if (from > 1 && OffPoint(p, j, i, tol, true))
+					continue;
+			} else if (keep[i]) {
+				j = last;
+				from = FIT_BACK + 1;
+			} else {
+				break;
+			}
+			zx = (UInt16)Zig(p[i].x - p[j].x);
+			zy = (UInt16)Zig(p[i].y - p[j].y);
+			for (s = 0; s < 5; s++) {
+				bits = f->cost[s][j];
+				if (!s) {
+					bits += xBits + yBits;
+				} else {
+					x = kWidths[s - 1];
+					y = (UInt16)(1 << x);
+					bits += 2 + (zx < y ? x : xBits) + (zy < y ? x : yBits);
+				}
+				if (bits <= f->cost[s][i]) {     /* a tie: the farther, so fewer points */
+					f->cost[s][i] = bits;
+					f->prev[s][i] = (UInt8)j;
+				}
+			}
+		}
+		if (keep[i])
+			last = i;
+	}
+	for (s = 0; s < 5; s++) {
+		for (count = 0, i = n - 1; i; i = f->prev[s][i])
+			count++;
+		bits = f->cost[s][n - 1] + (s ? 2 : 0) + (count < 5 ? 3 : count < 21 ? 6 : 11);   /* PutCompact's */
+		if (bits < bestBits) {
+			bestBits = bits;
+			bestS = s;
+		}
+	}
+	for (i = 1; i < n; i++)
+		keep[i] = false;
+	for (i = n - 1; i; i = f->prev[bestS][i])
+		keep[i] = true;
+}
+
+UInt16 Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol, const Mco4Doc *doc, Mco4Fit *work)
 {
 	UInt8 keep[MCO4_SIMPLIFY_MAX];
-	UInt16 i, j, k, m, far;
-	Boolean more;
-	Int32 best, d, dx, dy;
+	UInt16 i, j, m, far;
 
 	if (n > MCO4_SIMPLIFY_MAX)
 		n = MCO4_SIMPLIFY_MAX;
@@ -380,35 +489,18 @@ UInt16 Mco4Simplify(Mco4Point *p, UInt16 n, UInt16 tol)
 		return n;
 	for (i = 0; i < n; i++)
 		keep[i] = i == 0 || i == n - 1;
-	/* each pass splits every stretch between kept points at its farthest point, if that's off the line */
-	do {
-		more = false;
-		for (i = 0; i < n - 1; i = j) {
-			for (j = i + 1; !keep[j]; j++)
-				;
-			far = 0;
-			best = -1;
-			dx = p[j].x - p[i].x;
-			dy = p[j].y - p[i].y;
-			for (k = i + 1; k < j; k++) {
-				if (dx == 0 && dy == 0) {
-					d = (Int32)(p[k].x - p[i].x) * (p[k].x - p[i].x) + (Int32)(p[k].y - p[i].y) * (p[k].y - p[i].y);
-				} else {
-					d = dx * (p[k].y - p[i].y) - dy * (p[k].x - p[i].x);
-					if (d < 0)
-						d = -d;
-				}
-				if (d > best) {
-					best = d;
-					far = k;
-				}
-			}
-			if (far && Off(p[i], p[j], p[far], tol)) {
-				keep[far] = 1;
-				more = true;
-			}
-		}
-	} while (more);
+	/* a stretch between kept points with one too far off its line is split there, then looked at again */
+	for (i = 0; i < n - 1; ) {
+		for (j = i + 1; !keep[j]; j++)
+			;
+		far = OffPoint(p, i, j, tol, false);
+		if (far)
+			keep[far] = true;
+		else
+			i = j;
+	}
+	if (work)
+		Fit(p, n, tol, doc, work, keep);
 	for (i = m = 0; i < n; i++)
 		if (keep[i])
 			p[m++] = p[i];

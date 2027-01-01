@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Changed
+
+- Sketches: pen strokes take about 12% less of a message, at the same accuracy, so more drawing fits in a picture.
+
+### Fixed
+
+- Sketches: a pen stroke that went out and straight back could lose its tip.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

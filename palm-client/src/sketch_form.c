@@ -29,6 +29,7 @@ typedef struct {
 	Mco4Point  pts[MAX_PTS];
 	Mco4Point  stroke[MCO4_SIMPLIFY_MAX];
 	UInt16     strokeN;
+	Mco4Fit    fit;
 	UInt8      grey[CELLS_W * CELLS_H];
 	UInt16     size, max;      /* the encoded picture's bytes, and what the conversation takes */
 	Boolean    drawing;
@@ -195,7 +196,7 @@ static void Finish(void)
 	if (gS->shown)
 		Band();
 	if (gTool == T_PEN) {
-		gS->strokeN = Mco4Simplify(gS->stroke, gS->strokeN, TOL);
+		gS->strokeN = Mco4Simplify(gS->stroke, gS->strokeN, TOL, &gS->doc, &gS->fit);
 		if (gS->strokeN == 1)
 			ok = AddFigure(MCO4_DOT, 0, gS->stroke, 1, false);
 		else if (gS->strokeN == 2)

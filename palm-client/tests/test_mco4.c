@@ -922,7 +922,7 @@ static void test_simplify(void)
 		p[i].x = (Int16)(3 + i / 2);
 		p[i].y = (Int16)(5 + i / 2);
 	}
-	CHECK(Mco4Simplify(p, 40, 2) == 2 && p[0].x == 3 && p[1].x == 22 && p[1].y == 24);
+	CHECK(Mco4Simplify(p, 40, 2, NULL, NULL) == 2 && p[0].x == 3 && p[1].x == 22 && p[1].y == 24);
 	/* an L keeps its corner */
 	for (i = 0; i < 10; i++) {
 		p[i].x = (Int16)i;
@@ -930,28 +930,28 @@ static void test_simplify(void)
 		p[10 + i].x = 10;
 		p[10 + i].y = (Int16)i;
 	}
-	CHECK(Mco4Simplify(p, 20, 2) == 3 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 9);
+	CHECK(Mco4Simplify(p, 20, 2, NULL, NULL) == 3 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 9);
 	/* a tap, a repeated tap, two points, a loop back to its start */
 	p[0].x = p[0].y = 4;
-	CHECK(Mco4Simplify(p, 1, 2) == 1);
+	CHECK(Mco4Simplify(p, 1, 2, NULL, NULL) == 1);
 	p[1] = p[0];
-	CHECK(Mco4Simplify(p, 2, 2) == 1);
+	CHECK(Mco4Simplify(p, 2, 2, NULL, NULL) == 1);
 	p[1].x = 5;
-	CHECK(Mco4Simplify(p, 2, 2) == 2);
+	CHECK(Mco4Simplify(p, 2, 2, NULL, NULL) == 2);
 	for (i = 0; i < 9; i++) {           /* a square, back where it began */
 		static const Int16 sx[9] = { 0, 5, 10, 10, 10, 5, 0, 0, 0 }, sy[9] = { 0, 0, 0, 5, 10, 10, 10, 5, 0 };
 
 		p[i].x = sx[i];
 		p[i].y = sy[i];
 	}
-	CHECK(Mco4Simplify(p, 9, 2) == 5 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 10 && p[3].x == 0 &&
+	CHECK(Mco4Simplify(p, 9, 2, NULL, NULL) == 5 && p[1].x == 10 && p[1].y == 0 && p[2].x == 10 && p[2].y == 10 && p[3].x == 0 &&
 	      p[3].y == 10 && p[4].x == 0 && p[4].y == 0);
 	/* over the limit: only the first MCO4_SIMPLIFY_MAX are read */
 	for (i = 0; i < MCO4_SIMPLIFY_MAX + 10; i++) {
 		p[i].x = (Int16)(i % 2 ? 0 : 100);
 		p[i].y = (Int16)(i / 4);
 	}
-	CHECK(Mco4Simplify(p, MCO4_SIMPLIFY_MAX + 10, 2) <= MCO4_SIMPLIFY_MAX);
+	CHECK(Mco4Simplify(p, MCO4_SIMPLIFY_MAX + 10, 2, NULL, NULL) <= MCO4_SIMPLIFY_MAX);
 	/*
 	 * random strokes, x stepping on so no point repeats: the ends kept, kept
 	 * points in order, and every other point within tol/4 of the stretch it's in
@@ -970,7 +970,7 @@ static void test_simplify(void)
 			p[i].y = (Int16)(p[i - 1].y + (Int16)Rnd((UInt32)(2 * r + 1)) - r);
 		}
 		memcpy(orig, p, n * sizeof(p[0]));
-		m = Mco4Simplify(p, n, tol);
+		m = Mco4Simplify(p, n, tol, NULL, NULL);
 		CHECK(m >= 1 && m <= n && p[0].x == orig[0].x && p[0].y == orig[0].y &&
 		      p[m - 1].x == orig[n - 1].x && p[m - 1].y == orig[n - 1].y);
 		for (k = 1; k < m; k++)
@@ -991,6 +991,132 @@ static void test_simplify(void)
 	}
 }
 
+static double SegDist(Mco4Point a, Mco4Point b, Mco4Point q)
+{
+	double dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+	double u = l ? ((q.x - a.x) * dx + (q.y - a.y) * dy) / l : 0;
+
+	u = u < 0 ? 0 : u > 1 ? 1 : u;
+	dx = q.x - a.x - u * dx;
+	dy = q.y - a.y - u * dy;
+	return sqrt(dx * dx + dy * dy);
+}
+
+/* Whether kept is the stroke's points in order, ends and all, with every point left out within tol/4 of its segment. */
+static int Follows(const Mco4Point *o, int n, const Mco4Point *kept, int m, UInt16 tol)
+{
+	static char at[2][MCO4_SIMPLIFY_MAX];
+	int i, j, k, x;
+
+	memset(at, 0, sizeof(at));
+	if (kept[0].x != o[0].x || kept[0].y != o[0].y)
+		return 0;
+	at[0][0] = 1;
+	for (k = 1; k < m; k++) {
+		memset(at[k & 1], 0, sizeof(at[0]));
+		for (j = 0; j < n; j++)
+			for (i = j + 1; at[!(k & 1)][j] && i < n; i++) {
+				if (o[i].x != kept[k].x || o[i].y != kept[k].y)
+					continue;
+				for (x = j + 1; x < i && SegDist(o[j], o[i], o[x]) <= tol / 4.0 + 1e-9; x++)
+					;
+				if (x == i)
+					at[k & 1][i] = 1;
+			}
+	}
+	return at[(m - 1) & 1][n - 1];
+}
+
+/* The bytes a picture of this one path takes. */
+static UInt16 PathSize(const Mco4Doc *like, Mco4Point *p, UInt16 n)
+{
+	static Mco4Doc d;
+	Mco4Figure f;
+	UInt8 out[1024];
+
+	d = *like;
+	memset(&f, 0, sizeof(f));
+	f.kind = MCO4_PATH;
+	f.count = n;
+	f.style.fill = MCO4_NONE;
+	f.style.width = 1;
+	d.figures = &f;
+	d.points = p;
+	d.nFigures = 1;
+	d.nPoints = n;
+	return Mco4Encode(&d, 0, out, sizeof(out));
+}
+
+/* Strokes as they're drawn: the fitted points follow the stroke as closely as the plain ones, in no more bytes. */
+static void test_fit(void)
+{
+	static Mco4Fit work;
+	static Mco4Doc d;
+	Mco4Point o[MCO4_SIMPLIFY_MAX], p[MCO4_SIMPLIFY_MAX], q[MCO4_SIMPLIFY_MAX];
+	UInt32 plain = 0, fitted = 0;
+	UInt16 t, n, m, k, i, tol, a, b;
+
+	d.width = 75;
+	d.height = 55;
+	d.profile = 8;
+	d.background = MCO4_NONE;
+	/* out along a line and back past the start: the tip stays */
+	for (i = 0; i < 30; i++) {
+		o[i].x = (Int16)(i < 20 ? 10 + i : 48 - i);
+		o[i].y = 7;
+	}
+	for (k = 0; k < 2; k++) {
+		memcpy(p, o, sizeof(p));
+		m = Mco4Simplify(p, 30, 3, k ? &d : NULL, k ? &work : NULL);
+		CHECK(m == 3 && p[1].x == 29 && p[2].x == 19);
+	}
+	/* a long straight line is still two points */
+	for (i = 0; i < 75; i++) {
+		p[i].x = (Int16)i;
+		p[i].y = 20;
+	}
+	CHECK(Mco4Simplify(p, 75, 3, &d, &work) == 2 && p[1].x == 74);
+	gSeed = 7;
+	for (t = 0; t < 1500; t++) {
+		double x = 15 + Rnd(45), y = 12 + Rnd(30), h = Rnd(628) / 100.0, w = 0, step = t & 1 ? 1 : 1.5;
+
+		tol = (UInt16)(t % 3 ? 3 : 1 + Rnd(8));
+		n = (UInt16)(t % 50 ? 10 + Rnd(100) : MCO4_SIMPLIFY_MAX);
+		for (i = m = 0; i < n; i++) {
+			o[m].x = (Int16)(x + 0.5);
+			o[m].y = (Int16)(y + 0.5);
+			if (!m || o[m].x != o[m - 1].x || o[m].y != o[m - 1].y)
+				m++;
+			w = w * 0.9 + ((double)Rnd(200) - 100) * 0.0009;
+			h += w;
+			x += step * cos(h);
+			y += step * sin(h);
+			if (x < 1 || x > 73 || y < 1 || y > 53)
+				h += 1.2;
+			x = x < 0 ? 0 : x > 74 ? 74 : x;
+			y = y < 0 ? 0 : y > 54 ? 54 : y;
+		}
+		n = m;
+		memcpy(p, o, sizeof(p));
+		memcpy(q, o, sizeof(q));
+		m = Mco4Simplify(p, n, tol, &d, &work);
+		k = Mco4Simplify(q, n, tol, NULL, NULL);
+		CHECK(Follows(o, n, p, m, tol));
+		CHECK(Follows(o, n, q, k, tol));
+		if (m < 2 || k < 2)
+			continue;
+		a = PathSize(&d, p, m);
+		b = PathSize(&d, q, k);
+		CHECK(a && b && a <= b);
+		if (tol == 3) {
+			fitted += a;
+			plain += b;
+		}
+	}
+	printf("mco4: fitted strokes %lu bytes, plain %lu\n", (unsigned long)fitted, (unsigned long)plain);
+	CHECK(fitted * 100 < plain * 92);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1 && strcmp(argv[1], "--encoded") == 0) {
@@ -1008,6 +1134,7 @@ int main(int argc, char **argv)
 	test_repeat_text();
 	test_encode(0);
 	test_simplify();
+	test_fit();
 	RunFile(argc > 1 ? argv[1] : "tests/mco4_vectors.tsv", 1);
 	printf("mco4: %ld renders\n", gRendered);
 #ifdef MCO4_COVER
