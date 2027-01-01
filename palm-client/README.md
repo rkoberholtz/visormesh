@@ -1,40 +1,18 @@
-# Palm client
+# The VisorMesh app
 
-The VisorMesh app for the Visor Neo (Palm OS 3.5.2H3.0). It's written in C with prc-tools-remix (GCC 2.95 for m68k) and PilRC, against the Palm OS 3.5 SDK.
+This is the Palm OS side of VisorMesh. It covers installing the app, building it, making maps, and testing with a radio over USB. To learn how to use the app, see the [user guide](../docs/guide.md).
 
-## Build
-
-```sh
-make          # -> build/visormesh.prc
-make test     # host-side tests for the protocol framing
-```
-
-If `m68k-palmos-gcc` isn't installed, `make` builds and runs the `visormesh-palm` Docker image (see `Dockerfile`) and does the build inside it. The first run takes a minute or two. The image is amd64-only, so on Apple Silicon it runs under emulation. That's fine for builds this small.
-
-The toolchain versions and the palm-os-sdk commit are pinned in `tools/install_toolchain.sh`, which the `Dockerfile` and the CI workflows (`.gitea/workflows` for releases on Gitea, `.github/workflows` for builds and releases on the GitHub mirror) all run.
-
-Your editor's C checker can't see the Palm SDK headers, since they only exist inside the image. Errors like `'PalmOS.h' file not found` there are expected and don't affect the build.
-
-## Code layout
-
-| File | Layer |
-|---|---|
-| `src/transport.h` | Byte-stream link to the radio. One implementation per transport |
-| `src/transport_srm.c` | Serial Manager transport (cradle serial port, or an emulator's serial port) |
-| `src/protocol.[ch]` | MeshCore companion framing (`<`/`>` + 2-byte LE length). Pure C, so it's tested on the host |
-| `src/main.c` | App startup, event loop, main form |
-| `resources/visormesh.rcp` | PilRC forms and alerts. IDs are in `src/resources.h` |
-| `tests/` | Host tests (`make test`) |
-
-`src/transport_sb.c` is the SB-LoRa transport behind the same interface: rev 2's UART on the slot (`src/sb_uart.c`). Verified on the Visor Neo with the first board.
-
-Creator ID is `VMsh`. The database has the backup bit set, so HotSync keeps a copy.
+**[Install](#install-on-the-visor)** | **[Build](#build)** | **[World map](#the-world-map)** | **[Your own map](#a-map-of-your-own-area)** | **[Radio over USB](#use-a-radio-over-usb)** | **[No hardware](#test-without-hardware)** | **[Code layout](#code-layout)** | **[Troubleshooting](#troubleshooting)**
 
 ## Install on the Visor
 
-The Visor's USB cradle plugs straight into the dev Mac. `make install` builds the `.prc` and runs `pilot-xfer -p usb: -i`. Press the HotSync button when it asks.
+If you just want to use the app, download `visormesh-<version>.prc` from the [latest release](https://github.com/rkoberholtz/visormesh/releases/latest) and install it with your usual HotSync software.
 
-pilot-link isn't in Homebrew any more, so build https://github.com/desrod/pilot-link (maintained by pilot-link's original author) into `~/.local`. Its macOS USB backend uses IOKit directly, so no driver is needed:
+If you've built the SB-LoRa module, install `VMUpdater-<version>.prc` as well, then run VM Updater with the module in the slot. It writes the app and the world map to the module. [Step 7 of the bring-up guide](../hardware/sb-lora/rev2/BRINGUP.md#7-visormesh-on-the-module) has the details.
+
+### From a Mac
+
+On macOS you need pilot-link to talk to the Visor's USB cradle. Homebrew no longer has it, so build it from [the original author's repo](https://github.com/desrod/pilot-link). You don't need a driver.
 
 ```sh
 brew install autoconf automake libtool pkg-config libpng readline popt
@@ -45,51 +23,122 @@ git apply /path/to/visormesh/palm-client/tools/pilot-link-darwin-usb-open-retry.
 ./autogen.sh --prefix=$HOME/.local --enable-conduits && make -j"$(sysctl -n hw.ncpu)" && make install
 ```
 
-**The patch is needed for the Visor on macOS.** When the Visor appears on USB after HotSync, macOS's own USB driver holds it for a moment. Unpatched pilot-link tries to open it once, fails with `kIOReturnExclusiveAccess` (`0xe00002c5`), and the Visor shows "The connection between your handheld computer and the desktop could not be established". The patch retries the open for up to 2 seconds.
+**Don't skip the patch.** macOS holds on to the Visor for a moment when it appears on USB. Without the patch, pilot-link gives up straight away and the Visor says it couldn't connect to the desktop.
 
-To debug USB on macOS, add `CPPFLAGS="-DPI_DEBUG=1"` to `make`, then run with `PILOT_DEBUG="DEV SLP" PILOT_DEBUG_LEVEL=DEBUG`. Without that flag, `darwinusb.c` logs nothing, because it doesn't include `config.h`.
+Then, in `palm-client/`, run one of these and press the HotSync button on the cradle when it asks:
 
-The Makefile uses `~/.local/bin/pilot-xfer` when it exists. On Linux, use the kernel `visor` driver and `make install PORT=/dev/ttyUSB1`.
+```sh
+make install         # build the app and install it
+make install-rom     # build VM Updater and install it
+make install-world   # the app and the world map, for a Visor without the module
+```
 
-Verified: `pilot-xfer -p usb: -l` lists the Visor Neo's databases from macOS on Apple Silicon. The Visor is behind a USB hub, so a hub works.
+The Makefile uses `~/.local/bin/pilot-xfer` if it's there.
+
+### From Linux
+
+Use the kernel's `visor` driver, and pass the port: `make install PORT=/dev/ttyUSB1`.
+
+## Build
+
+```sh
+make          # the app: build/visormesh.prc
+make test     # the tests that run on your computer
+make rom      # VM Updater, with the module's contents inside: build/VMUpdater.prc
+```
+
+You only need Docker. If the Palm compiler (`m68k-palmos-gcc`) isn't installed, `make` builds a Docker image that has it and does the work in there. The first run takes a minute or two. The image is for Intel processors, so Apple Silicon Macs run it under emulation, which is fine for something this small.
+
+The app is written in C with prc-tools-remix (GCC 2.95 for m68k) and PilRC, against the Palm OS 3.5 SDK. `tools/install_toolchain.sh` pins the versions, and the `Dockerfile` and the release builds both use it.
+
+Your editor will complain that it can't find `PalmOS.h`, because the SDK only exists inside the image. Run `make editor` to copy the headers to `.sdk/`.
 
 ## The world map
 
-`resources/VisorMeshWorld.pdb` is a basic map of the world, which `make rom` puts on the module with the app. Without the module, `make install-world` HotSyncs it with the app (324 KB of memory). `make world-map` makes it again from Natural Earth's data; it needs [uv](https://docs.astral.sh/uv/). The format is described in `tools/make_world_map.py`.
+The module comes with a basic world map, `resources/VisorMeshWorld.pdb`. If you don't have the module, `make install-world` installs it along with the app. It takes 324 KB of the Visor's memory.
+
+To make it again from Natural Earth's data, run `make world-map`. That needs [uv](https://docs.astral.sh/uv/). `tools/make_world_map.py` describes the file format.
 
 ## A map of your own area
 
-The Map screen's basemap is a separate database, `VisorMeshMap.pdb`. `make map` builds the Philadelphia one. For any other place, run the Map Picker. It works on macOS, Windows and Linux, and needs only Python 3:
+The Map Picker makes a street map of any area from OpenStreetMap data. It runs on macOS, Windows and Linux, and only needs Python 3.
 
 ```sh
 python3 tools/map_picker.py
 ```
 
-It opens a page in the browser.
+It opens a page in your browser.
 
-1. **Choose the area:** drag the blue box over the area to cover (main roads, water and parks at every zoom), and the orange box over the part that gets every street at the closest zoom. Or pan the map to a place and use **Fit to view**.
-2. **Check the size:** the page shows each zoom's tiles and an estimate of the file's size. Street level is most of it, and the Visor Neo has 8 MB for everything.
-3. **Build:** **Build Map** downloads the OpenStreetMap data from the public Overpass server in 0.25° squares, then draws the tiles. The data is cached in `~/.visormesh/map-cache`, so each place is only fetched once. The server is sometimes busy, and the picker waits and tries again.
-4. **Install:** the map is saved in `~/VisorMeshMap` and offered as a download. Install it with `pilot-xfer -p usb: -i VisorMeshMap.pdb` (or `make install-map` after copying it to `build/`), or with Palm Desktop's Install Tool on Windows. It replaces the map on the Visor.
+1. Drag the blue box over the area to cover. It gets main roads, water and parks at every zoom. You can also move the map to a place and click **Fit to view**.
+2. Drag the orange box over the part that should have every street at the closest zoom.
+3. Check the estimated size. Streets take up most of it, and a Visor Neo has 8 MB for everything.
+4. Click **Build Map**. The picker downloads the map data and draws the tiles. The public server it uses is sometimes busy, in which case it waits and tries again.
+5. Install the finished map, `VisorMeshMap.pdb`. It's saved in `~/VisorMeshMap`, and the page offers it as a download. Use `pilot-xfer -p usb: -i VisorMeshMap.pdb`, or Palm Desktop's Install Tool on Windows. It replaces the local map on the Visor.
 
-## Testing against a real radio over USB (before the boards arrive)
+Downloaded data is kept in `~/.visormesh/map-cache`, so each place is only fetched once.
 
-`tools/visor_bridge.py` connects the app to a MeshCore companion radio through the Visor's USB cradle:
+To get the Philadelphia map without the picker, run `make map` and then `make install-map`.
 
-```sh
-tools/visor_bridge.py /dev/cu.usbserial-XXXX    # radio's D6/D7 UART on a 3.3 V USB-TTL adapter
-tools/visor_bridge.py /dev/cu.usbmodemXXXX      # or the XIAO's own USB companion link
-```
+## Use a radio over USB
 
-In VisorMesh, set **Link** to **USB** and tap **Connect**. The app opens the Neo's `'HsUd'` Serial Manager driver, so the Visor appears on USB. The bridge reads the Visor's port list (vendor request `0x03`), forwards bytes to the radio, and logs every companion frame in both directions. What we found while getting it working:
+You don't need the module to run VisorMesh with a real radio. A program on your Mac, `tools/visor_bridge.py`, can pass data between the Visor in its USB cradle and a MeshCore companion radio.
 
-- `HsUd` sends on the Visor's HOTSYNC USB port (2), not GENERIC (1). The bridge listens on every port and replies on whichever one the Visor used.
-- The endpoints stall briefly around open and close, so the bridge clears them (`libusb_clear_halt`) and carries on.
-- The Visor only appears on USB after `SrmOpen`. The app waits a second, then retries sends that time out (`serErrTimeOut`, 0x0305) while the bridge attaches.
-- The bridge grabs the Visor during a HotSync too, so `make install` stops it first.
+1. Connect the radio to the Mac. Use either the XIAO's own USB port, or a 3.3 V USB serial adapter on its D6 and D7 pins.
+2. Start the bridge with the radio's port:
 
-The Ports screen lists the Neo's Serial Manager drivers: `A8xZ` Serial, `HaSA` USB/Serial, `HsUc` USB Console, `HsUd` USB, `HsUr` USB RemoteFS, and more.
+   ```sh
+   tools/visor_bridge.py /dev/cu.usbmodemXXXX      # the XIAO's own USB port
+   tools/visor_bridge.py /dev/cu.usbserial-XXXX    # an adapter on D6/D7
+   ```
 
-## Testing without hardware
+3. In VisorMesh, open Node, set Link to USB and tap **Connect**.
 
-CloudpilotEmu doesn't support Handspring devices as it comes, so a Visor needs a patched build and its own ROM, which aren't in this repo. Otherwise use CloudpilotEmu (https://cloudpilot-emu.github.io/app) with a Palm OS 3.5 device ROM, such as a Palm IIIx or m100. The OS APIs match the Neo's. In the emulator, Connect should report "No reply from radio" or a port error, since there's no radio attached.
+The bridge prints every message that goes either way, which makes it the first place to look when something goes wrong. To run it in the background, use `tools/bridge.sh start`, and `stop`, `status` or `log` after that.
+
+The bridge and HotSync can't use the cradle at the same time. The `make install` commands stop the bridge for you.
+
+## Test without hardware
+
+For the radio, `firmware/tools/fake_radio.py` pretends to be a companion radio, so you can send messages without transmitting anything. See the [firmware README](../firmware/README.md#toolsfake_radiopy).
+
+For the Visor, you can use [CloudpilotEmu](https://cloudpilot-emu.github.io/app) with a Palm OS 3.5 ROM, such as one from a Palm IIIx or m100. It doesn't support Handspring devices as it comes. With no radio attached, Connect should say "No reply from radio" or give a port error.
+
+## Code layout
+
+| Path | What's there |
+|---|---|
+| `src/main.c` | Startup and the event loop |
+| `src/*_form.c` | The screens, one file each |
+| `src/session.c` | The conversation with the radio |
+| `src/protocol.c`, `src/protocol2.c` | MeshCore's companion messages |
+| `src/transport_srm.c`, `src/transport_sb.c` | The links to the radio: serial or USB, and the module |
+| `src/messages.c`, `src/contacts.c`, `src/channels.c` | What's stored on the Visor |
+| `src/ui/` | Drawing, text, emoji and lists |
+| `resources/visormesh.rcp` | Forms, menus and alerts |
+| `module/` | The module's installer, and VM Updater |
+| `tests/` | The tests that run on your computer |
+| `tools/` | The bridge, the map makers and the build checks |
+
+The app is bigger than one 32 KB Palm code segment, so read `src/sections.h` before adding code. [AGENTS.md](../AGENTS.md) lists the other Palm OS traps we've run into.
+
+The app's creator ID is `VMsh`. HotSync keeps a backup of it on your computer.
+
+## Troubleshooting
+
+### HotSync fails on a Mac
+
+If the Visor says "The connection between your handheld computer and the desktop could not be established", check that pilot-link was built with the patch. The error underneath is `kIOReturnExclusiveAccess` (`0xe00002c5`), and the patch keeps trying for up to 2 seconds.
+
+To see what pilot-link is doing, rebuild it with `make CPPFLAGS="-DPI_DEBUG=1"`, then run it with `PILOT_DEBUG="DEV SLP" PILOT_DEBUG_LEVEL=DEBUG`. Without that flag its macOS USB code logs nothing.
+
+A USB hub between the Visor and the Mac is fine.
+
+### How the USB link behaves
+
+These are useful to know if you're working on the bridge:
+
+- The app opens the Neo's `HsUd` serial driver, and the Visor only appears on USB after that. The app waits a second, then retries sends that time out (`serErrTimeOut`, 0x0305) while the bridge attaches.
+- `HsUd` sends on the Visor's HOTSYNC USB port (2), not GENERIC (1). The bridge reads the port list (vendor request `0x03`), listens on every port and replies on the one the Visor used.
+- The USB endpoints stall briefly when the link opens or closes. The bridge clears them (`libusb_clear_halt`) and carries on.
+
+The Ports screen lists the Visor's serial drivers. On a Neo they include `A8xZ` Serial, `HaSA` USB/Serial, `HsUc` USB Console, `HsUd` USB and `HsUr` USB RemoteFS.
