@@ -22,7 +22,7 @@ void   ScrSecs(Char *out, UInt32 secs) VM_SECT5;
 
 /* Radio Stats: the report as the screen's pieces of text, "-" for what the radio didn't give. */
 typedef struct {
-	Char  volts[10];        /* "4.07 V" */
+	Char  volts[16];        /* "4.07 V, 85%" */
 	Char  storage[16];      /* "4% of 2 MB" */
 	UInt8 storagePct;
 	Char  up[28];           /* "23h 29m, 0 queued" */

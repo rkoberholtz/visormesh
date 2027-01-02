@@ -167,7 +167,7 @@ static void Draw(void)
 	FontID old = FntSetFont(vmSmallFont);
 	RectangleType r;
 	Coord y = 19;
-	UInt8 bar = gHasBatt ? BattBar(gBatt.battMv) : VM_BATT_UNKNOWN;
+	UInt8 left = gHasBatt ? BattPercent(gBatt.battMv) : VM_BATT_UNKNOWN;
 
 	RctSetRectangle(&r, 0, 16, 160, 129);
 	WinEraseRectangle(&r, 0);
@@ -182,9 +182,9 @@ static void Draw(void)
 		return;
 	}
 	ScrStatsText(&gText, &gStats, &gBatt, gHasBatt);
-	if (bar != VM_BATT_UNKNOWN)
-		DrawGauge(y, bar, VM_BATT_BAR_MAX);
-	y = DrawPair("Battery", gText.volts, bar != VM_BATT_UNKNOWN ? GAUGE_TEXT_X : VALUE_X, y);
+	if (left != VM_BATT_UNKNOWN)
+		DrawGauge(y, left, 100);
+	y = DrawPair("Battery", gText.volts, left != VM_BATT_UNKNOWN ? GAUGE_TEXT_X : VALUE_X, y);
 	if (gHasBatt && gBatt.hasStorage && gBatt.totalKb) {
 		DrawGauge(y, gText.storagePct, 100);
 		y = DrawPair("Storage", gText.storage, GAUGE_TEXT_X, y);

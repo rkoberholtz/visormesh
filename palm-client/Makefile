@@ -178,7 +178,7 @@ test: | build
 	ASAN_OPTIONS=detect_leaks=0 build/test_convos
 	gcc -std=c99 -Wall -Wextra -o build/test_new_nodes tests/test_new_nodes.c src/new_nodes.c
 	build/test_new_nodes
-	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/batt_graph.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/batt_level.c src/batt_graph.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
 	build/test_screens
 	gcc -std=c99 -Wall -Wextra -o build/test_scopes tests/test_scopes.c src/scope_proto.c src/protocol.c src/sha256.c
 	build/test_scopes

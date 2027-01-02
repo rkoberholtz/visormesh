@@ -91,7 +91,13 @@ static void test_stats(void)
 	st.rxAirSecs = 720;
 	st.txAirSecs = 15;
 	ScrStatsText(&s, &st, &b, 1);
-	CHECK(strcmp(s.volts, "4.20 V") == 0);
+	CHECK(strcmp(s.volts, "4.20 V, 100%") == 0);
+	b.battMv = 3970;
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.volts, "3.97 V, 72%") == 0);
+	b.battMv = 0;                /* a board that can't measure */
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.volts, "0.00 V") == 0);
 	CHECK(strcmp(s.storage, "7% of 4 MB") == 0 && s.storagePct == 7);
 	CHECK(strcmp(s.up, "23h 29m, 2 queued") == 0);
 	CHECK(strcmp(s.last, "-87 dBm, +6dB") == 0);

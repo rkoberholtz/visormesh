@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Changed
+
+- Radio Stats shows about how much of the radio's battery is left, as a percentage, and its bar moves with it instead of in seven steps.
+
+### Fixed
+
+- The battery in the title bar is read again when the Visor wakes, if it's been 5 minutes. It only counted time with the screen on, so it could stay the same for hours on the module, and the low-battery warning could come late.
+
 ## [0.10.0] - 2027-01-01
 
 ### Added

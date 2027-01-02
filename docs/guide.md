@@ -194,7 +194,7 @@ Only tick **Send it in my adverts** if you're happy for anyone on the mesh to se
 
 These screens are in the Go menu.
 
-Radio Stats shows the radio's battery, uptime and traffic, with a graph of the noise floor over the last five minutes.
+Radio Stats shows the radio's battery, uptime and traffic, with a graph of the noise floor over the last five minutes. The battery percentage is an estimate worked out from the voltage.
 
 Heard Packets lists what the radio has received while the app was open, newest first. Tap a packet to see all of it.
 

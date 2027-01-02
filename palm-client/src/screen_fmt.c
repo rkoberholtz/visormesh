@@ -1,4 +1,5 @@
 #include "screen_fmt.h"
+#include "batt_level.h"
 #include "ui/text.h"
 
 /* In the fifth code segment: see sections.h for the rules. */
@@ -105,6 +106,11 @@ void ScrStatsText(ScrStats *o, const VmStats *st, const VmBattery *b, Boolean ha
 		Put(o->volts, &i, ".");
 		PutNum(o->volts, &i, b->battMv % 1000 / 10, 2);
 		Put(o->volts, &i, " V");
+		if (BattPercent(b->battMv) != VM_BATT_UNKNOWN) {
+			Put(o->volts, &i, ", ");
+			PutNum(o->volts, &i, BattPercent(b->battMv), 1);
+			Put(o->volts, &i, "%");
+		}
 		if (b->hasStorage && b->totalKb) {
 			o->storagePct = b->usedKb >= b->totalKb ? 100 : (UInt8)(b->usedKb / ((b->totalKb + 99) / 100));
 			i = 0;
