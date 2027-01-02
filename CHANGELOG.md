@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Fixed
 
+- Question marks after an emoji: some apps hide a few invisible characters in a message, and each showed as one. They're left out now.
+- More characters show as the nearest the Visor has, not a question mark: ⋆ and other stars, ™, ‼, arrows, circles and squares, the pieces of (╯°□°)╯︵ ┻━┻, and letters in fancy styles. ☆ and ➡ showed as a smiley. Messages already on the Visor stay as they are.
 - In a channel with many pictures, the newest messages could be missing from the conversation.
 - The battery in the title bar is read again when the Visor wakes, if it's been 5 minutes. It only counted time with the screen on, so it could stay the same for hours on the module, and the low-battery warning could come late.
 

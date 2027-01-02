@@ -4,6 +4,7 @@
 
 /* In the second code segment: see sections.h for the rules. */
 static Char MapUnicode(UInt32 cp) VM_SECT2;
+static UInt16 Alike(UInt32 cp) VM_SECT5;
 static UInt32 EmojiCodepoint(UInt8 c) VM_SECT2;
 static UInt16 WasSmiley(const Char *s, UInt16 smileys) VM_SECT2;
 static Boolean PutUtf8(UInt32 cp, UInt8 *out, UInt16 *o, UInt16 outSize) VM_SECT2;
@@ -150,16 +151,15 @@ UInt16 TxtSplitSender(const Char *text, UInt16 len)
 /*
  * Unicode beyond Latin-1 to what the small font can show: the UI symbols it
  * has (arrows, check marks, node-type marks), ASCII for typographic quotes and
- * dashes, a smiley for any emoji. Returns 0 for characters to drop (variation
- * selectors, zero-width joiners) and '?' for anything else.
+ * dashes, a smiley for any emoji. Returns 0 for characters to drop and '?' for
+ * anything else. Alike is asked first.
  */
 static Char MapUnicode(UInt32 cp)
 {
 	UInt16 i;
 
-	if (cp == 0xFE0F || cp == 0xFE0E || (cp >= 0x200B && cp <= 0x200F) || cp == 0x2060 ||
-	    (cp >= 0x1F3FB && cp <= 0x1F3FF))
-		return 0;                                       /* invisible; skin tones: the plain emoji */
+	if (cp >= 0x1F3FB && cp <= 0x1F3FF)
+		return 0;                                       /* skin tones: the plain emoji */
 	if (cp == 0x20E3 || cp == 0x2640 || cp == 0x2642 || (cp >= 0xE0020 && cp <= 0xE007F))
 		return 0;                                       /* keycap: just the digit; the gender of a person; flag tags */
 	if (cp >= 0x1F1E6 && cp <= 0x1F1FF)
@@ -179,12 +179,12 @@ static Char MapUnicode(UInt32 cp)
 	case 0x2022: case 0x25CF: case 0x26AB: return GLYPH_COMPANION;
 	case 0x2026: return GLYPH_ELLIPSIS;
 	case 0x2190: return GLYPH_LEFT;
-	case 0x2192: case 0x27A1: return GLYPH_RIGHT;
+	case 0x2192: return GLYPH_RIGHT;
 	case 0x2191: return GLYPH_UP;
 	case 0x2193: return GLYPH_DOWN;
 	case 0x2039: return GLYPH_BACK;
 	case 0x203A: return GLYPH_FORWARD;
-	case 0x2605: case 0x2606: case 0x2B50: return GLYPH_SELF;
+	case 0x2605: case 0x2B50: return GLYPH_SELF;
 	case 0x2713: case 0x2714: case 0x2705: return GLYPH_ACKED;
 	case 0x2717: case 0x2718: case 0x274C: return GLYPH_FAILED;
 	case 0x25B2: case 0x25B3: return GLYPH_REPEATER;
@@ -195,6 +195,72 @@ static Char MapUnicode(UInt32 cp)
 	case 0x2502: case 0x2503: return '|';
 	default: return '?';
 	}
+}
+
+#define DROP       0xFFFF
+#define ONE(c)     ((UInt16)(UInt8)(c))
+#define TWO(a, b)  ((UInt16)(((UInt16)(UInt8)(a) << 8) | (UInt8)(b)))
+
+/*
+ * What people write for its looks, as the nearest the font has: one character,
+ * or two (the first in the high byte). DROP if it isn't meant to be seen; 0 if
+ * it isn't one of these.
+ */
+static UInt16 Alike(UInt32 cp)
+{
+	UInt16 c;
+
+	/* variation selectors (some app hides data in them), joiners, text direction, accents to put on a letter */
+	if ((cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF) || (cp >= 0x200B && cp <= 0x200F) ||
+	    (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x206F) || cp == 0xFEFF ||
+	    (cp >= 0x0300 && cp <= 0x036F))
+		return DROP;
+	/* bold, script and other letters made for mathematics: the alphabet over and over, then the digits */
+	if (cp >= 0x1D400 && cp <= 0x1D6A3) {
+		c = (UInt16)(cp - 0x1D400) % 52;
+		return ONE(c < 26 ? 'A' + c : 'a' + (c - 26));
+	}
+	if (cp >= 0x1D7CE && cp <= 0x1D7FF)
+		return ONE('0' + (UInt16)(cp - 0x1D7CE) % 10);
+	if (cp == 0x1F31F)
+		return ONE(GLYPH_SELF);
+	if (cp > 0xFFFF)
+		return 0;
+	c = (UInt16)cp;
+	if (c >= 0xFF01 && c <= 0xFF5E)
+		return ONE(c - 0xFEE0);                         /* full width */
+	if (c == 0x3000 || (c >= 0x2000 && c <= 0x200A) || c == 0x202F || c == 0x205F)
+		return ONE(' ');
+	switch (c) {
+	case 0x2606: case 0x22C6: case 0x2B51: case 0x2B52: case 0x2726: case 0x2727: return ONE(GLYPH_SELF);
+	case 0x2122: return TWO('T', 'M');
+	case 0x203C: return TWO('!', '!');
+	case 0x2047: return TWO('?', '?');
+	case 0x2048: return TWO('?', '!');
+	case 0x2049: return TWO('!', '?');
+	case 0x2194: return TWO(GLYPH_LEFT, GLYPH_RIGHT);
+	case 0x2195: return TWO(GLYPH_UP, GLYPH_DOWN);
+	case 0x2B05: return ONE(GLYPH_LEFT);
+	case 0x2B06: return ONE(GLYPH_UP);
+	case 0x2B07: case 0x25BC: case 0x25BE: return ONE(GLYPH_DOWN);
+	case 0x27A1: case 0x2B95: return ONE(GLYPH_RIGHT);
+	case 0x25B6: case 0x25B8: case 0x25BA: return ONE(GLYPH_FORWARD);
+	case 0x25C0: case 0x25C2: case 0x25C4: return ONE(GLYPH_BACK);
+	case 0x25D0: case 0x25D1: case 0x25D2: case 0x25D3: case 0x25D4: case 0x25D5: case 0x2B24: return ONE(GLYPH_COMPANION);
+	case 0x25EF: case 0x2B55: return ONE(GLYPH_UNKNOWN);
+	case 0x25CE: case 0x2299: return ONE(GLYPH_SENSOR);
+	case 0x25AA: case 0x25AB: case 0x25FB: case 0x25FC: case 0x25FD: case 0x25FE: case 0x2B1B: case 0x2B1C:
+		return ONE(GLYPH_ROOM);
+	case 0x23FE: return ONE(GLYPH_MOON);
+	case 0x3030: case 0xFE35: return ONE('~');
+	case 0x256D: case 0x256F: return ONE('/');
+	case 0x256E: case 0x2570: return ONE('\\');
+	}
+	if (c == 0x231A || c == 0x231B || (c >= 0x23E9 && c <= 0x23FA))
+		return ONE(GLYPH_EMOJI);                        /* watches, clocks, a player's buttons */
+	if (c >= 0x250C && c <= 0x254B)
+		return ONE('+');                                /* the corners and crossings of line drawings */
+	return 0;
 }
 
 UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
@@ -239,7 +305,13 @@ UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize)
 			out[o++] = (Char)cp;
 			emoji = joined = 0;
 		} else {
-			Char c = MapUnicode(cp);
+			UInt16 like = Alike(cp);
+			Char c = like == DROP ? 0 : like ? (Char)like : MapUnicode(cp);
+
+			if (like != DROP && like > 0xFF && !joined && o + 2 < outSize)
+				out[o++] = (Char)(like >> 8);
+			else if (like != DROP && like > 0xFF)
+				c = (Char)(like >> 8);
 
 			/* emoji joined into one (a person and a laptop, say): the first stands for it */
 			if (c && !joined)
