@@ -11,7 +11,7 @@ struct Db { Char name[32]; UInt16 attrs, n; Rec *r[RECS]; };
 static struct Db gDbs[DBS];
 static UInt32 gNextId = 100;
 static Rec gLast;
-int gDmFull, gDmLocks;
+int gDmFull, gDmLocks, gMemFull;
 long gDmTotal;
 
 static struct Db *Named(const Char *name)
@@ -82,6 +82,19 @@ Err DmRemoveRecord(DmOpenRef db, UInt16 i)
 	free(db->r[i]);
 	for (db->n--; i < db->n; i++)
 		db->r[i] = db->r[i + 1];
+	return errNone;
+}
+Err DmQuickSort(DmOpenRef db, DmComparF *compare, Int16 other)
+{
+	UInt16 i, j;
+	Rec *r;
+
+	for (i = 1; i < db->n; i++) {
+		r = db->r[i];
+		for (j = i; j > 0 && compare(db->r[j - 1]->data, r->data, other, 0, 0, 0) > 0; j--)
+			db->r[j] = db->r[j - 1];
+		db->r[j] = r;
+	}
 	return errNone;
 }
 Err DmReleaseRecord(DmOpenRef db, UInt16 i, Boolean dirty) { (void)db; (void)i; (void)dirty; return errNone; }

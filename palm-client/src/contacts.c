@@ -10,6 +10,7 @@
 static Int16 CompareContacts(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib, MemHandle appInfo) VM_SECT2;
 static Err AddContact(const VmContact *c, void *ctx) VM_SECT2;
 static Err UpsertContact(const VmContact *c, void *ctx) VM_SECT4;
+static void IndexKeys(void *ctx) VM_SECT4;
 
 /* a data array, not a literal: this module is in the second code segment (sections.h) */
 static Char DB_NAME[] = "VisorMeshContacts";
@@ -138,16 +139,55 @@ Err ContactsRefresh(UInt32 *count)
 	return errNone;
 }
 
+/*
+ * An update under way. Finding each contact by reading through the list took
+ * about 50 ms on a 33 MHz Visor: a night's changes froze it for many seconds.
+ * So the start of every key is noted first, and only records that match are read.
+ */
+typedef struct {
+	UInt16  changed;
+	Boolean indexed;
+	UInt16  n;              /* records in keys; any after them are new in this update */
+	UInt16 *keys;           /* NULL: no memory, so every record is read */
+} Update;
+
+static void IndexKeys(void *ctx)
+{
+	Update *u = (Update *)ctx;
+	UInt16 i, n = DmNumRecords(gDb);
+	MemHandle h;
+
+	u->indexed = true;
+	u->keys = n ? MemPtrNew(n * sizeof(UInt16)) : NULL;
+	if (!u->keys)
+		return;
+	for (i = 0; i < n; i++) {
+		h = DmQueryRecord(gDb, i);
+		u->keys[i] = 0;
+		if (!h)
+			continue;
+		MemMove(&u->keys[i], ((const VmContact *)MemHandleLock(h))->pubKey, sizeof(UInt16));
+		MemHandleUnlock(h);
+	}
+	u->n = n;
+}
+
 /* SessionGetContacts callback for ContactsUpdate: replaces the record with the same key, or adds one. */
 static Err UpsertContact(const VmContact *c, void *ctx)
 {
-	UInt16 i, n = DmNumRecords(gDb), index = dmMaxRecordIndex;
+	Update *u = (Update *)ctx;
+	UInt16 i, n = DmNumRecords(gDb), index = dmMaxRecordIndex, first;
 	VmContact copy = *c;
 	MemHandle h;
 
+	if (!u->indexed)
+		IndexKeys(u);
+	MemMove(&first, c->pubKey, sizeof(first));
 	NamesNote((const UInt8 *)copy.name, StrLen(copy.name), false);
 	TxtUtf8NameToPalm(copy.name, sizeof(copy.name));
 	for (i = 0; i < n; i++) {
+		if (i < u->n && u->keys[i] != first)
+			continue;
 		h = DmQueryRecord(gDb, i);
 		if (h && MemCmp(((const VmContact *)MemHandleLock(h))->pubKey, c->pubKey, VM_PUB_KEY_SIZE) == 0) {
 			MemHandleUnlock(h);
@@ -163,14 +203,14 @@ static Err UpsertContact(const VmContact *c, void *ctx)
 	DmWrite(MemHandleLock(h), 0, &copy, sizeof(VmContact));
 	MemHandleUnlock(h);
 	DmReleaseRecord(gDb, index, true);
-	(*(UInt16 *)ctx)++;
+	u->changed++;
 	return errNone;
 }
 
 Err ContactsUpdate(void)
 {
 	UInt32 total, lastMod = 0;
-	UInt16 changed = 0;
+	Update u;
 	Err err;
 
 	if (!gLastMod)
@@ -178,8 +218,11 @@ Err ContactsUpdate(void)
 	err = ContactsOpen();
 	if (err != errNone)
 		return err;
-	err = SessionGetContacts(gLastMod, UpsertContact, &changed, &total, &lastMod);
-	if (changed)
+	MemSet(&u, sizeof(u), 0);
+	err = SessionGetContacts(gLastMod, UpsertContact, &u, &total, &lastMod);
+	if (u.keys)
+		MemPtrFree(u.keys);
+	if (u.changed)
 		DmQuickSort(gDb, CompareContacts, 0);    /* a new or renamed contact */
 	if (err == errNone && lastMod > gLastMod)
 		gLastMod = lastMod;

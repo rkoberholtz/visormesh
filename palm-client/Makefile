@@ -155,6 +155,8 @@ test: | build
 	ASAN_OPTIONS=detect_leaks=0 build/test_store
 	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -Wno-multichar -Itests/palm -Isrc -o build/test_outbox tests/test_outbox.c tests/palm/dm_fake.c src/outbox.c src/messages.c src/msg_keep.c src/reactions.c src/reaction_fmt.c src/rxpath.c src/sha256.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
 	ASAN_OPTIONS=detect_leaks=0 build/test_outbox
+	gcc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -g $(SANITIZE) -Wno-multichar -Itests/palm -Isrc -o build/test_contacts tests/test_contacts.c tests/palm/dm_fake.c src/contacts.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+	ASAN_OPTIONS=detect_leaks=0 build/test_contacts
 	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -o build/test_echo tests/test_echo.c src/echo.c src/protocol.c
 	build/test_echo
 	gcc -std=c99 -Wall -Wextra -o build/test_sblora tests/test_sblora.c src/sb_uart.c
