@@ -4,6 +4,8 @@ VisorMesh turns a Handspring Visor, a Palm OS handheld from around 2000, into a 
 
 <img src="docs/images/visor-module.jpg" width="420" alt="VisorMesh running on a Visor Neo, online through the radio module in its Springboard slot">
 
+**[Try it in your browser](https://rkoberholtz.github.io/visormesh-web/)**, no Visor needed.
+
 | Home | Channel | Direct messages | World map |
 |---|---|---|---|
 | ![Home: pinned, channels and direct conversations](docs/images/screen-home.png) | ![The Public channel](docs/images/screen-public.png) | ![Direct messages, with delivery marks](docs/images/screen-dm.png) | ![The world map, with nodes around Philadelphia](docs/images/screen-map-world.png) |
