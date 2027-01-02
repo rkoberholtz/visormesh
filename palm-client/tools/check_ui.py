@@ -37,6 +37,7 @@ LIST_W = 151
 # A screen's own helpers that draw their text on one line: (file, function) -> room in px.
 # None: never given a literal, and safe for other reasons (noted).
 WRAPPERS = {
+    ('song_strip.c', 'SongDrawRow'): None,       # the SNR or delivery mark; the song's text is cut to leave room
     ('contact_form.c', 'Status'): 149,           # the 153-wide gadget's bottom row, x + 2
     ('convo_form.c', 'TextWithMentions'): None,  # draws lines text.c has already wrapped
     ('map_form.c', 'DrawBar'): 156,              # across the map, x + 2

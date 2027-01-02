@@ -1,4 +1,5 @@
 #include "screen_fmt.h"
+#include "batt_level.h"
 #include "ui/text.h"
 
 /* In the fifth code segment: see sections.h for the rules. */
@@ -105,6 +106,11 @@ void ScrStatsText(ScrStats *o, const VmStats *st, const VmBattery *b, Boolean ha
 		Put(o->volts, &i, ".");
 		PutNum(o->volts, &i, b->battMv % 1000 / 10, 2);
 		Put(o->volts, &i, " V");
+		if (BattPercent(b->battMv) != VM_BATT_UNKNOWN) {
+			Put(o->volts, &i, ", ");
+			PutNum(o->volts, &i, BattPercent(b->battMv), 1);
+			Put(o->volts, &i, "%");
+		}
 		if (b->hasStorage && b->totalKb) {
 			o->storagePct = b->usedKb >= b->totalKb ? 100 : (UInt8)(b->usedKb / ((b->totalKb + 99) / 100));
 			i = 0;
@@ -359,4 +365,34 @@ void ScrContactsTitle(Char *out, UInt16 count, UInt16 max)
 		PutNum(out, &i, max, 1);
 	}
 	Put(out, &i, ")");
+}
+
+void ScrSong(Char *out, Int16 at, UInt16 seconds, UInt16 bpm, UInt16 barSteps, UInt8 grid, Boolean loop)
+{
+	UInt16 i = 0, of;
+
+	out[0] = 0;
+	if (at >= 0) {
+		PutNum(out, &i, (UInt16)at / 60, 1);
+		Put(out, &i, ":");
+		PutNum(out, &i, (UInt16)at % 60, 2);
+		Put(out, &i, "/");
+	}
+	PutNum(out, &i, seconds / 60, 1);
+	Put(out, &i, ":");
+	PutNum(out, &i, seconds % 60, 2);
+	Put(out, &i, " ");
+	PutNum(out, &i, bpm, 1);
+	Put(out, &i, " bpm");
+	/* only the bar's length is known, so 6/8 is 3/4; none for a bar that isn't whole 32nds */
+	for (of = 4; of <= 32 && (barSteps * (of / 4)) % grid; of *= 2)
+		;
+	if (of <= 32) {
+		Put(out, &i, " ");
+		PutNum(out, &i, barSteps * (of / 4) / grid, 1);
+		Put(out, &i, "/");
+		PutNum(out, &i, of, 1);
+	}
+	if (loop)
+		Put(out, &i, " loop");
 }

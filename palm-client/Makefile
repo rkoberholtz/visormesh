@@ -14,7 +14,7 @@ APP     = visormesh
 NAME    = VisorMesh
 CREATOR = VMsh
 
-SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ui/field_font.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_view.c src/msg_keep.c src/contact_find.c src/map_vec.c src/map_scale.c src/batt_level.c src/battery.c src/msg_delete.c src/text_find.c src/search_form.c src/sys_find.c src/msg_copy.c src/new_nodes.c src/auto_add.c src/pos_fmt.c src/position.c src/name_fmt.c src/names.c src/store.c src/drafts.c src/outbox.c src/echo.c src/passwords.c src/login_form.c src/batt_log.c src/batt_graph.c src/batt_form.c
+SRCS = src/main.c src/app.c src/home_form.c src/convo_form.c src/node_form.c src/channel_form.c src/convos.c src/protocol.c src/sha256.c src/transport_srm.c src/transport_sb.c src/sb_uart.c src/session.c src/request.c src/settings.c src/presets.c src/contacts.c src/contacts_form.c src/contact_form.c src/heard.c src/remote_fmt.c src/remote.c src/remote_form.c src/messages.c src/channels.c src/preview_form.c src/ui/draw.c src/ui/text.c src/ui/rowlist.c src/ui/title.c src/ui/fontmetrics.c src/ui/field_font.c src/ports.c src/sounds.c src/mutes.c src/scopes.c src/scope_proto.c src/map_geo.c src/map_form.c src/ui/emoji.c src/bgcheck.c src/pins.c src/shots.c src/db.c src/reaction_fmt.c src/reactions.c src/rxpath.c src/msg_menu.c src/protocol2.c src/info_fmt.c src/screen_fmt.c src/entropy.c src/stats_form.c src/sb_flash.c src/sb_pins.c src/sb_test.c src/packets_form.c src/trace_form.c src/blocks.c src/beam.c src/beam_rx.c src/stale.c src/convo_extra.c src/neigh.c src/mcoimg.c src/mco_view.c src/greys.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcotxt.c src/sketch_form.c src/share_form.c src/sq1.c src/sq1_roll.c src/sq1_view.c src/msg_keep.c src/contact_find.c src/map_vec.c src/map_scale.c src/batt_level.c src/battery.c src/msg_delete.c src/text_find.c src/search_form.c src/sys_find.c src/msg_copy.c src/new_nodes.c src/auto_add.c src/pos_fmt.c src/position.c src/name_fmt.c src/names.c src/store.c src/drafts.c src/outbox.c src/echo.c src/passwords.c src/login_form.c src/batt_log.c src/batt_graph.c src/batt_form.c src/song_strip.c src/song_form.c
 OBJS = $(SRCS:src/%.c=build/%.o)
 
 # The database version, for the module's installer to tell newer from older:
@@ -41,7 +41,8 @@ OPT     = -O2
 SMALL = node_form channel_form contact_form settings presets remote_form ports sounds mutes scopes stats_form \
         sb_test trace_form blocks beam stale share_form battery msg_delete msg_copy msg_menu auto_add preview_form \
         protocol2 mco4 reaction_fmt reactions scope_proto remote remote_fmt pos_fmt position name_fmt names \
-        store drafts outbox echo passwords login_form batt_log batt_graph batt_form
+        store drafts outbox echo passwords login_form batt_log batt_graph batt_form greys \
+        song_strip song_form sq1_view
 PILRC   = pilrc
 
 # pilot-link built from source into ~/.local (see README). On macOS the
@@ -178,7 +179,7 @@ test: | build
 	ASAN_OPTIONS=detect_leaks=0 build/test_convos
 	gcc -std=c99 -Wall -Wextra -o build/test_new_nodes tests/test_new_nodes.c src/new_nodes.c
 	build/test_new_nodes
-	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/batt_graph.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+	gcc -std=c99 -Wall -Wextra -Isrc -o build/test_screens tests/test_screens.c src/screen_fmt.c src/batt_level.c src/batt_graph.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
 	build/test_screens
 	gcc -std=c99 -Wall -Wextra -o build/test_scopes tests/test_scopes.c src/scope_proto.c src/protocol.c src/sha256.c
 	build/test_scopes
@@ -193,7 +194,7 @@ test: | build
 	ASAN_OPTIONS=detect_leaks=0 build/test_mcoimg
 	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -Isrc -o build/test_mco4 tests/test_mco4.c src/mco4.c src/mco4_draw.c src/mco4_enc.c src/mcoimg.c src/mcotxt.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c -lm
 	ASAN_OPTIONS=detect_leaks=0 build/test_mco4
-	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -Isrc -o build/test_sq1 tests/test_sq1.c src/sq1.c src/mcoimg.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
+	gcc -std=c99 -Wall -Wextra -g $(SANITIZE) -Isrc -o build/test_sq1 tests/test_sq1.c src/sq1.c src/sq1_roll.c src/mcoimg.c src/ui/text.c src/ui/fontmetrics.c src/protocol.c
 	ASAN_OPTIONS=detect_leaks=0 build/test_sq1
 
 build:

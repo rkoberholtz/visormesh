@@ -7,13 +7,11 @@
 static UInt16 Read(void) VM_SECT6;
 static void   Warn(UInt8 level, UInt16 mv) VM_SECT6;
 
-#define READ_EVERY   (300 * SysTicksPerSecond())
-#define CHECK_AFTER  (15 * SysTicksPerSecond())     /* a low reading's second look */
-
 static VmBattWatch gWatch;           /* kept across reconnects, so each doesn't warn again */
 static UInt8  gBar = VM_BATT_UNKNOWN;
-static UInt16 gConnects = 0;         /* the connection gBar and gNextAt belong to (SessionConnects) */
-static UInt32 gNextAt;
+static UInt16 gConnects = 0;         /* the connection the last reading belongs to (SessionConnects) */
+static UInt32 gReadAt;               /* by the clock, in seconds */
+static UInt16 gEvery;
 
 /* Millivolts; 0 if the radio didn't say. */
 static UInt16 Read(void)
@@ -45,13 +43,14 @@ Boolean BatteryTick(void)
 	/* waiting messages come first */
 	if (!SessionIsConnected() || SessionMessageWaiting())
 		return false;
-	if (gConnects == SessionConnects() && (Int32)(TimGetTicks() - gNextAt) < 0)
+	if (gConnects == SessionConnects() && !BattDue(TimGetSeconds(), gReadAt, gEvery))
 		return false;
 	mv = Read();
 	gConnects = SessionConnects();
 	gBar = BattBar(mv);
 	note = BattNote(&gWatch, mv);
-	gNextAt = TimGetTicks() + (note == VM_BATT_CHECK ? CHECK_AFTER : READ_EVERY);
+	gReadAt = TimGetSeconds();
+	gEvery = note == VM_BATT_CHECK ? VM_BATT_CHECK_SECS : VM_BATT_READ_SECS;
 	if (note == VM_BATT_LOW || note == VM_BATT_EMPTY)
 		Warn(note, mv);
 	return BatteryBar() != was;

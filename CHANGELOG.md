@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
+### Added
+
+- A song in a conversation shows how many voices it has, its tempo and a strip of its notes, with a playhead while it plays. The voice the Visor plays is solid and the others are dotted.
+- Tap a song's notes for the Song Player: each voice with its instrument and notes, the drums, and a mark by each that sounds. Tap a voice to hear that one instead of the first.
+
+### Changed
+
+- Radio Stats shows about how much of the radio's battery is left, as a percentage, and its bar moves with it instead of in seven steps.
+- Pictures in a conversation are drawn in 16 greys. They were black and white until you tapped one, which lost most of a shaded picture. Conversations without a picture stay in black and white.
+- The drawing screen shows the Grey and Light pens as greys.
+
+### Fixed
+
+- Question marks after an emoji: some apps hide a few invisible characters in a message, and each showed as one. They're left out now.
+- More characters show as the nearest the Visor has, not a question mark: ⋆ and other stars, ™, ‼, arrows, circles and squares, the pieces of (╯°□°)╯︵ ┻━┻, and letters in fancy styles. ☆ and ➡ showed as a smiley. Messages already on the Visor stay as they are.
+- In a channel with many pictures, the newest messages could be missing from the conversation.
+- The battery in the title bar is read again when the Visor wakes, if it's been 5 minutes. It only counted time with the screen on, so it could stay the same for hours on the module, and the low-battery warning could come late.
+
 ## [0.10.0] - 2027-01-01
 
 ### Added

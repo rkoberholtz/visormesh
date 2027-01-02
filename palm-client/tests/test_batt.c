@@ -30,6 +30,45 @@ static void test_bar(void)
 	CHECK(BattBar(VM_BATT_EMPTY_MV - 1) == 0);
 }
 
+static void test_percent(void)
+{
+	unsigned mv;
+	UInt8 last = 0, pct;
+
+	CHECK(BattPercent(0) == VM_BATT_UNKNOWN);
+	CHECK(BattPercent(2499) == VM_BATT_UNKNOWN);
+	CHECK(BattPercent(2500) == 0);
+	CHECK(BattPercent(VM_BATT_EMPTY_MV) == 0);
+	CHECK(BattPercent(3840) == 50);
+	CHECK(BattPercent(3870) == 60);
+	CHECK(BattPercent(3600) < 10);
+	CHECK(BattPercent(4199) < 100);
+	CHECK(BattPercent(4200) == 100);
+	CHECK(BattPercent(65535) == 100);
+	for (mv = 2500; mv <= 5000; mv++) {          /* never falls as the voltage rises, or jumps */
+		pct = BattPercent((UInt16)mv);
+		CHECK(pct >= last && pct <= last + 1);
+		last = pct;
+	}
+	/* seen on the Neo: the voltage fell this far and the bars didn't show it */
+	CHECK(BattPercent(4100) >= BattPercent(3970) + 10);
+	CHECK(BattBar(4100) < VM_BATT_BAR_MAX);
+	CHECK(BattBar(3970) < BattBar(4100));
+}
+
+static void test_due(void)
+{
+	CHECK(!BattDue(1000, 1000, VM_BATT_READ_SECS));
+	CHECK(!BattDue(1299, 1000, VM_BATT_READ_SECS));
+	CHECK(BattDue(1300, 1000, VM_BATT_READ_SECS));
+	CHECK(BattDue(1000 + 8 * 3600UL, 1000, VM_BATT_READ_SECS));     /* slept all night */
+	CHECK(BattDue(999, 1000, VM_BATT_READ_SECS));                   /* the clock was set back: don't wait for it to catch up */
+	CHECK(!BattDue(1014, 1000, VM_BATT_CHECK_SECS) && BattDue(1015, 1000, VM_BATT_CHECK_SECS));
+	/* Palm seconds since 1904 are past 2^31 */
+	CHECK(!BattDue(0xE8000000UL + 10, 0xE8000000UL, VM_BATT_READ_SECS));
+	CHECK(BattDue(0xE8000000UL + 300, 0xE8000000UL, VM_BATT_READ_SECS));
+}
+
 static void test_warn(void)
 {
 	VmBattWatch w = { 0, 0 };
@@ -83,6 +122,8 @@ static void test_odd(void)
 int main(void)
 {
 	test_bar();
+	test_percent();
+	test_due();
 	test_warn();
 	test_odd();
 	if (failures) {

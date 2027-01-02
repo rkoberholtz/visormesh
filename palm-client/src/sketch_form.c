@@ -7,6 +7,7 @@
 #include "mcoimg.h"
 #include "mco4.h"
 #include "mco_view.h"
+#include "greys.h"
 #include "outbox.h"
 #include "ui/title.h"
 #include "sketch_form.h"
@@ -340,6 +341,7 @@ Boolean SketchFormHandleEvent(EventType *event)
 		gS->max = Budget();
 		gS->size = Mco4Encode(&gS->doc, 0, NULL, gS->max);
 		SetControls(form);
+		GreysOn();
 		FrmDrawForm(form);
 		TitleStatusReset();
 		Render();
@@ -352,6 +354,7 @@ Boolean SketchFormHandleEvent(EventType *event)
 			MemPtrFree(gS);
 			gS = NULL;
 		}
+		GreysOff();
 		return false;
 
 	case frmUpdateEvent:

@@ -52,7 +52,7 @@ UInt16 TxtSplitSender(const Char *text, UInt16 len) VM_SECT2;
 
 /*
  * UTF-8 to the Visor's Latin-1 / Windows-1252 character set. Characters it
- * can't show become '?'. Writes at most outSize - 1 bytes plus a terminator
+ * can't show become one or two that look alike, or '?'; invisible ones go. Writes at most outSize - 1 bytes plus a terminator
  * and returns the length.
  */
 UInt16 TxtUtf8ToPalm(const UInt8 *in, UInt16 inLen, Char *out, UInt16 outSize) VM_SECT2;

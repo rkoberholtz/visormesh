@@ -1,6 +1,6 @@
 #include "resources.h"
 
-VERSION ID 1 "0.10.0"
+VERSION ID 1 "0.11.0"
 APPLICATIONICONNAME ID 1000 "VisorMesh"
 ICONFAMILY "resources/icon/large1.bmp" "" "resources/icon/large4.bmp" "resources/icon/large8.bmp" TRANSPARENT 255 255 255
 SMALLICONFAMILY "resources/icon/small1.bmp" "" "resources/icon/small4.bmp" "resources/icon/small8.bmp" TRANSPARENT 255 255 255
@@ -527,6 +527,17 @@ MENUID MainMenuBar
 BEGIN
   TITLE "                                                                               "
   BUTTON "Done" ID BattDoneButton AT (1 147 30 12)
+END
+
+/* A song's voices and their notes (song_form.c) */
+FORM ID SongForm AT (0 0 160 160)
+NOFRAME
+USABLE
+MENUID MainMenuBar
+BEGIN
+  TITLE "                                                                               "
+  BUTTON "Done" ID SongDoneButton AT (1 147 30 12)
+  BUTTON "Play" ID SongPlayButton AT (36 147 32 12)
 END
 
 ALERT ID OfflineSendAlert

@@ -35,7 +35,7 @@ It also draws the MCOimg pictures sent by MeshCore Open and MCO Advanced, and yo
 
 | A picture in a channel | Your own sketch | A song |
 |---|---|---|
-| ![An MCOimg v4 picture of a bird, drawn in a channel conversation](docs/images/screen-mcoimg.png) | ![A rabbit drawn with the pen, 137 of 141 bytes](docs/images/screen-sketch-drawn.png) | ![A song in a channel, 8 seconds long](docs/images/screen-song.png) |
+| ![An MCOimg v4 picture of a bird, drawn in a channel conversation](docs/images/screen-mcoimg.png) | ![A rabbit drawn with the pen, 137 of 141 bytes](docs/images/screen-sketch-drawn.png) | ![A song in a channel, with a strip of its notes](docs/images/screen-song.png) |
 
 The [user guide](docs/guide.md) goes through every screen. Some of its pictures come from my Visor Neo on PhillyMesh. The rest come from an emulated Visor with made-up people and messages.
 

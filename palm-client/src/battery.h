@@ -1,6 +1,6 @@
 /*
  * The radio's battery: read when a connection comes up and every few minutes
- * after, for the icon in the title bar (ui/title.h) and the low-battery
+ * after, or on waking if the Visor slept past that, for the icon in the title bar (ui/title.h) and the low-battery
  * warning (batt_level.h). Reading it asks the radio only; nothing is sent
  * over the air.
  */

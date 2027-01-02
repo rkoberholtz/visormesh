@@ -25,7 +25,10 @@
 #include "mcoimg.h"
 #include "protocol2.h"
 #include "mco_view.h"
+#include "greys.h"
 #include "sq1_view.h"
+#include "song_strip.h"
+#include "song_form.h"
 #include "convo_form.h"
 
 /* In the second code segment: see sections.h for the rules. */
@@ -36,6 +39,7 @@ static UInt32 LocalDay(UInt32 utc) VM_SECT2;
 static void AddLine(UInt8 kind, UInt16 msg, UInt16 off, UInt16 len, Boolean first, Boolean last, UInt32 day) VM_SECT2;
 static void Build(void) VM_SECT2;
 static Int16 TextWithMentions(const Char *text, UInt16 len, Coord x, Coord y, Coord hitX) VM_SECT2;
+static void DrawRows(void) VM_SECT2;
 static void DrawLine(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 static void DrawCounter(void) VM_SECT2;
 static void DrawStatus(void) VM_SECT2;
@@ -59,7 +63,8 @@ static void ShowImage(UInt16 msg) VM_SECT2;
 static void PlaySong(UInt16 msg) VM_SECT2;
 
 #define MAX_MSGS    40        /* newest messages shown; "Earlier messages" adds as many again */
-#define LINES_PER   5         /* lines allowed per message shown, on average */
+#define LINES_PER   5         /* lines to begin with per message shown; AddLine makes room for more */
+#define LINES_MORE  100
 #define LINE_H      VM_CHIP_H /* chips need the extra 2 px */
 #define TIME_X      2
 #define TEXT_X      (gTxtLarge ? 30 : 26)   /* clear of "HH:MM" in either font */
@@ -71,7 +76,7 @@ static void PlaySong(UInt16 msg) VM_SECT2;
 #define L_MORE  4      /* at the top when older messages aren't shown: tap for more */
 #define L_REACT 5      /* under a message: its reactions (off, len: in msg_menu's summaries) */
 #define L_IMAGE 6      /* a row of an MCOimg picture (off: which row; mco_view.h) */
-#define L_SONG  7      /* a message that is one sq1 song: its label (sq1_view.h) */
+#define L_SONG  7      /* a message that is one sq1 song: off: which of its rows (song_strip.h) */
 #define NO_NEW  0
 
 typedef struct {
@@ -86,7 +91,9 @@ typedef struct {
 
 static VmConv  gConv;               /* the one shown: gAppConv can be the next one by the time this closes */
 static Line   *gLines = NULL;
+static Boolean gPictures = false;    /* one is drawn, so the screen needs greys */
 static UInt16  gCount = 0;
+static UInt16  gRoom = 0;           /* lines gLines has room for */
 static UInt16  gShow = MAX_MSGS;    /* messages shown (the newest) */
 static RowList gList;
 static Coord   gTitleEnd;       /* where the title's tab ends */
@@ -158,8 +165,16 @@ static void AddLine(UInt8 kind, UInt16 msg, UInt16 off, UInt16 len, Boolean firs
 {
 	Line *l;
 
-	if (gCount >= gShow * LINES_PER)
-		return;
+	if (gCount >= gRoom) {
+		/* pictures take many: without room, the newest messages would be the ones missing */
+		l = MemPtrNew(sizeof(Line) * (gRoom + LINES_MORE));
+		if (!l)
+			return;
+		MemMove(l, gLines, sizeof(Line) * gCount);
+		MemPtrFree(gLines);
+		gLines = l;
+		gRoom += LINES_MORE;
+	}
 	l = &gLines[gCount++];
 	l->kind = kind;
 	l->msg = msg;
@@ -182,6 +197,7 @@ static void Build(void)
 	FontID old = FntSetFont(vmSmallFont);
 
 	gCount = 0;
+	gPictures = false;
 	lastSender[0] = 0;
 	MsgReactLoad();
 	if (!idx) {
@@ -231,12 +247,16 @@ static void Build(void)
 		SuffixOf(h, suffix);
 		rows = McoViewRows(MessagesUniqueId(m), text, h->textLen, (Coord)width, LINE_H);
 		if (!rows && Sq1ViewKind(text, h->textLen) == SQ1_ONLY) {
-			/* a song: its label, with the SNR / mark after it */
-			AddLine(L_SONG, m, 0, 0, true, false, 0);
+			/* a song: its label, its notes, then its text and the SNR / mark */
+			for (i = SONG_LABEL; i <= SONG_END; i++)
+				if (i < SONG_END || suffix[0] || Sq1ViewMessage(text, h->textLen))
+					AddLine(L_SONG, m, i, 0, i == SONG_LABEL, false, 0);
 		} else if (rows) {
 			/* a picture: its rows, then the SNR / mark on a line of its own */
 			for (i = 0; i < rows; i++)
 				AddLine(L_IMAGE, m, i, 0, i == 0, false, 0);
+			if (rows > 1)
+				gPictures = true;
 			if (suffix[0])
 				AddLine(L_TEXT, m, h->textLen, 0, false, false, 0);
 		} else {
@@ -367,15 +387,9 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 			McoViewDrawSlice(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off,
 			                 x + TEXT_X, b->topLeft.y, (Coord)TextWidth(), LINE_H);
 		} else if (l->kind == L_SONG) {
-			Char label[64];
-			Coord w;
-
 			SuffixOf(h, buf);
-			w = buf[0] ? FntCharsWidth(buf, StrLen(buf)) + 4 : 0;
-			Sq1ViewLabel(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, label, sizeof(label));
-			w = DrawCut(label, x + TEXT_X, y, (Coord)TextWidth() - w);
-			if (buf[0])
-				WinDrawChars(buf, StrLen(buf), x + TEXT_X + w + 4, y);
+			SongDrawRow(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off, x + TEXT_X,
+			            b->topLeft.y, (Coord)TextWidth(), LINE_H, buf);
 		} else
 			TextWithMentions(text, l->len, x + TEXT_X, y, -1);
 		if (l->last && l->kind == L_TEXT) {
@@ -486,6 +500,15 @@ static void ScrollToNew(void)
 	RowListScrollToEnd(&gList);
 }
 
+/* The transcript; or everything, if its first picture just came and the screen went to greys. */
+static void DrawRows(void)
+{
+	if (gPictures && GreysOn())
+		FrmUpdateForm(ConvoForm, frmRedrawUpdateCode);
+	else
+		RowListDraw(&gList);
+}
+
 static void Refresh(Boolean toEnd)
 {
 	MessagesMarkRead(&gAppConv);
@@ -493,7 +516,7 @@ static void Refresh(Boolean toEnd)
 	RowListSetCount(&gList, gCount);
 	if (toEnd)
 		RowListScrollToEnd(&gList);
-	RowListDraw(&gList);
+	DrawRows();
 }
 
 static void Send(FormType *form)
@@ -659,6 +682,7 @@ static Boolean AllocLines(void)
 	if (gLines)
 		MemPtrFree(gLines);
 	gLines = p;
+	gRoom = gShow * LINES_PER;
 	return true;
 }
 
@@ -673,7 +697,7 @@ static void ShowEarlier(void)
 	Build();
 	RowListSetCount(&gList, gCount);
 	RowListScrollTo(&gList, 0);
-	RowListDraw(&gList);
+	DrawRows();
 }
 
 static void Tapped(UInt16 row, Coord penX)
@@ -699,8 +723,12 @@ static void Tapped(UInt16 row, Coord penX)
 		return;
 	}
 	if (gLines[row].kind == L_SONG) {
-		PlaySong(gLines[row].msg);
-		RowListDraw(&gList);
+		if (gLines[row].off == SONG_LABEL) {
+			PlaySong(gLines[row].msg);
+			RowListDraw(&gList);
+		} else {
+			SongFormOpen(gLines[row].msg);
+		}
 		return;
 	}
 	if (TappedEmoji(row, penX))
@@ -745,6 +773,28 @@ static void PlaySong(UInt16 msg)
 	if (h) {
 		Sq1ViewToggle(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
 		MessagesRelease(msg);
+	}
+}
+
+/* The playing song's rows that change, if they're in view: the notes, and the label with the time. */
+void ConvoSongMoved(Boolean label)
+{
+	RectangleType r;
+	UInt16 i, n = RowListVisibleRows(&gList);
+	const Line *l;
+
+	if (!gLines)
+		return;
+	FrmGetObjectBounds(FrmGetActiveForm(), FrmGetObjectIndex(FrmGetActiveForm(), ConvoGadget), &r);
+	r.extent.y = LINE_H;
+	for (i = gList.top; n && i < gCount; i++, n--, r.topLeft.y += LINE_H) {
+		l = &gLines[i];
+		if (l->kind != L_SONG || l->off == SONG_END || (l->off == SONG_LABEL && !label) ||
+		    !Sq1ViewPlaying(MessagesUniqueId(l->msg)))
+			continue;
+		if (l->off == SONG_LABEL)
+			WinEraseRectangle(&r, 0);
+		DrawLine(i, &r, NULL);
 	}
 }
 
@@ -797,6 +847,10 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		MessagesMarkRead(&gAppConv);
 		RowListSetCount(&gList, gCount);
 		ScrollToNew();
+		if (SongFormBack())
+			gFound = 0;             /* back where it was, not a search's find */
+		if (gPictures)
+			GreysOn();
 		FrmDrawForm(form);
 		TitleNameDraw(form, false);
 		RowListDraw(&gList);
@@ -815,7 +869,10 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		}
 		MsgReactFree();
 		McoViewFlush();
-		Sq1ViewStop();
+		SongStripFlush();
+		if (!SongFormOpening())
+			Sq1ViewStop();
+		GreysOff();
 		return false;
 
 	case frmUpdateEvent:

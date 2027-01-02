@@ -91,7 +91,13 @@ static void test_stats(void)
 	st.rxAirSecs = 720;
 	st.txAirSecs = 15;
 	ScrStatsText(&s, &st, &b, 1);
-	CHECK(strcmp(s.volts, "4.20 V") == 0);
+	CHECK(strcmp(s.volts, "4.20 V, 100%") == 0);
+	b.battMv = 3970;
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.volts, "3.97 V, 72%") == 0);
+	b.battMv = 0;                /* a board that can't measure */
+	ScrStatsText(&s, &st, &b, 1);
+	CHECK(strcmp(s.volts, "0.00 V") == 0);
 	CHECK(strcmp(s.storage, "7% of 4 MB") == 0 && s.storagePct == 7);
 	CHECK(strcmp(s.up, "23h 29m, 2 queued") == 0);
 	CHECK(strcmp(s.last, "-87 dBm, +6dB") == 0);
@@ -340,13 +346,29 @@ static void test_batt(void)
 	CHECK(157 - TxtWidth(t, (UInt16)strlen(t), TxtSmallWidth) > 128);
 }
 
+/* The player's line under its title (song_form.c, 154 px). */
+static void test_song(void)
+{
+	Char s[SCR_LINE];
+
+	ScrSong(s, 2, 5, 186, 16, 4, 1);        CHECK(strcmp(s, "0:02/0:05 186 bpm 4/4 loop") == 0);
+	ScrSong(s, -1, 72, 120, 12, 4, 0);     CHECK(strcmp(s, "1:12 120 bpm 3/4") == 0);
+	ScrSong(s, -1, 9, 90, 14, 4, 0);       CHECK(strcmp(s, "0:09 90 bpm 7/8") == 0);
+	ScrSong(s, -1, 9, 90, 13, 4, 0);       CHECK(strcmp(s, "0:09 90 bpm 13/16") == 0);
+	ScrSong(s, -1, 9, 90, 7, 3, 0);        CHECK(strcmp(s, "0:09 90 bpm") == 0);
+	/* an odd bar (255/32) is cut short */
+	ScrSong(s, 600, 600, 295, 30, 8, 1);       fits("song", s, 154);
+}
+
 int main(void)
 {
 	test_flash();
+	test_song();
 	test_popup();
 	test_home();
 	test_columns();
 	gTxtLarge = 1;
+	test_song();
 	test_home();
 	test_columns();
 	test_secs();

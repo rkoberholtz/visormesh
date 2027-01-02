@@ -331,6 +331,11 @@
 #define BattForm              3700
 #define BattDoneButton        3701
 
+/* A song's player (song_form.c) */
+#define SongForm              3800
+#define SongDoneButton        3801
+#define SongPlayButton        3802
+
 #define OfflineSendAlert      2915
 #define WaitingAlert          2916
 #define WaitingPictureAlert   2917

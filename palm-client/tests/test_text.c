@@ -130,6 +130,43 @@ static void test_sender_split(void)
 	CHECK(TxtSplitSender("Alice:", 6) == 0);
 }
 
+/* in as the Visor shows it. */
+static void shows(const char *in, const char *want)
+{
+	char out[48];
+	UInt16 n = TxtUtf8ToPalm((const UInt8 *)in, (UInt16)strlen(in), out, sizeof(out));
+
+	if (n != strlen(want) || strcmp(out, want) != 0)
+		printf("FAIL \"%s\" shows as \"%s\"\n", in, out);
+	CHECK(n == strlen(want) && strcmp(out, want) == 0);
+}
+
+/* Characters drawn with one that looks alike, and ones that aren't meant to be seen. */
+static void test_alike(void)
+{
+	char out[4];
+
+	shows("\u22C6 \u2605 \u2606 \u2B50 \u2726 \U0001F31F", "\x80 \x80 \x80 \x80 \x80 \x80");
+	/* data hidden after an emoji, as some app on the mesh does, and after plain text */
+	shows("ha \U0001F602\u2060\U000E01B0\U000E0181\uFE03\U000E0100\U000E01EF", "ha \x92");
+	shows("ok\uFE00\uFE0F\U000E0155!", "ok!");
+	shows("\U0001F602\U000E0155\U0001F602", "\x92\x92");
+	shows("\uFEFFa\u202Ab\u202C\u2066c\u2069", "abc");
+	shows("e\u0301a\u0361b", "eab");
+	shows("(\u256F\u00B0\u25A1\u00B0)\u256F\uFE35 \u253B\u2501\u253B", "(/\xB0\x83\xB0)/~ +\x8D+");
+	shows("\u251C\u2500 a", "+\x8D a");
+	shows("\u25D3\u2B55\u2299", "\x81\x86\x84");
+	shows("\u2B1B\u25B6\u25C0\u25BC", "\x83\x9B\x8B\x8A");
+	shows("x\u2122 no\u203C \u2049", "xTM no!! !?");
+	shows("\u2194\u2195\u2B06\uFE0F\u27A1", "\x8E\x8F\x89\x8A\x89\x8F");
+	shows("\u23F0\u23F3\u23FE", "\x99\x99\x1C");
+	shows("\U0001D593\U0001D594 \U0001D400\U0001D433 \U0001D7D8\U0001D7FF", "no Az 09");
+	shows("\uFF08\uFF21\uFF5E\u3000\u2009.", "(A~  .");
+	shows("\u30C4\u0CA0\u4E07", "???");
+	/* two characters, and room for one */
+	CHECK(TxtUtf8ToPalm((const UInt8 *)"ab\u203C", 5, out, sizeof(out)) == 3 && strcmp(out, "ab!") == 0);
+}
+
 static void test_utf8(void)
 {
 	char out[32];
@@ -291,6 +328,7 @@ int main(void)
 	test_age_and_snr();
 	test_sender_split();
 	test_utf8();
+	test_alike();
 	test_to_utf8();
 	test_emoji();
 	test_title();

@@ -119,7 +119,7 @@ put:
 static Boolean ReadVoice(const UInt8 *p, UInt16 end, UInt16 *i, Sq1Voice *work, UInt8 k, Sq1Song *song,
                          UInt32 *longest)
 {
-	UInt16 n, off;
+	UInt16 n, off, off0 = *i;
 	UInt8 lowest, ev;
 	UInt32 steps = 0;
 	Boolean notes = false;
@@ -145,13 +145,34 @@ static Boolean ReadVoice(const UInt8 *p, UInt16 end, UInt16 *i, Sq1Voice *work, 
 		return false;
 	if (steps > *longest)
 		*longest = steps;
-	if (notes && !song->voice) {
-		song->voice = k;
-		song->vOff = off;
-		song->vLen = n;
-		song->vLowest = lowest;
+	if (notes && song->nParts < SQ1_VOICES) {
+		Sq1Part *part = &song->parts[song->nParts++];
+
+		part->number = k;
+		part->instrument = p[off0 + 1] & 127;
+		part->lowest = lowest;
+		part->off = off;
+		part->len = n;
+		if (!song->voice)
+			Sq1UseVoice(song, k);
 	}
 	return true;
+}
+
+Boolean Sq1UseVoice(Sq1Song *song, UInt8 number)
+{
+	UInt8 k;
+
+	for (k = 0; k < song->nParts; k++) {
+		if (song->parts[k].number != number)
+			continue;
+		song->voice = number;
+		song->vOff = song->parts[k].off;
+		song->vLen = song->parts[k].len;
+		song->vLowest = song->parts[k].lowest;
+		return true;
+	}
+	return false;
 }
 
 /* A drum pattern (sound mask, bitmaps of P steps); *hits is set if it has any hit. */
@@ -204,8 +225,13 @@ Boolean Sq1Parse(const UInt8 *p, UInt16 n, Sq1Song *song, Sq1Voice *work)
 	for (k = 0; k < 2; k++)
 		if ((p[2] & (1 << k)) && !ReadVoice(p, n, &i, work, (UInt8)(k + 1), song, &longest))
 			return false;
-	if ((p[2] & 4) && !ReadPattern(p, n, &i, P, &hits[0]))
-		return false;
+	song->patSteps = P;
+	if (p[2] & 4) {
+		song->pats[0] = (UInt8)i;
+		song->nPats = 1;
+		if (!ReadPattern(p, n, &i, P, &hits[0]))
+			return false;
+	}
 	if (!(p[2] & 16) && i < n)
 		return false;                        /* bytes after a core-only sequence */
 	while ((p[2] & 16) && i < n) {
@@ -224,9 +250,14 @@ Boolean Sq1Parse(const UInt8 *p, UInt16 n, Sq1Song *song, Sq1Voice *work)
 			kExtra = p[i++];
 			if (kExtra > 7)
 				return false;
-			for (j = 1; j <= kExtra; j++)
+			for (j = 1; j <= kExtra; j++) {
+				song->pats[j] = (UInt8)i;
+				song->nPats = j + 1;
 				if (!ReadPattern(p, end, &i, P, &hits[j]))
 					return false;
+			}
+			song->orderOff = i;
+			song->orderEnd = end;
 			for (; i < end; i++) {
 				j = p[i] >> 5;
 				if (j > kExtra)
@@ -266,9 +297,14 @@ Boolean Sq1Parse(const UInt8 *p, UInt16 n, Sq1Song *song, Sq1Voice *work)
 		slots = 1;
 		played = 1;
 	}
-	for (j = 0; j < 8; j++)
-		if ((played & (1 << j)) && hits[j] && (UInt32)P * slots > longest)
+	song->slots = slots;
+	for (j = 0; j < 8; j++) {
+		if (!(played & (1 << j)) || !hits[j])
+			continue;
+		song->drums = true;
+		if ((UInt32)P * slots > longest)
 			longest = (UInt32)P * slots;
+	}
 	song->length = longest;
 	if (!longest || longest > MAX_SECONDS * song->bpm * song->grid / 60)
 		return false;
@@ -283,6 +319,14 @@ void Sq1NotesStart(const Sq1Song *song, Sq1Notes *it)
 	VoiceStart(&it->v, song->p, song->vOff, song->vLen);
 	it->step = 0;
 	it->lowest = song->vLowest;
+	it->havePend = false;
+}
+
+void Sq1PartStart(const Sq1Song *song, UInt8 part, Sq1Notes *it)
+{
+	VoiceStart(&it->v, song->p, song->parts[part].off, song->parts[part].len);
+	it->step = 0;
+	it->lowest = song->parts[part].lowest;
 	it->havePend = false;
 }
 

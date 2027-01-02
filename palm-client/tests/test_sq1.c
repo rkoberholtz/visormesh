@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/sq1.h"
+#include "../src/sq1_roll.h"
 #include "../src/ui/text.h"
 
 typedef struct {
@@ -26,6 +27,7 @@ typedef struct {
 } Sq1Vector;
 
 #include "sq1_vectors.h"
+#include "sq1_rolls.h"
 
 static int failures, checks;
 
@@ -40,6 +42,16 @@ static int failures, checks;
 
 static Sq1Voice gWork;
 static Sq1Notes gNotes;
+
+/* Draws into a bitmap of its own size, so a stray dot is a read or write AddressSanitizer sees. */
+static UInt8 *Blank(Sq1Roll *r, int w, int h)
+{
+	memset(r, 0, sizeof(*r));
+	r->rowBytes = 16;
+	r->w = (Int16)w;
+	r->h = (Int16)h;
+	return r->bits = calloc((size_t)h, 16);
+}
 
 static int FromHex(const char *hex, UInt8 *out)
 {
@@ -288,6 +300,17 @@ static void TestGarbled(void)
 		if (Sq1Parse(heap, (UInt16)n, &song, &gWork)) {
 			accepted++;
 			CHECK(song.length > 0);
+			{
+				Sq1Roll r;
+				UInt8 *p = Blank(&r, 125, 16);
+
+				/* ten minutes of steps takes a while: one in twenty of the long ones */
+				if (song.length < 3000 || round % 20 == 0) {
+					Sq1RollAll(&song, &gNotes, &r);
+					Sq1RollDrums(&song, &r);
+				}
+				free(p);
+			}
 			if (song.voice) {
 				Sq1NotesStart(&song, &gNotes);
 				while (Sq1NextNote(&gNotes, &start, &len, &pitch))
@@ -301,9 +324,121 @@ static void TestGarbled(void)
 	CHECK(accepted > 0);
 }
 
+/* Every voice, its instrument, the drums and all of them together, drawn as tools/sq1_rolls.py draws them. */
+static void TestRolls(void)
+{
+	size_t k;
+	int n, last = -1;
+	UInt8 bytes[1024], *p;
+	Sq1Song song;
+	Sq1Roll r;
+	unsigned long h;
+
+	for (k = 0; k < sizeof(kRolls) / sizeof(kRolls[0]); k++) {
+		const Sq1Vector *v = &kVectors[kRolls[k].vector];
+
+		if (kRolls[k].vector != last) {
+			last = kRolls[k].vector;
+			n = FromHex(v->hex, bytes);
+			if (!Sq1Parse(bytes, (UInt16)n, &song, &gWork)) {
+				CHECKV(!"parses", v);
+				continue;
+			}
+		}
+		p = Blank(&r, kRolls[k].w, kRolls[k].h);
+		if (kRolls[k].part >= 0) {
+			CHECKV(kRolls[k].part < song.nParts, v);
+			CHECKV(song.parts[kRolls[k].part].number == kRolls[k].voice, v);
+			CHECKV(song.parts[kRolls[k].part].instrument == (kRolls[k].instrument & 127), v);
+			Sq1RollPart(&song, (UInt8)kRolls[k].part, &gNotes, &r);
+			CHECKV(kRolls[k].part == song.nParts - 1 || kRolls[k + 1].part == kRolls[k].part + 1, v);
+		} else if (kRolls[k].part == -1) {
+			CHECKV(song.drums == kRolls[k].voice, v);
+			Sq1RollDrums(&song, &r);
+		} else {
+			Sq1RollAll(&song, &gNotes, &r);
+		}
+		for (h = 0x811C9DC5UL, n = 0; n < kRolls[k].h * 16; n++)
+			h = ((h ^ p[n]) * 0x01000193UL) & 0xFFFFFFFFUL;
+		CHECKV(h == kRolls[k].hash, v);
+		free(p);
+	}
+}
+
+/* Picking another voice plays its notes, and it's the solid one; a voice without notes can't be picked. */
+static void TestUseVoice(void)
+{
+	size_t k;
+	int n, tried = 0;
+	UInt8 bytes[1024], i, *a, *b;
+	Sq1Song song;
+	Sq1Roll r;
+	UInt32 s1, l1, s2, l2;
+	UInt8 p1, p2;
+	static Sq1Notes other;
+
+	for (k = 0; k < sizeof(kVectors) / sizeof(kVectors[0]); k++) {
+		const Sq1Vector *v = &kVectors[k];
+
+		if (v->error || !v->hex)
+			continue;
+		n = FromHex(v->hex, bytes);
+		if (!Sq1Parse(bytes, (UInt16)n, &song, &gWork) || song.nParts < 2)
+			continue;
+		tried++;
+		a = Blank(&r, 125, 16);
+		Sq1RollAll(&song, &gNotes, &r);
+		CHECKV(!Sq1UseVoice(&song, 11) && song.voice == v->voice, v);
+		i = song.nParts - 1;
+		CHECKV(Sq1UseVoice(&song, song.parts[i].number) && song.voice == song.parts[i].number, v);
+		Sq1NotesStart(&song, &gNotes);
+		Sq1PartStart(&song, i, &other);
+		while (Sq1NextNote(&other, &s2, &l2, &p2))
+			CHECKV(Sq1NextNote(&gNotes, &s1, &l1, &p1) && s1 == s2 && l1 == l2 && p1 == p2, v);
+		b = Blank(&r, 125, 16);
+		Sq1RollAll(&song, &gNotes, &r);
+		CHECKV(memcmp(a, b, 16 * 16) != 0, v);
+		free(a);
+		free(b);
+	}
+	CHECK(tried > 5);
+}
+
+static void TestInstruments(void)
+{
+	int i;
+
+	for (i = 0; i < 128; i++) {
+		CHECK(Sq1Instrument((UInt8)i)[0] && strlen(Sq1Instrument((UInt8)i)) <= 15);
+		CHECK(!i || strcmp(Sq1Instrument((UInt8)i), Sq1Instrument((UInt8)(i - 1))) != 0);
+	}
+	CHECK(strcmp(Sq1Instrument(0), "Grand piano") == 0);
+	CHECK(strcmp(Sq1Instrument(39), "Synth bass 2") == 0);
+	CHECK(strcmp(Sq1Instrument(80), "Square lead") == 0);
+	CHECK(strcmp(Sq1Instrument(127), "Gunshot") == 0);
+}
+
+static void TestSounds(void)
+{
+	Sq1Roll r;
+	UInt8 *p = Blank(&r, 91, 14);
+
+	p[16 * 5 + 1] = 0x10;                /* x 11, y 5 */
+	CHECK(Sq1RollSounds(&r, 11) && !Sq1RollSounds(&r, 10) && !Sq1RollSounds(&r, 12));
+	CHECK(!Sq1RollSounds(&r, -1) && !Sq1RollSounds(&r, 91));
+	r.y = 6;
+	r.h = 8;
+	CHECK(!Sq1RollSounds(&r, 11));
+	free(p);
+}
+
 int main(void)
 {
 	TestVectors();
+	TestRolls();
+	TestUseVoice();
+	TestInstruments();
+	TestSounds();
 	TestFind();
 	TestTextCleaning();
 	TestDatagram();
