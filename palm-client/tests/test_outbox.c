@@ -87,6 +87,53 @@ static int Mine(const VmConv *c, Char glyph)
 	return s;
 }
 
+static void Leave(VmConv *c, void *ctx) { (void)ctx; c->channel = VM_SLOT_GONE; }
+
+/* Mentions of us, unread: what the title bar and Home show. */
+static void Mentions(void)
+{
+	VmConv a = { VM_CONV_CHANNEL, 1, { 0 } }, b = { VM_CONV_CHANNEL, 2, { 0 } };
+	VmMessage m;
+	long locks;
+	UInt16 i;
+
+	memset(&m, 0, sizeof(m));
+	m.isChannel = 1;
+	m.text = (const UInt8 *)"Bob: hi";
+	m.textLen = 7;
+	while (MessagesCount())
+		MessagesDelete(0);
+	CHECK(!MessagesMention());
+	m.channelIdx = 1;
+	CHECK(MessagesAddIncoming(&m, NULL, 1, 0) == errNone && !MessagesMention());
+	m.channelIdx = 2;
+	CHECK(MessagesAddIncoming(&m, NULL, 2, 1) == errNone && MessagesMention());
+	CHECK(MessagesAddIncoming(&m, NULL, 3, 0) == errNone && MessagesMention());
+	/* asking again doesn't read the store: the title asks each time it's drawn */
+	locks = gDmTotal;
+	CHECK(MessagesMention() && gDmTotal == locks);
+	MessagesMarkRead(&a);
+	CHECK(MessagesMention());               /* it's in the other one */
+	/* kept when the app closes */
+	MessagesClose();
+	MessagesOpen();
+	CHECK(MessagesMention());
+	MessagesMarkRead(&b);
+	CHECK(!MessagesMention());
+	/* deleted, or pushed out by newer ones, without being read */
+	CHECK(MessagesAddIncoming(&m, NULL, 4, 1) == errNone && MessagesMention());
+	CHECK(MessagesDeleteIn(&b) == 3 && !MessagesMention());
+	MessagesAddIncoming(&m, NULL, 5, 1);
+	for (i = 0; i < VM_MAX_MESSAGES; i++)
+		MessagesAddIncoming(&m, NULL, 6, 0);
+	CHECK(!MessagesMention());
+	/* its channel was left: there's nothing to open */
+	MessagesAddIncoming(&m, NULL, 7, 1);
+	CHECK(MessagesMention());
+	MessagesRefileChannels(Leave, NULL);
+	CHECK(!MessagesMention());
+}
+
 static void Run(int secs);
 static void Reactions(const VmConv *ann, const VmConv *chan)
 {
@@ -297,6 +344,7 @@ int main(void)
 	CHECK(Status("four") == VM_ST_SENT);
 
 	Reactions(&ann, &chan);
+	Mentions();
 
 	if (failures) {
 		printf("%d failure(s)\n", failures);

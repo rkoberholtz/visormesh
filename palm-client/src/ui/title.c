@@ -2,6 +2,7 @@
 #include "resources.h"
 #include "session.h"
 #include "battery.h"
+#include "messages.h"
 #include "ui/draw.h"
 #include "ui/text.h"
 #include "ui/title.h"
@@ -16,7 +17,11 @@
 #define BATT_H    7
 #define BATT_GAP  3       /* to the text after it */
 
-static void Status(const Char *text, UInt8 bar) VM_SECT3;
+#define AT_PAD    2       /* either side of the @ */
+#define AT_GAP    3       /* to what follows it */
+
+static void Status(const Char *text, UInt8 bar, Boolean at) VM_SECT3;
+static Coord AtWidth(void) VM_SECT3;
 static void DrawBattery(Coord x, Coord y, UInt8 bar) VM_SECT3;
 
 static Int16 BoldWidth(Char c) VM_SECT3;
@@ -52,28 +57,43 @@ static void DrawBattery(Coord x, Coord y, UInt8 bar)
  * large font). Rows 2-10: above the title line, so the large font draws a row
  * higher.
  */
-static void Status(const Char *text, UInt8 bar)
+static void Status(const Char *text, UInt8 bar, Boolean at)
 {
 	RectangleType r;
 	FontID old = FntSetFont(vmSmallFont);
+	Coord y = gUiFontHeight > 6 ? 3 : 4, battX;
 	Coord left = 158 - FntCharsWidth(text, StrLen(text));
 
 	if (bar != VM_BATT_UNKNOWN)
 		left -= BATT_W + BATT_GAP;
+	battX = left;
+	if (at)
+		left -= AtWidth();
 	if (left < gLeft)
 		gLeft = left;
 	RctSetRectangle(&r, gLeft - 1, 2, 160 - (gLeft - 1), 9);
 	WinEraseRectangle(&r, 0);
-	DrawRight(text, 158, gUiFontHeight > 6 ? 3 : 4);
+	DrawRight(text, 158, y);
 	if (bar != VM_BATT_UNKNOWN)
-		DrawBattery(left, 3, bar);
+		DrawBattery(battX, 3, bar);
+	if (at) {
+		RctSetRectangle(&r, left, 2, AtWidth() - AT_GAP, 9);
+		WinDrawRectangle(&r, 2);
+		WinDrawInvertedChars("@", 1, left + AT_PAD, y);
+	}
 	gLeft = left;
 	FntSetFont(old);
 }
 
+/* The @ and the gap after it, in the UI font. */
+static Coord AtWidth(void)
+{
+	return FntCharWidth('@') + 2 * AT_PAD + AT_GAP;
+}
+
 void TitleStatus(const Char *text)
 {
-	Status(text, VM_BATT_UNKNOWN);
+	Status(text, VM_BATT_UNKNOWN, false);
 }
 
 void TitleConnState(const Char *prefix)
@@ -82,7 +102,7 @@ void TitleConnState(const Char *prefix)
 
 	StrCopy(buf, prefix);
 	StrCat(buf, SessionIsConnected() ? "online" : SessionConnecting() ? "connecting" : "offline");
-	Status(buf, BatteryBar());
+	Status(buf, BatteryBar(), MessagesMention());
 }
 
 Coord TitleStatusLeft(void)
@@ -126,7 +146,7 @@ static Int16 EmojiWidth(Char c)
 Coord TitleName(FormType *form, const Char *name, Boolean status)
 {
 	FontID old = FntSetFont(vmSmallFont);
-	Int16 maxW = (status ? 158 - FntCharsWidth("connecting", 10) - 4 : 160) - TITLE_PAD, w;
+	Int16 maxW = (status ? 158 - FntCharsWidth("connecting", 10) - AtWidth() - 4 : 160) - TITLE_PAD, w;
 
 	FntSetFont(old);
 	w = TxtTitle(name, maxW, BoldWidth, EmojiWidth, gName, sizeof(gName), gMarks, MARKS, &gMarkCount);

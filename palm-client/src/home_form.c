@@ -63,8 +63,9 @@ static void DrawRow(UInt16 row, const RectangleType *b, void *ctx)
 		badge[0] = GLYPH_FAILED;
 		badge[1] = 0;
 	} else if (r->unread) {
-		/* open circle: a muted channel's unread */
-		StrPrintF(badge, "%c%u", r->muted ? GLYPH_UNKNOWN : GLYPH_COMPANION, r->unread);
+		/* @: we're mentioned; open circle: a muted channel's unread */
+		badge[0] = r->mention ? '@' : r->muted ? GLYPH_UNKNOWN : GLYPH_COMPANION;
+		StrPrintF(badge + 1, "%u", r->unread);
 	} else if (r->waiting) {
 		badge[0] = GLYPH_ELLIPSIS;
 		badge[1] = 0;

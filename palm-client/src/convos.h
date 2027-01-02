@@ -20,6 +20,7 @@ typedef struct {
 	VmConv  conv;
 	Char    name[VM_NAME_SIZE];
 	UInt16  unread;
+	Boolean mention;              /* one of them mentions us */
 	UInt32  last;                 /* Unix seconds of the newest message, 0 = none */
 	Boolean failed;               /* the newest outgoing message here wasn't delivered */
 	Boolean waiting;              /* it's waiting for a connection (outbox.h) */

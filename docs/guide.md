@@ -16,6 +16,8 @@ Tap **Node** on Home. Under Link, choose Slot if your radio is in the SB-LoRa mo
 
 You'll see "online" at the top right of Home and your conversations while you're connected, next to the radio's battery level. If it says "offline", tap it to connect. The app warns you when the radio's battery is low.
 
+An **@** on black next to the battery means someone has mentioned you and you haven't read it yet. On Home, the conversation it's in has an @ by its unread count. Open that conversation and the mark goes away.
+
 ### Set up the radio
 
 Tap **Settings** on the Node screen to change the radio's name, frequency, power and path hash. These are saved on the radio. The frequency, bandwidth and the other radio settings have to match the rest of your mesh, or you won't hear anyone.

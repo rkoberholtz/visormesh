@@ -985,7 +985,7 @@ Err SessionSyncMessages(void)
 			continue;
 		}
 		MessageExtraFor(&m, SessionNow(), &ex);
-		if (MessagesAddIncoming(&m, &ex, SessionNow()) == errNone) {
+		if (MessagesAddIncoming(&m, &ex, SessionNow(), MentionsUs(&m)) == errNone) {
 			UInt8 kind = MessageSound(&m);
 
 			gChanged |= VM_CHANGED_MESSAGES;

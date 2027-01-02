@@ -215,6 +215,17 @@ int main(void)
 	n = Build();
 	CHECK(n == ROWS && strcmp(gRows[5].name, "p099") == 0 && Row(n, "p050") && !Row(n, "p000"));
 
+	/* a mention among the unread, and once it's read */
+	People(4);
+	Dm(1, 100, 0, "hey you")->h.unread = VM_UNREAD_MENTION;
+	Dm(1, 101, 0, "and more");
+	Dm(2, 102, 0, "plain");
+	n = Build();
+	CHECK(Row(n, "p001")->mention && Row(n, "p001")->unread == 2 && !Row(n, "p002")->mention);
+	gMsgs[0].h.unread = 0;
+	n = Build();
+	CHECK(!Row(n, "p001")->mention && Row(n, "p001")->unread == 1);
+
 	/* which rows have news since the last look */
 	People(4);
 	Dm(1, 100, 0, "old");

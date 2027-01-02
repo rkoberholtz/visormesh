@@ -185,6 +185,8 @@ UInt16 ConvosBuild(VmConvRow *rows, UInt16 max)
 			}
 			if (h->unread)
 				r->unread++;
+			if (h->unread == VM_UNREAD_MENTION)
+				r->mention = true;
 			/* only the newest outgoing message counts: a later send that worked clears it */
 			if (h->dir == VM_DIR_OUT && h->received > r->lastOut) {
 				r->lastOut = h->received;

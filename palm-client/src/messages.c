@@ -29,6 +29,8 @@ static DmOpenRef gDb = 0;
  */
 static UInt32 gNextAckDeadline = 1;
 static UInt16 gDirect = VM_KEEP_UNKNOWN;     /* direct messages held (msg_keep.h) */
+#define MENTION_LOOK 2
+static UInt8 gMention = MENTION_LOOK;        /* what MessagesMention found; MENTION_LOOK: something changed since */
 
 Err MessagesOpen(void)
 {
@@ -41,6 +43,7 @@ void MessagesClose(void)
 		DmCloseDatabase(gDb);
 		gDb = 0;
 		gDirect = VM_KEEP_UNKNOWN;
+		gMention = MENTION_LOOK;
 	}
 }
 
@@ -140,6 +143,7 @@ static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex
 	MemHandle h;
 	UInt8 *p;
 
+	gMention = MENTION_LOOK;
 	MakeRoom();
 	h = DmNewRecord(gDb, &i, size);
 	if (!h)
@@ -159,7 +163,7 @@ static Err Append(const VmMsgHeader *hdr, const Char *text, const VmMsgExtra *ex
 	return errNone;
 }
 
-Err MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now)
+Err MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now, Boolean mention)
 {
 	VmMsgHeader hdr;
 	Char text[TEXT_MAX];
@@ -194,7 +198,7 @@ Err MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now)
 		}
 	}
 	hdr.dir = VM_DIR_IN;
-	hdr.unread = 1;
+	hdr.unread = mention ? VM_UNREAD_MENTION : VM_UNREAD;
 	hdr.snrQuarterDb = m->snrQuarterDb;
 	hdr.pathLen = m->pathLen;
 	hdr.timestamp = m->timestamp;
@@ -357,6 +361,7 @@ void MessagesMarkRead(const VmConv *conv)
 
 	if (!gDb)
 		return;
+	gMention = MENTION_LOOK;
 	n = DmNumRecords(gDb);
 	for (i = 0; i < n; i++) {
 		if (ReadHeader(i, &hdr) && hdr.unread && ConvEqual(&hdr.conv, conv)) {
@@ -364,6 +369,28 @@ void MessagesMarkRead(const VmConv *conv)
 			WriteHeader(i, &hdr);
 		}
 	}
+}
+
+Boolean MessagesMention(void)
+{
+	UInt16 i;
+	const VmMsgHeader *h;
+
+	if (!gDb)
+		return false;
+	if (gMention == MENTION_LOOK) {
+		gMention = false;
+		for (i = MessagesCount(); i > 0 && !gMention; i--) {
+			h = MessagesLock(i - 1);
+			if (!h)
+				continue;
+			/* one in a channel that was left can't be opened, so it would never be read */
+			gMention = h->unread == VM_UNREAD_MENTION &&
+			           !(h->conv.type == VM_CONV_CHANNEL && h->conv.channel == VM_SLOT_GONE);
+			MessagesRelease(i - 1);
+		}
+	}
+	return gMention;
 }
 
 void MessagesRefileChannels(MessagesConvFn fn, void *ctx)
@@ -374,6 +401,7 @@ void MessagesRefileChannels(MessagesConvFn fn, void *ctx)
 
 	if (MessagesOpen() != errNone)
 		return;
+	gMention = MENTION_LOOK;
 	n = DmNumRecords(gDb);
 	for (i = 0; i < n; i++) {
 		if (!ReadHeader(i, &hdr) || hdr.conv.type != VM_CONV_CHANNEL)
@@ -391,6 +419,7 @@ Boolean MessagesDelete(UInt16 index)
 	if (!gDb || DmRemoveRecord(gDb, index) != errNone)
 		return false;
 	gDirect = VM_KEEP_UNKNOWN;
+	gMention = MENTION_LOOK;
 	return true;
 }
 

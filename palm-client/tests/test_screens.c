@@ -256,8 +256,9 @@ static void test_home(void)
 	for (i = 0; i < sizeof(ages) / sizeof(ages[0]); i++) {
 		TxtFormatAge(age, ages[i]);
 		ageW = TxtWidth(age, (UInt16)strlen(age), TxtSmallWidth);
-		for (j = 0; j < sizeof(counts) / sizeof(counts[0]); j++) {
-			sprintf(badge, "%c%u", GLYPH_COMPANION, counts[j]);
+		for (j = 0; j < 2 * (sizeof(counts) / sizeof(counts[0])); j++) {
+			/* @: one of them mentions us */
+			sprintf(badge, "%c%u", j % 2 ? '@' : GLYPH_COMPANION, counts[j / 2]);
 			badgeW = TxtWidth(badge, (UInt16)strlen(badge), TxtSmallWidth);
 			ScrHomeRow(ageW, badgeW, &badgeR, &nameW);
 			CHECK(SCR_HOME_AGE_R - ageW - badgeR >= SCR_HOME_GAP);

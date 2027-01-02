@@ -39,11 +39,14 @@ typedef struct {
 #define VM_ST_FAILED   4
 #define VM_ST_WAITING  5   /* written offline: goes out on the next connection (outbox.h) */
 
+#define VM_UNREAD          1
+#define VM_UNREAD_MENTION  2   /* and it mentions us */
+
 typedef struct {
 	VmConv conv;
 	UInt8  dir;
 	UInt8  status;
-	UInt8  unread;
+	UInt8  unread;       /* 0, or VM_UNREAD... */
 	Int8   snrQuarterDb;
 	UInt8  pathLen;      /* ours on a channel: how many repeaters were heard passing it on */
 	UInt8  attempt;
@@ -86,8 +89,8 @@ UInt32  MessagesUniqueId(UInt16 i) VM_SECT2;
 
 Boolean ConvEqual(const VmConv *a, const VmConv *b) VM_SECT2;
 
-/* Stores a received message (converting its UTF-8 text), with ex after it if given. */
-Err     MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now) VM_SECT2;
+/* Stores a received message (converting its UTF-8 text), with ex after it if given. mention: its text mentions us. */
+Err     MessagesAddIncoming(const VmMessage *m, const VmMsgExtra *ex, UInt32 now, Boolean mention) VM_SECT2;
 /* Stores an outgoing message as pending; *index is its record. */
 Err     MessagesAddOutgoing(const VmConv *conv, const Char *text, UInt32 now, UInt16 *index) VM_SECT2;
 void    MessagesSetStatus(UInt16 index, UInt8 status, UInt32 ack, UInt32 ackDeadline) VM_SECT2;
@@ -103,6 +106,8 @@ Boolean MessagesAcked(UInt32 ack) VM_SECT2;
 Boolean MessagesExpireAcks(UInt32 now) VM_SECT2;
 /* Clears the unread flag on a conversation's messages. */
 void    MessagesMarkRead(const VmConv *conv) VM_SECT2;
+/* Whether a mention of us is unread in any conversation, muted ones too; not in a channel that was left. Scans only after a change. */
+Boolean MessagesMention(void) VM_SECT8;
 /*
  * Calls fn for each channel message's conversation; fn may change it (its
  * slot, its key) and the record is rewritten if it did.

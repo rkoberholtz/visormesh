@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- An @ on black in the title bar, next to the battery, while a mention of you is unread in any conversation, muted channels too. On the conversation list, the one it's in shows an @ by its unread count.
+
 ## [0.11.1] - 2027-01-02
 
 ### Added
