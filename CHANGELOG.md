@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Changed
 
 - Radio Stats shows about how much of the radio's battery is left, as a percentage, and its bar moves with it instead of in seven steps.
+- Pictures in a conversation are drawn in 16 greys. They were black and white until you tapped one, which lost most of a shaded picture. Conversations without a picture stay in black and white.
 
 ### Fixed
 

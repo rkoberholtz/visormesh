@@ -25,6 +25,7 @@
 #include "mcoimg.h"
 #include "protocol2.h"
 #include "mco_view.h"
+#include "greys.h"
 #include "sq1_view.h"
 #include "convo_form.h"
 
@@ -36,6 +37,7 @@ static UInt32 LocalDay(UInt32 utc) VM_SECT2;
 static void AddLine(UInt8 kind, UInt16 msg, UInt16 off, UInt16 len, Boolean first, Boolean last, UInt32 day) VM_SECT2;
 static void Build(void) VM_SECT2;
 static Int16 TextWithMentions(const Char *text, UInt16 len, Coord x, Coord y, Coord hitX) VM_SECT2;
+static void DrawRows(void) VM_SECT2;
 static void DrawLine(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 static void DrawCounter(void) VM_SECT2;
 static void DrawStatus(void) VM_SECT2;
@@ -86,6 +88,7 @@ typedef struct {
 
 static VmConv  gConv;               /* the one shown: gAppConv can be the next one by the time this closes */
 static Line   *gLines = NULL;
+static Boolean gPictures = false;    /* one is drawn, so the screen needs greys */
 static UInt16  gCount = 0;
 static UInt16  gShow = MAX_MSGS;    /* messages shown (the newest) */
 static RowList gList;
@@ -182,6 +185,7 @@ static void Build(void)
 	FontID old = FntSetFont(vmSmallFont);
 
 	gCount = 0;
+	gPictures = false;
 	lastSender[0] = 0;
 	MsgReactLoad();
 	if (!idx) {
@@ -237,6 +241,8 @@ static void Build(void)
 			/* a picture: its rows, then the SNR / mark on a line of its own */
 			for (i = 0; i < rows; i++)
 				AddLine(L_IMAGE, m, i, 0, i == 0, false, 0);
+			if (rows > 1)
+				gPictures = true;
 			if (suffix[0])
 				AddLine(L_TEXT, m, h->textLen, 0, false, false, 0);
 		} else {
@@ -486,6 +492,15 @@ static void ScrollToNew(void)
 	RowListScrollToEnd(&gList);
 }
 
+/* The transcript; or everything, if its first picture just came and the screen went to greys. */
+static void DrawRows(void)
+{
+	if (gPictures && GreysOn())
+		FrmUpdateForm(ConvoForm, frmRedrawUpdateCode);
+	else
+		RowListDraw(&gList);
+}
+
 static void Refresh(Boolean toEnd)
 {
 	MessagesMarkRead(&gAppConv);
@@ -493,7 +508,7 @@ static void Refresh(Boolean toEnd)
 	RowListSetCount(&gList, gCount);
 	if (toEnd)
 		RowListScrollToEnd(&gList);
-	RowListDraw(&gList);
+	DrawRows();
 }
 
 static void Send(FormType *form)
@@ -673,7 +688,7 @@ static void ShowEarlier(void)
 	Build();
 	RowListSetCount(&gList, gCount);
 	RowListScrollTo(&gList, 0);
-	RowListDraw(&gList);
+	DrawRows();
 }
 
 static void Tapped(UInt16 row, Coord penX)
@@ -797,6 +812,8 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		MessagesMarkRead(&gAppConv);
 		RowListSetCount(&gList, gCount);
 		ScrollToNew();
+		if (gPictures)
+			GreysOn();
 		FrmDrawForm(form);
 		TitleNameDraw(form, false);
 		RowListDraw(&gList);
@@ -816,6 +833,7 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		MsgReactFree();
 		McoViewFlush();
 		Sq1ViewStop();
+		GreysOff();
 		return false;
 
 	case frmUpdateEvent:
