@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.11.1] - 2027-01-02
+
 ### Added
 
 - On the conversation list, a row flashes when a message arrives in it. Muted channels don't.
