@@ -1,10 +1,10 @@
 # VisorMesh
 
-VisorMesh turns a Handspring Visor, a Palm OS handheld from around 2000, into a full [MeshCore](https://github.com/meshcore-dev/MeshCore) companion. The UI takes inspiration from the [MeshTerm](https://meshterm.net) project, and lets you use the Visor's stylus to interact. The SB-LoRa module, also part of this project, connects the Visor directly to the Mesh.
-
-<img src="docs/images/visor-module.jpg" width="420" alt="VisorMesh running on a Visor Neo, online through the radio module in its Springboard slot">
+VisorMesh turns a Handspring Visor, a Palm OS handheld from back in the year 2001, into a full [MeshCore](https://github.com/meshcore-dev/MeshCore) companion. The UI takes inspiration from the [MeshTerm](https://meshterm.net) project, and lets you use the Visor's stylus to interact. The SB-LoRa module, also part of this project, connects the Visor directly to the Mesh, eliminating the need for it to docked to the HotSync cradle.
 
 **[Try it in your browser](https://rkoberholtz.github.io/visormesh-web/)**, no Visor needed.
+
+<img src="docs/images/visor-module.jpg" width="420" alt="VisorMesh running on a Visor Neo, online through the radio module in its Springboard slot">
 
 | Home | Channel | Direct messages | World map |
 |---|---|---|---|
@@ -14,11 +14,11 @@ VisorMesh turns a Handspring Visor, a Palm OS handheld from around 2000, into a 
 
 ## Why a Visor?
 
-I wanted a MeshCore companion I could carry every day, and the ones I tried didn't quite do it. The LilyGo T-LoRa Pager was great, but its battery life was terrible. The Wio Tracker L1 has great battery life, but using its keyboard with a joystick wasn't enjoyable.
+I wanted a MeshCore companion I could carry every day, and the ones I tried didn't quite cut it. The LilyGo T-LoRa Pager was great, but its battery life was terrible. The Wio Tracker L1 has great battery life, but using its keyboard with a joystick wasn't enjoyable.
 
 Then I remembered I had a Handspring Visor in a tub of old electronics somewhere. I dug it out and wondered whether a LoRa Springboard module could make it everything I wanted in a companion.
 
-I couldn't have built this without AI. The app, the board, the case and these docs were all made with a lot of help from Claude. I decide what gets built, put the hardware together and try the app on a real Visor.
+I couldn't have built this without the help of AI. The client app, the sb-lora board, the 3D printed case, and the user documentation were all made with a lot of help from Claude.
 
 ## What it does
 
@@ -29,6 +29,7 @@ VisorMesh covers what you'd expect from a companion app:
 - Contacts, repeater logins and an admin console
 - A map of the nodes that share their position, which needs no connection
 - Trace, packet and radio statistics screens
+- Repeater administration & CLI
 - Radio settings, so you don't need a phone to set it up
 
 It also draws the MCOimg pictures sent by MeshCore Open and MCO Advanced, and you can sketch one with the stylus and send it. Songs made with [meshseq](https://github.com/gurton-thego/meshseq) play as beeps on the Visor's speaker.
@@ -43,7 +44,7 @@ The [user guide](docs/guide.md) goes through every screen. Some of its pictures 
 
 The app works, and I use it on a Visor Neo with the first finished module. The module loads the app onto the Visor by itself, connects to the radio, and sends and receives messages.
 
-The case is still a draft. I've printed a version of it, but there are some tweaks in the works. I also don't yet have the final battery in place and am using a temporary pack until one that fits my case design arrives.
+The sb-lora case is still a draft. I've printed a version of it, but there are some tweaks in the works. I also don't yet have the final battery in place and am using a temporary pack until one that fits my case design arrives.
 
 The [progress log](docs/progress.md) has the full history.
 
@@ -51,9 +52,9 @@ The [progress log](docs/progress.md) has the full history.
 
 - **A Handspring Visor.** I've only tested a Visor Neo with Palm OS 3.5.2H3.
 - **A radio:** a Seeed XIAO nRF52840 with a Wio-SX1262, running MeshCore with a [small patch](firmware/README.md) that adds a serial port for the Visor.
-- **The SB-LoRa module**, which holds the radio in the Springboard slot. You order the board and solder the radio, connector and battery yourself. Start with the [board's README](hardware/sb-lora/rev2/README.md).
+- **The SB-LoRa module**, which holds the radio in the Springboard slot. You will need to order the board from PCBWay or JLCPCB. Then, solder the radio, connector and battery yourself. Start with the [board's README](hardware/sb-lora/rev2/README.md).
 
-You can try the app before building a module. Put the Visor in its USB cradle, and a [small bridge program](palm-client/README.md) on a Mac connects it to the radio.
+You can try the app before building a module. Put the Visor in its USB cradle, and a [small bridge program](palm-client/README.md) connects it to the radio. (Currently only tested to be working from MacOS)
 
 The radio has its own battery and does all the LoRa work. It will stay connected to the mesh while the Visor sleeps and hold the messages for the Visor to pull when it's woken up.
 
@@ -111,7 +112,7 @@ Rev 2 is the one to build. The [board's README](hardware/sb-lora/rev2/README.md)
 
 The case is 3D printed in three parts: a base that holds the board, a lid with room for the battery and antenna, and a sliding battery cover. A switch on the end can disconnect the battery.
 
-It's a draft, so print the two short test pieces before the real thing. The STL files, print settings and dimensions are in the [case's README](hardware/sb-lora/rev2/case/README.md).
+It's a draft, and I'm working on adding a battery disconnect switch and improving the overall fitment of the case parts. The STL files, print settings and dimensions are in the [case's README](hardware/sb-lora/rev2/case/README.md).
 
 ## More to read
 
