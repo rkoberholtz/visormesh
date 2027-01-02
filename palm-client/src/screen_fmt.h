@@ -94,6 +94,9 @@ void   ScrFlashId(Char *out, const Char *id, UInt16 megabytes) VM_SECT5;
 /* SB-LoRa Test: "Flash: check D3 D7" or "Flash: check A16 A17 A18 A19 +2", bit n of lines being <kind>n */
 void   ScrFlashLines(Char *out, Char kind, UInt32 lines) VM_SECT5;
 
+/* Song: "0:02/0:05 186 bpm 4/4 loop"; at is -1 while it isn't playing. A bar is barSteps, grid to a quarter note */
+void   ScrSong(Char *out, Int16 at, UInt16 seconds, UInt16 bpm, UInt16 barSteps, UInt8 grid, Boolean loop) VM_SECT5;
+
 /* Trace: "Back in 1.2 s, 3 hops" */
 void   ScrTraceBack(Char *out, UInt32 ms, UInt16 hops) VM_SECT5;
 

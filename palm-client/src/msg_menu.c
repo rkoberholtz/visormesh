@@ -12,6 +12,7 @@
 #include "blocks.h"
 #include "mco_view.h"
 #include "sq1_view.h"
+#include "song_form.h"
 #include "msg_delete.h"
 #include "msg_copy.h"
 #include "screen_fmt.h"
@@ -39,7 +40,8 @@ static Boolean Matches(const VmReact *r, const UInt8 *hash, const Char *name, Bo
 #define ACT_DELETE  8
 #define ACT_COPY    9
 #define ACT_MEMO    10
-#define ACT_MAX     9     /* most at once: a picture has no Copy or Memo */
+#define ACT_PLAYER  11
+#define ACT_MAX     10    /* most at once: a song someone sent */
 #define LIST_X      28
 #define LIST_H(n)   ((n) * 11 + 2)   /* stdFont rows and the frame */
 #define QUOTE_CHARS 10
@@ -112,6 +114,8 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 	if (song) {
 		items[n] = playing ? "Stop Song" : "Play Song";
 		acts[n++] = ACT_SONG;
+		items[n] = "Song Player";
+		acts[n++] = ACT_PLAYER;
 	}
 	if (!mine && !room) {
 		items[n] = "React...";
@@ -165,6 +169,7 @@ UInt16 MsgMenuOpen(UInt16 msg, const RectangleType *b, UInt16 listId, UInt16 are
 			MessagesRelease(msg);
 		}
 		return MSG_MENU_REFRESH;            /* its label: playing or not */
+	case ACT_PLAYER: SongFormOpen(msg); break;
 	case ACT_RETRY:
 		SessionRetry(msg);
 		return MSG_MENU_REFRESH;

@@ -3,22 +3,24 @@
 #include "sq1_view.h"
 #include "ui/text.h"
 
-static Boolean HasPrefix(const Char *text, UInt16 len) VM_SECT6;
-static UInt16  Hash(const Char *text, UInt16 len) VM_SECT6;
-static UInt8   Probe(const Char *text, UInt16 len) VM_SECT6;
-static UInt32  TickAt(const Sq1Song *song, UInt32 swung) VM_SECT6;
-static void    NextNote(void) VM_SECT6;
+static Boolean HasPrefix(const Char *text, UInt16 len) VM_SECT3;
+static UInt16  Hash(const Char *text, UInt16 len) VM_SECT3;
+static UInt8   Probe(const Char *text, UInt16 len) VM_SECT3;
+static UInt32  TickAt(const Sq1Song *song, UInt32 swung) VM_SECT3;
+static void    NextNote(void) VM_SECT3;
 
 #define CACHE      4
 #define MSG_CHARS  41         /* type 7 messages are at most 40 characters */
 #define LOOP_SECS  180        /* a looping song stops after this */
+#define HEAD_TICKS 10         /* the playhead is moved this often */
 
 /* What a message turned out to hold, for the last few looked at (labels are drawn often). */
 typedef struct {
 	UInt16 len, hash;
 	UInt8  kind;              /* SQ1_* */
 	Boolean drums;            /* no voice with notes: nothing the speaker can play */
-	UInt16 seconds;
+	UInt16 seconds, bpm;
+	UInt8  voices;
 	Char   msg[MSG_CHARS];
 } Probed;
 
@@ -43,6 +45,8 @@ typedef struct {
 static Probed  gProbed[CACHE];
 static UInt8   gProbedNext;
 static Player *gPlay;
+static UInt32  gPickedUid;     /* the message a voice was picked for */
+static UInt8   gPicked;
 
 static Boolean HasPrefix(const Char *text, UInt16 len)
 {
@@ -93,6 +97,8 @@ static UInt8 Probe(const Char *text, UInt16 len)
 			;
 		p->kind = at == first && at + n == last ? SQ1_ONLY : SQ1_MIXED;
 		p->drums = !d->song.voice;
+		p->voices = d->song.nParts;
+		p->bpm = d->song.bpm;
 		p->seconds = (UInt16)((d->song.length * 60 + (UInt32)d->song.bpm * d->song.grid - 1) /
 		                      ((UInt32)d->song.bpm * d->song.grid));
 		TxtUtf8ToPalm((const UInt8 *)d->song.message, StrLen(d->song.message), p->msg, MSG_CHARS);
@@ -111,23 +117,72 @@ UInt8 Sq1ViewKind(const Char *text, UInt16 len)
 void Sq1ViewLabel(UInt32 uid, const Char *text, UInt16 len, Char *out, UInt16 size)
 {
 	UInt8 k = Probe(text, len);
-	Char head[24];
-	UInt16 n;
+	UInt16 s;
 	const Probed *p;
 
 	out[0] = 0;
-	if (k >= CACHE || size < sizeof(head))
+	if (k >= CACHE || size < SQ1_LABEL)
 		return;
 	p = &gProbed[k];
-	StrPrintF(head, "[%s %u:%02u]", Sq1ViewPlaying(uid) ? "playing" : p->drums ? "drums" : "song",
-	          p->seconds / 60, p->seconds % 60);
-	StrCopy(out, head);
-	n = StrLen(out);
-	if (p->msg[0] && n + 2 < size) {
-		out[n++] = ' ';
-		StrNCopy(out + n, p->msg, size - n - 1);
-		out[size - 1] = 0;
+	if (Sq1ViewPlaying(uid)) {
+		s = Sq1ViewSeconds();
+		StrPrintF(out, "[playing %u:%02u/%u:%02u]", s / 60, s % 60, p->seconds / 60, p->seconds % 60);
+		return;
 	}
+	StrPrintF(out, "[%s %u:%02u] ", p->drums ? "drums" : "song", p->seconds / 60, p->seconds % 60);
+	if (p->voices)
+		StrPrintF(out + StrLen(out), p->voices == 1 ? "%u voice " : "%u voices ", p->voices);
+	if (!gTxtLarge || !p->voices)          /* there's no room for both in large text */
+		StrPrintF(out + StrLen(out), "%u bpm", p->bpm);
+}
+
+const Char *Sq1ViewMessage(const Char *text, UInt16 len)
+{
+	UInt8 k = Probe(text, len);
+
+	return k < CACHE && gProbed[k].msg[0] ? gProbed[k].msg : NULL;
+}
+
+UInt8 Sq1ViewPick(UInt32 uid)
+{
+	return gPickedUid == uid ? gPicked : 0;
+}
+
+void Sq1ViewPicked(UInt32 uid, Sq1Song *song)
+{
+	if (Sq1ViewPick(uid))
+		Sq1UseVoice(song, gPicked);
+}
+
+UInt16 Sq1ViewSeconds(void)
+{
+	UInt32 at, pass;
+
+	return gPlay && Sq1ViewAt(gPlay->uid, &at, &pass) ? (UInt16)(at / SysTicksPerSecond()) : 0;
+}
+
+void Sq1ViewUse(UInt32 uid, UInt8 number)
+{
+	gPickedUid = uid;
+	gPicked = number;
+	if (!Sq1ViewPlaying(uid))
+		return;
+	/* from the start of the pass: Sq1ViewTick skips what's over */
+	Sq1ViewPicked(uid, &gPlay->d.song);
+	Sq1NotesStart(&gPlay->d.song, &gPlay->d.notes);
+	NextNote();
+}
+
+Boolean Sq1ViewAt(UInt32 uid, UInt32 *at, UInt32 *pass)
+{
+	Int32 t;
+
+	if (!Sq1ViewPlaying(uid))
+		return false;
+	t = (Int32)(TimGetTicks() - gPlay->base);
+	*pass = gPlay->pass ? gPlay->pass : 1;
+	*at = t < 0 ? 0 : (UInt32)t >= *pass ? *pass - 1 : (UInt32)t;
+	return true;
 }
 
 Boolean Sq1ViewPlaying(UInt32 uid)
@@ -174,6 +229,7 @@ void Sq1ViewToggle(UInt32 uid, const Char *text, UInt16 len)
 		SndPlaySystemSound(sndError);      /* drums only, or damaged */
 		return;
 	}
+	Sq1ViewPicked(uid, &pl->d.song);
 	gPlay = pl;
 	amp = (UInt16)PrefGetPreference(prefAlarmSoundVolume);   /* as the notification sounds */
 	pl->velocity = (UInt8)(amp * 2 > 127 ? 127 : amp * 2);
@@ -233,7 +289,7 @@ Int32 Sq1ViewWait(void)
 	if (!gPlay)
 		return -1;
 	d = (Int32)(gPlay->base + (gPlay->have ? gPlay->at : gPlay->pass) - TimGetTicks());
-	return d > 1 ? d : 1;
+	return d < 1 ? 1 : d > HEAD_TICKS ? HEAD_TICKS : d;
 }
 
 void Sq1ViewStop(void)

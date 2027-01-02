@@ -27,6 +27,8 @@
 #include "mco_view.h"
 #include "greys.h"
 #include "sq1_view.h"
+#include "song_strip.h"
+#include "song_form.h"
 #include "convo_form.h"
 
 /* In the second code segment: see sections.h for the rules. */
@@ -74,7 +76,7 @@ static void PlaySong(UInt16 msg) VM_SECT2;
 #define L_MORE  4      /* at the top when older messages aren't shown: tap for more */
 #define L_REACT 5      /* under a message: its reactions (off, len: in msg_menu's summaries) */
 #define L_IMAGE 6      /* a row of an MCOimg picture (off: which row; mco_view.h) */
-#define L_SONG  7      /* a message that is one sq1 song: its label (sq1_view.h) */
+#define L_SONG  7      /* a message that is one sq1 song: off: which of its rows (song_strip.h) */
 #define NO_NEW  0
 
 typedef struct {
@@ -245,8 +247,10 @@ static void Build(void)
 		SuffixOf(h, suffix);
 		rows = McoViewRows(MessagesUniqueId(m), text, h->textLen, (Coord)width, LINE_H);
 		if (!rows && Sq1ViewKind(text, h->textLen) == SQ1_ONLY) {
-			/* a song: its label, with the SNR / mark after it */
-			AddLine(L_SONG, m, 0, 0, true, false, 0);
+			/* a song: its label, its notes, then its text and the SNR / mark */
+			for (i = SONG_LABEL; i <= SONG_END; i++)
+				if (i < SONG_END || suffix[0] || Sq1ViewMessage(text, h->textLen))
+					AddLine(L_SONG, m, i, 0, i == SONG_LABEL, false, 0);
 		} else if (rows) {
 			/* a picture: its rows, then the SNR / mark on a line of its own */
 			for (i = 0; i < rows; i++)
@@ -383,15 +387,9 @@ static void DrawLine(UInt16 row, const RectangleType *b, void *ctx)
 			McoViewDrawSlice(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off,
 			                 x + TEXT_X, b->topLeft.y, (Coord)TextWidth(), LINE_H);
 		} else if (l->kind == L_SONG) {
-			Char label[64];
-			Coord w;
-
 			SuffixOf(h, buf);
-			w = buf[0] ? FntCharsWidth(buf, StrLen(buf)) + 4 : 0;
-			Sq1ViewLabel(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, label, sizeof(label));
-			w = DrawCut(label, x + TEXT_X, y, (Coord)TextWidth() - w);
-			if (buf[0])
-				WinDrawChars(buf, StrLen(buf), x + TEXT_X + w + 4, y);
+			SongDrawRow(MessagesUniqueId(l->msg), (const Char *)(h + 1), h->textLen, l->off, x + TEXT_X,
+			            b->topLeft.y, (Coord)TextWidth(), LINE_H, buf);
 		} else
 			TextWithMentions(text, l->len, x + TEXT_X, y, -1);
 		if (l->last && l->kind == L_TEXT) {
@@ -725,8 +723,12 @@ static void Tapped(UInt16 row, Coord penX)
 		return;
 	}
 	if (gLines[row].kind == L_SONG) {
-		PlaySong(gLines[row].msg);
-		RowListDraw(&gList);
+		if (gLines[row].off == SONG_LABEL) {
+			PlaySong(gLines[row].msg);
+			RowListDraw(&gList);
+		} else {
+			SongFormOpen(gLines[row].msg);
+		}
 		return;
 	}
 	if (TappedEmoji(row, penX))
@@ -771,6 +773,28 @@ static void PlaySong(UInt16 msg)
 	if (h) {
 		Sq1ViewToggle(MessagesUniqueId(msg), (const Char *)(h + 1), h->textLen);
 		MessagesRelease(msg);
+	}
+}
+
+/* The playing song's rows that change, if they're in view: the notes, and the label with the time. */
+void ConvoSongMoved(Boolean label)
+{
+	RectangleType r;
+	UInt16 i, n = RowListVisibleRows(&gList);
+	const Line *l;
+
+	if (!gLines)
+		return;
+	FrmGetObjectBounds(FrmGetActiveForm(), FrmGetObjectIndex(FrmGetActiveForm(), ConvoGadget), &r);
+	r.extent.y = LINE_H;
+	for (i = gList.top; n && i < gCount; i++, n--, r.topLeft.y += LINE_H) {
+		l = &gLines[i];
+		if (l->kind != L_SONG || l->off == SONG_END || (l->off == SONG_LABEL && !label) ||
+		    !Sq1ViewPlaying(MessagesUniqueId(l->msg)))
+			continue;
+		if (l->off == SONG_LABEL)
+			WinEraseRectangle(&r, 0);
+		DrawLine(i, &r, NULL);
 	}
 }
 
@@ -823,6 +847,8 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		MessagesMarkRead(&gAppConv);
 		RowListSetCount(&gList, gCount);
 		ScrollToNew();
+		if (SongFormBack())
+			gFound = 0;             /* back where it was, not a search's find */
 		if (gPictures)
 			GreysOn();
 		FrmDrawForm(form);
@@ -843,7 +869,9 @@ Boolean ConvoFormHandleEvent(EventType *event)
 		}
 		MsgReactFree();
 		McoViewFlush();
-		Sq1ViewStop();
+		SongStripFlush();
+		if (!SongFormOpening())
+			Sq1ViewStop();
 		GreysOff();
 		return false;
 

@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- A song in a conversation shows how many voices it has, its tempo and a strip of its notes, with a playhead while it plays. The voice the Visor plays is solid and the others are dotted.
+- Tap a song's notes for the Song Player: each voice with its instrument and notes, the drums, and a mark by each that sounds. Tap a voice to hear that one instead of the first.
+
 ### Changed
 
 - Radio Stats shows about how much of the radio's battery is left, as a percentage, and its bar moves with it instead of in seven steps.

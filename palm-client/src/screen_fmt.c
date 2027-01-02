@@ -366,3 +366,33 @@ void ScrContactsTitle(Char *out, UInt16 count, UInt16 max)
 	}
 	Put(out, &i, ")");
 }
+
+void ScrSong(Char *out, Int16 at, UInt16 seconds, UInt16 bpm, UInt16 barSteps, UInt8 grid, Boolean loop)
+{
+	UInt16 i = 0, of;
+
+	out[0] = 0;
+	if (at >= 0) {
+		PutNum(out, &i, (UInt16)at / 60, 1);
+		Put(out, &i, ":");
+		PutNum(out, &i, (UInt16)at % 60, 2);
+		Put(out, &i, "/");
+	}
+	PutNum(out, &i, seconds / 60, 1);
+	Put(out, &i, ":");
+	PutNum(out, &i, seconds % 60, 2);
+	Put(out, &i, " ");
+	PutNum(out, &i, bpm, 1);
+	Put(out, &i, " bpm");
+	/* only the bar's length is known, so 6/8 is 3/4; none for a bar that isn't whole 32nds */
+	for (of = 4; of <= 32 && (barSteps * (of / 4)) % grid; of *= 2)
+		;
+	if (of <= 32) {
+		Put(out, &i, " ");
+		PutNum(out, &i, barSteps * (of / 4) / grid, 1);
+		Put(out, &i, "/");
+		PutNum(out, &i, of, 1);
+	}
+	if (loop)
+		Put(out, &i, " loop");
+}

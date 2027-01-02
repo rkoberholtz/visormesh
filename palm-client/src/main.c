@@ -13,6 +13,8 @@
 #include "passwords.h"
 #include "batt_log.h"
 #include "batt_form.h"
+#include "song_form.h"
+#include "song_strip.h"
 #include "app.h"
 #include "home_form.h"
 #include "convo_form.h"
@@ -185,6 +187,7 @@ static Boolean AppHandleEvent(EventType *event)
 	case SearchForm:      FrmSetEventHandler(form, SearchFormHandleEvent);      break;
 	case BattForm:        FrmSetEventHandler(form, BattFormHandleEvent);        break;
 	case SketchForm:      FrmSetEventHandler(form, SketchFormHandleEvent);      break;
+	case SongForm:        FrmSetEventHandler(form, SongFormHandleEvent);        break;
 	}
 	return true;
 }
@@ -407,6 +410,8 @@ static void AppEventLoop(void)
 		CheckWake();
 		if (Sq1ViewTick())
 			FrmUpdateForm(FrmGetActiveFormID(), VM_UPDATE_DATA);   /* the song ended: its label */
+		else if (Sq1ViewWait() > 0)
+			SongMoved();
 		if (event.eType == nilEvent) {
 			if (BeamInboxWaiting())
 				BeamCheckInbox();

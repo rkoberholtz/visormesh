@@ -529,6 +529,17 @@ BEGIN
   BUTTON "Done" ID BattDoneButton AT (1 147 30 12)
 END
 
+/* A song's voices and their notes (song_form.c) */
+FORM ID SongForm AT (0 0 160 160)
+NOFRAME
+USABLE
+MENUID MainMenuBar
+BEGIN
+  TITLE "                                                                               "
+  BUTTON "Done" ID SongDoneButton AT (1 147 30 12)
+  BUTTON "Play" ID SongPlayButton AT (36 147 32 12)
+END
+
 ALERT ID OfflineSendAlert
 CONFIRMATION
 DEFAULTBUTTON 2

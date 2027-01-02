@@ -40,6 +40,15 @@ typedef struct {
 	UInt8  pend;
 } Sq1Notes;
 
+/* A voice with notes: where it is in the payload. */
+#define SQ1_VOICES 10
+typedef struct {
+	UInt8  number;            /* 1..10 */
+	UInt8  instrument;        /* General MIDI program, 0..127 */
+	UInt8  lowest;
+	UInt16 off, len;          /* its event bytes */
+} Sq1Part;
+
 typedef struct {
 	const UInt8 *p;
 	UInt16 n;
@@ -48,9 +57,17 @@ typedef struct {
 	UInt16 barSteps;
 	Boolean loop;             /* header bit 7, and a pass of a second or more */
 	UInt32 length;            /* the sequence, in steps */
-	UInt8  voice;             /* the voice played (1..10): the first with notes; 0 if none has any */
+	UInt8  voice;             /* the voice played (1..10): the first with notes until Sq1UseVoice; 0 if none has any */
 	UInt16 vOff, vLen;        /* its event bytes */
 	UInt8  vLowest;
+	UInt8  nParts;            /* the voices with notes, in order */
+	Sq1Part parts[SQ1_VOICES];
+	Boolean drums;            /* a pattern that's played has a hit */
+	UInt16 patSteps;          /* a drum pattern's length */
+	UInt8  nPats;             /* patterns there are, and where each is in p; 0: none */
+	UInt8  pats[8];
+	UInt16 orderOff, orderEnd;   /* the running order's bytes; none: pattern 0 over and over */
+	UInt32 slots;             /* patterns in one pass of the order */
 	UInt8  pickup;            /* type 5, or 0 */
 	UInt8  swing;             /* type 8: 0..100 */
 	Boolean swing16;
@@ -64,8 +81,14 @@ typedef struct {
  */
 Boolean Sq1Parse(const UInt8 *p, UInt16 n, Sq1Song *song, Sq1Voice *work) VM_SECT6;
 
+/* Plays voice number instead; false (and no change) if it has no notes. */
+Boolean Sq1UseVoice(Sq1Song *song, UInt8 number) VM_SECT6;
+
 /* Starts reading the played voice's notes. */
 void    Sq1NotesStart(const Sq1Song *song, Sq1Notes *it) VM_SECT6;
+
+/* ...or any voice's: one of song->parts. */
+void    Sq1PartStart(const Sq1Song *song, UInt8 part, Sq1Notes *it) VM_SECT6;
 
 /* The next note: its start and length in steps, and MIDI pitch. False at the end. */
 Boolean Sq1NextNote(Sq1Notes *it, UInt32 *start, UInt32 *len, UInt8 *pitch) VM_SECT6;
