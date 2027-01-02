@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "../../src/protocol.h"
 
 typedef uint16_t Err;
@@ -14,6 +15,8 @@ typedef void    *MemHandle;
 typedef void    *MemPtr;
 typedef struct Db *DmOpenRef;
 typedef uint32_t LocalID;
+typedef void    *SortRecordInfoPtr;
+typedef Int16 DmComparF(void *a, void *b, Int16 other, SortRecordInfoPtr ia, SortRecordInfoPtr ib, MemHandle appInfo);
 typedef struct { int unused; } EventType;
 typedef struct { int unused; } FormType;
 typedef struct { Coord x, y; } PointType;
@@ -38,9 +41,12 @@ typedef struct { PointType topLeft, extent; } RectangleType;
 #define StrPrintF           sprintf
 #define StrCompare(a, b)    strcmp(a, b)
 #define StrCat(d, s)        strcat(d, s)
+#define StrCaselessCompare(a, b) strcasecmp(a, b)
 #define SysTicksPerSecond() 100
-#define MemPtrNew(n)        malloc(n)
+#define MemPtrNew(n)        (gMemFull ? NULL : malloc(n))
 #define MemPtrFree(p)       free(p)
+
+extern int gMemFull;       /* dm_fake.c: no memory for MemPtrNew */
 
 Int16  PrefGetAppPreferences(UInt32 creator, UInt16 id, void *p, UInt16 *size, Boolean saved);
 void   PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version, void *p, UInt16 size, Boolean saved);
@@ -52,6 +58,7 @@ MemHandle DmNewRecord(DmOpenRef db, UInt16 *at, UInt32 size);
 Err       DmRemoveRecord(DmOpenRef db, UInt16 i);
 Err       DmReleaseRecord(DmOpenRef db, UInt16 i, Boolean dirty);
 Err       DmRecordInfo(DmOpenRef db, UInt16 i, UInt16 *attr, UInt32 *id, LocalID *chunk);
+Err       DmQuickSort(DmOpenRef db, DmComparF *compare, Int16 other);
 Err       DmWrite(void *rec, UInt32 off, const void *src, UInt32 n);
 Err       DmSet(void *rec, UInt32 off, UInt32 n, UInt8 value);
 Err       DmGetLastErr(void);

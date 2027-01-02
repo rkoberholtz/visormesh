@@ -26,6 +26,7 @@
 #define VM_CHANGED_CONTACTS  0x0002
 #define VM_CHANGED_ALERT     0x0004   /* something to sound for: see SessionTakeSounds */
 #define VM_CHANGED_REMOTE    0x0008   /* the admin console has new lines */
+#define VM_CHANGED_HEARD     0x0010   /* a node was heard: nothing stored changed, so only Contact Details shows it */
 
 
 /*

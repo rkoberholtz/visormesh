@@ -162,7 +162,7 @@ static void HandlePush(void)
 			if (NewNodesNote(&node))
 				NoteSound(VM_SND_CONTACT, NULL);
 		}
-		gChanged |= VM_CHANGED_CONTACTS;
+		gChanged |= VM_CHANGED_HEARD;
 	} else if (code == VM_PUSH_CONTACT_DELETED && gDecoder.len >= 1 + VM_PUB_KEY_SIZE) {
 		ContactsNoteGone(gDecoder.payload + 1);
 	} else if (code == VM_PUSH_CONTACTS_FULL) {
