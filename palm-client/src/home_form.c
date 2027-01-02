@@ -24,12 +24,15 @@
 #include "pins.h"
 #include "channels.h"
 #include "msg_delete.h"
+#include "fresh.h"
+#include "ui/rowflash.h"
 
 /* In the second code segment: see sections.h for the rules. */
 static void DrawRow(UInt16 row, const RectangleType *b, void *ctx) VM_SECT2;
 static Boolean Selectable(UInt16 row, void *ctx) VM_SECT2;
 static void DrawTitleStatus(void) VM_SECT2;
 static void Rebuild(Boolean draw) VM_SECT2;
+static Boolean Fresh(UInt16 row, void *ctx) VM_SECT2;
 static Int16 PopupActions(const RectangleType *b, Char **items, UInt16 n) VM_SECT2;
 static Boolean HoldChannel(const VmConvRow *r, const RectangleType *b) VM_SECT2;
 static Boolean HoldDirect(const VmConvRow *r, const RectangleType *b) VM_SECT2;
@@ -202,6 +205,11 @@ static void DrawTitleStatus(void)
 	TitleConnState(buf);
 }
 
+static Boolean Fresh(UInt16 row, void *ctx)
+{
+	return gRows[row].fresh;
+}
+
 static void Rebuild(Boolean draw)
 {
 	gCount = ConvosBuild(gRows, HOME_MAX_ROWS);
@@ -210,11 +218,13 @@ static void Rebuild(Boolean draw)
 		RowListDraw(&gList);
 		DrawTitleStatus();
 	}
+	FreshSeen();
 }
 
 Boolean HomeFormHandleEvent(EventType *event)
 {
 	Int16 tapped = -1;
+	UInt16 n;
 
 	switch (event->eType) {
 	case frmOpenEvent:
@@ -252,7 +262,13 @@ Boolean HomeFormHandleEvent(EventType *event)
 			DrawTitleStatus();
 			return true;
 		}
-		Rebuild(true);
+		gCount = ConvosBuild(gRows, HOME_MAX_ROWS);
+		n = FreshMark(gRows, gCount);
+		RowListSetCount(&gList, gCount);
+		RowListDraw(&gList);
+		DrawTitleStatus();
+		if (n)
+			RowListFlash(&gList, Fresh);
 		return true;
 
 	case ctlSelectEvent:

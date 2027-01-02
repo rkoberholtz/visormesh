@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+### Added
+
+- On the conversation list, a row flashes when a message arrives in it. Muted channels don't.
+
 ### Fixed
 
 - Reconnecting froze the app for many seconds when many contacts had changed since the last time, as after a night on a busy mesh: about 16 seconds with 340 of them, now about 1.

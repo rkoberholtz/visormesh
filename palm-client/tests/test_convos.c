@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "ui/glyphs.h"
 #include "../src/convos.h"
+#include "../src/fresh.h"
 #include "../src/channels.h"
 #include "../src/contacts.h"
 #include "../src/mutes.h"
@@ -20,14 +21,15 @@ static int failures;
 
 typedef struct {
 	VmMsgHeader h;
-	Char text[24];
+	Char text[24];        /* straight after the header, as stored */
+	UInt32 id;
 } Msg;
 
 static VmContact  gContacts[300];
 static UInt16     gContactN, gChannelN, gMsgN;
 static Msg        gMsgs[500];
 static VmConvRow  gRows[ROWS + 1];      /* one past the end, to see it's left alone */
-static UInt32     gLookups;
+static UInt32     gLookups, gLastId;
 
 /* ---- what convos.c and pins.c call ---- */
 
@@ -81,6 +83,7 @@ Err     MessagesOpen(void) { return errNone; }
 UInt16  MessagesCount(void) { return gMsgN; }
 const VmMsgHeader *MessagesLock(UInt16 i) { return i < gMsgN ? &gMsgs[i].h : 0; }
 void    MessagesRelease(UInt16 i) { (void)i; }
+UInt32  MessagesUniqueId(UInt16 i) { return gMsgs[i].id; }
 Boolean ConvEqual(const VmConv *a, const VmConv *b)
 {
 	if (a->type != b->type)
@@ -114,6 +117,7 @@ static Msg *Dm(UInt16 person, UInt32 when, Boolean out, const char *text)
 	Msg *m = &gMsgs[gMsgN++];
 
 	memset(m, 0, sizeof(*m));
+	m->id = ++gLastId;
 	m->h.conv.type = VM_CONV_DIRECT;
 	m->h.conv.key[0] = (UInt8)(person >> 8);
 	m->h.conv.key[1] = (UInt8)person;
@@ -210,6 +214,44 @@ int main(void)
 		Dm(i, 5000 + i, 0, "x");
 	n = Build();
 	CHECK(n == ROWS && strcmp(gRows[5].name, "p099") == 0 && Row(n, "p050") && !Row(n, "p000"));
+
+	/* which rows have news since the last look */
+	People(4);
+	Dm(1, 100, 0, "old");
+	FreshSeen();
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 0);                        /* unread, but not news */
+	Dm(2, 200, 0, "hello");
+	Dm(2, 200, 0, "you there?");
+	Dm(3, 201, 1, "mine");
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 1 && Row(n, "p002")->fresh && !Row(n, "p001")->fresh && !Row(n, "p003")->fresh);
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 0 && !Row(n, "p002")->fresh);      /* once */
+	/* the store is full: the oldest goes as one comes, and the unread count stays the same */
+	memmove(&gMsgs[0], &gMsgs[1], sizeof(Msg) * --gMsgN);
+	Dm(1, 300, 0, "new");
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 1 && Row(n, "p001")->unread == 1 && Row(n, "p001")->fresh);
+	/* a channel's, and a muted one's */
+	Dm(0, 400, 0, "in a channel")->h.conv.type = VM_CONV_CHANNEL;
+	gMsgs[gMsgN - 1].h.conv.channel = 1;
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 1 && Row(n, "chan1")->fresh);
+	Dm(0, 401, 0, "in a channel")->h.conv.type = VM_CONV_CHANNEL;
+	gMsgs[gMsgN - 1].h.conv.channel = 1;
+	n = Build();
+	for (i = 0; i < n; i++)
+		gRows[i].muted = 1;
+	CHECK(FreshMark(gRows, n) == 0);
+	/* the first message of all, and after they're all cleared */
+	gMsgN = 0;
+	FreshSeen();
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 0);
+	Dm(1, 500, 0, "first");
+	n = Build();
+	CHECK(FreshMark(gRows, n) == 1 && Row(n, "p001")->fresh);
 
 	if (failures) {
 		printf("%d failure(s)\n", failures);

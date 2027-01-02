@@ -26,6 +26,7 @@ typedef struct {
 	UInt32  lastOut;              /* when that message was stored (Unix seconds) */
 	Boolean muted;                /* a muted channel (mutes.h) */
 	Boolean pinned;               /* pinned (pins.h): listed in the Pinned section */
+	Boolean fresh;                /* a message just came: see fresh.h */
 	Char    preview[VM_PREVIEW_LEN];
 } VmConvRow;
 
