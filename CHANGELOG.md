@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
 ### Added
 
 - A song in a conversation shows how many voices it has, its tempo and a strip of its notes, with a playhead while it plays. The voice the Visor plays is solid and the others are dotted.
