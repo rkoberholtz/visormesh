@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 
 ### Fixed
 
+- In a channel with many pictures, the newest messages could be missing from the conversation.
 - The battery in the title bar is read again when the Visor wakes, if it's been 5 minutes. It only counted time with the screen on, so it could stay the same for hours on the module, and the low-battery warning could come late.
 
 ## [0.10.0] - 2027-01-01

@@ -61,7 +61,8 @@ static void ShowImage(UInt16 msg) VM_SECT2;
 static void PlaySong(UInt16 msg) VM_SECT2;
 
 #define MAX_MSGS    40        /* newest messages shown; "Earlier messages" adds as many again */
-#define LINES_PER   5         /* lines allowed per message shown, on average */
+#define LINES_PER   5         /* lines to begin with per message shown; AddLine makes room for more */
+#define LINES_MORE  100
 #define LINE_H      VM_CHIP_H /* chips need the extra 2 px */
 #define TIME_X      2
 #define TEXT_X      (gTxtLarge ? 30 : 26)   /* clear of "HH:MM" in either font */
@@ -90,6 +91,7 @@ static VmConv  gConv;               /* the one shown: gAppConv can be the next o
 static Line   *gLines = NULL;
 static Boolean gPictures = false;    /* one is drawn, so the screen needs greys */
 static UInt16  gCount = 0;
+static UInt16  gRoom = 0;           /* lines gLines has room for */
 static UInt16  gShow = MAX_MSGS;    /* messages shown (the newest) */
 static RowList gList;
 static Coord   gTitleEnd;       /* where the title's tab ends */
@@ -161,8 +163,16 @@ static void AddLine(UInt8 kind, UInt16 msg, UInt16 off, UInt16 len, Boolean firs
 {
 	Line *l;
 
-	if (gCount >= gShow * LINES_PER)
-		return;
+	if (gCount >= gRoom) {
+		/* pictures take many: without room, the newest messages would be the ones missing */
+		l = MemPtrNew(sizeof(Line) * (gRoom + LINES_MORE));
+		if (!l)
+			return;
+		MemMove(l, gLines, sizeof(Line) * gCount);
+		MemPtrFree(gLines);
+		gLines = l;
+		gRoom += LINES_MORE;
+	}
 	l = &gLines[gCount++];
 	l->kind = kind;
 	l->msg = msg;
@@ -674,6 +684,7 @@ static Boolean AllocLines(void)
 	if (gLines)
 		MemPtrFree(gLines);
 	gLines = p;
+	gRoom = gShow * LINES_PER;
 	return true;
 }
 
