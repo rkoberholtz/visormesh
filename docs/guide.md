@@ -108,11 +108,13 @@ Pictures from other people appear in the conversation. Tap one to see it larger.
 
 ### Songs
 
-| A song | Playing |
-|---|---|
-| ![A song in a channel, 8 seconds long](images/screen-song.png) | ![The same song while it plays](images/screen-song-playing.png) |
+| A song | Playing | Song Player |
+|---|---|---|
+| ![A song in a channel, 22 seconds long with 2 voices, and a strip of its notes](images/screen-song.png) | ![The same song while it plays, with a line at the notes you hear](images/screen-song-playing.png) | ![The song's two voices and its drums, each on a row](images/screen-song-player.png) |
 
-Songs made with [meshseq](https://github.com/gurton-thego/meshseq) show up as one line with their length. Tap it to play the song on the Visor's speaker, and tap it again to stop.
+Songs made with [meshseq](https://github.com/gurton-thego/meshseq) show up with their length, tempo and notes. Tap the line with the length to play the song on the Visor's speaker, and tap it again to stop. While it plays, a line moves along the notes.
+
+Tap the notes to open the Song Player, which has a row for each voice and one for the drums. A small square marks the ones that are sounding. The Visor can only play one voice at a time, and it starts with the first. Tap another voice to hear that one instead. It doesn't play the drums.
 
 ## Find Messages
 
