@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com). A release tag
 ### Fixed
 
 - Reconnecting froze the app for many seconds when many contacts had changed since the last time, as after a night on a busy mesh: about 16 seconds with 340 of them, now about 1.
+- The app was slow to answer taps on a busy mesh, as every advert the radio heard redrew the screen. Only Contact Details does that now, as it's the one that shows them.
 
 ## [0.11.0] - 2027-01-01
 

@@ -377,7 +377,8 @@ static void Poll(void)
 		changed |= VM_CHANGED_MESSAGES;
 	if (AutoAddTick())
 		changed |= VM_CHANGED_CONTACTS;
-	if (changed)
+	/* redrawing Home or a long conversation takes about half a second: not for each advert on a busy mesh */
+	if ((changed & ~(VM_CHANGED_HEARD | VM_CHANGED_ALERT)) || ((changed & VM_CHANGED_HEARD) && formId == ContactForm))
 		FrmUpdateForm(formId, VM_UPDATE_DATA);
 	if (formId == ConvoForm)
 		ConvoFormIdle();
